@@ -109,8 +109,9 @@ lifecycle scripts; the runtime image contains only the server's one dependency.
 - Security events (account created or deleted, sign-in and failures, recovery, passkeys,
   invitations, sharing) are logged as `[audit]` lines with a shortened account id and no
   personal data.
-- `npm run sbom` writes a CycloneDX bill of materials; `npm run deps` monthly; Dependabot for
-  npm, GitHub Actions and the base image; actions pinned by commit.
+- `npm run sbom` writes a CycloneDX bill of materials; `npm run deps` monthly; Dependabot weekly
+  for npm, GitHub Actions and the base image, each version only a week after its release; actions
+  pinned by commit, the base image by digest (`tests/supply-chain.test.ts` checks both).
 - Every commit is scanned by gitleaks and a repository policy (no databases, workbooks, exports,
   personal terms); CI repeats the scan and runs the full test suite.
 
