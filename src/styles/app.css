@@ -1013,12 +1013,26 @@ dialog::backdrop {
   gap: 8px;
   margin-top: 4px;
 }
+/* The details: the whole screen on a phone, a sheet in the middle on a wide screen. */
 dialog.drawer {
-  margin: 0 0 0 auto;
-  height: 100vh;
-  max-height: 100vh;
-  width: min(620px, 100vw);
+  margin: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100vw;
   max-width: 100vw;
+}
+@media (min-width: 721px) {
+  dialog.drawer {
+    margin: 16px auto;
+    height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 32px);
+    width: 620px;
+  }
+  dialog.drawer .drawer-inner {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
 }
 .drawer-inner {
   height: 100%;
@@ -1169,6 +1183,15 @@ dialog.drawer {
 }
 .decision-bar.purchased .label {
   color: var(--pass);
+}
+/* A long product name wraps: kept on one line it made the whole page wider than a phone,
+   which moved the details and the floating buttons off the screen. */
+.decision-bar .decision-name {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  font-weight: 700;
+  font-size: 16px;
 }
 .tabs {
   display: flex;
@@ -3430,9 +3453,36 @@ main.project-page {
   .toolbar .spacer {
     display: none;
   }
+  /* Adding floats as a round + left of the Propario button, where the thumb already is. */
+  .toolbar .menu:has(> .quick-add-btn) {
+    position: fixed;
+    right: calc(max(16px, env(safe-area-inset-right)) + 48px + 12px);
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 30;
+  }
   .toolbar .quick-add-btn {
+    width: 48px;
+    height: 48px;
     padding: 0;
-    aspect-ratio: 1;
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+  }
+  .toolbar .quick-add-btn .glyph {
+    width: 20px;
+    height: 20px;
+  }
+  /* Its form opens above the buttons, across the screen. */
+  .toolbar .menu-list.quick-add-pop {
+    position: fixed;
+    top: auto;
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px + 8px);
+    width: auto;
+  }
+  /* The selection bar stays above the floating buttons. */
+  .compare-bar {
+    bottom: 80px;
   }
   /* Opened, the quick filters take their own lines below the tools. */
   .toolbar .filter-chips {

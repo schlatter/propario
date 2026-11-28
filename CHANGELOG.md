@@ -6,6 +6,13 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.25.0 — 2026-11-28
+
+- Fixed: a long name of the bought or chosen product made the page wider than a phone; the
+  details no longer filled the screen and the “Find and ask” button moved out of sight.
+- On a phone, adding a product is a round + at the bottom, left of “Find and ask”.
+- On a wide screen the details open in the middle instead of at the right edge.
+
 ## 0.24.3 — 2026-11-28
 
 - Security: signing out, signing out everywhere and deleting the account also clear the browser's

@@ -11,6 +11,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.25.0',
+    notes: {
+      en: [
+        'On a phone, adding a product is a round + at the bottom, next to “Find and ask”.',
+        'On a wide screen the details open in the middle.',
+        'A long name of the bought product no longer pushes the page wider than a phone.',
+      ],
+      de: [
+        'Auf dem Handy fügst du Produkte mit dem runden + unten neben „Finden und fragen“ hinzu.',
+        'Auf großen Bildschirmen öffnen sich die Details in der Mitte.',
+        'Ein langer Name des gekauften Produkts macht die Seite auf dem Handy nicht mehr zu breit.',
+      ],
+    },
+  },
+  {
     version: '0.24.0',
     notes: {
       en: [

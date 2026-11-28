@@ -856,10 +856,19 @@ test('Ada moves rows and decides by swiping', async () => {
   await wrap.evaluate((w) => (w.scrollLeft = 0))
   await expect(topName).toBeVisible()
   expect(await nameColumn.evaluate((th) => th.getBoundingClientRect().width)).toBe(nameWidth)
-  // Adding, the filter field, filter and columns in one row, right below the tabs.
+  // Adding floats as a round button left of "Find and ask", where the thumb is; it opens above them.
+  const add = (await page.getByRole('button', { name: 'Add product' }).boundingBox())!
+  const ask = (await page.getByRole('button', { name: 'Find and ask' }).boundingBox())!
+  expect(Math.abs(add.y - ask.y)).toBeLessThan(2)
+  expect(add.x + add.width).toBeLessThan(ask.x)
+  expect(add.width).toBeGreaterThanOrEqual(44)
+  await page.getByRole('button', { name: 'Add product' }).click()
+  await expect(page.getByPlaceholder(/shop link/)).toBeInViewport()
+  expect((await page.locator('.quick-add-pop').boundingBox())!.y + 1).toBeLessThan(add.y)
+  await page.keyboard.press('Escape')
+  // The filter field, filter and columns in one row, right below the tabs.
   const tops = await Promise.all(
     [
-      page.getByRole('button', { name: 'Add product' }),
       page.getByRole('searchbox', { name: 'Filter products…' }),
       page.getByRole('button', { name: /^Filter/ }),
       page.getByRole('button', { name: 'Columns' }),
@@ -1011,6 +1020,25 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(page.locator('table.grid tbody tr').first()).toContainText(leftName)
   await expect(page.locator('table.grid tbody tr').first().locator('.rank-cell')).toHaveText('1')
   await expect(page.locator('table.grid thead th[data-fit="rank"]')).toHaveAttribute('aria-sort', 'ascending')
+  // A long name in the decision bar wraps: the page never gets wider than the phone, so the
+  // floating buttons stay in sight and the details still fill the screen.
+  const decision = page.locator('.decision-bar .decision-name')
+  await decision.evaluate((b) => (b.textContent = 'Vitrine mit drei Schubladen und zwei Glastüren aus massivem Kiefernholz'))
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect(page.getByRole('button', { name: 'Add product' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Find and ask' })).toBeInViewport()
+  await decision.click()
+  await expect(page.locator('dialog.drawer')).toBeVisible()
+  expect(await page.locator('dialog.drawer').boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
+  await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
+  // On a wide screen the details stand in the middle.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await decision.click()
+  await expect(page.locator('dialog.drawer')).toBeVisible()
+  const sheet = (await page.locator('dialog.drawer').boundingBox())!
+  expect(Math.abs(sheet.x - (1280 - sheet.x - sheet.width))).toBeLessThanOrEqual(1)
+  await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
 
   // Without a connection a change shows at once, is taken back when it cannot be saved, and the
   // app says so – it never waits with nothing happening.
