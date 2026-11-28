@@ -1,0 +1,47 @@
+// @vitest-environment node
+/**
+ * What Propario is built from cannot change unnoticed: every Action and base image is pinned to
+ * exact contents, the scans stay in CI, and Dependabot proposes a new version only once it has
+ * been out for a week (most poisoned releases are found and pulled within days).
+ */
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+const root = join(import.meta.dirname, '..')
+const read = (path: string) => readFileSync(join(root, path), 'utf8')
+const workflows = readdirSync(join(root, '.github/workflows')).map((f) => `.github/workflows/${f}`)
+
+describe('supply chain', () => {
+  it('pins every GitHub Action to a commit, with its version as a comment', () => {
+    for (const file of workflows) {
+      for (const line of read(file)
+        .split('\n')
+        .filter((l) => /^\s*-?\s*uses:/.test(l))) {
+        expect(line, file).toMatch(/uses: [\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d/)
+      }
+    }
+  })
+
+  it('pins every base image of the container by its digest', () => {
+    const from = read('Dockerfile')
+      .split('\n')
+      .filter((l) => /^FROM /i.test(l))
+    expect(from.length).toBeGreaterThan(0)
+    for (const line of from) expect(line).toMatch(/^FROM \S+@sha256:[0-9a-f]{64}( AS \w+)?$/)
+  })
+
+  it('keeps the dependency audit and the secret scan in CI and before each commit', () => {
+    const ci = read('.github/workflows/ci.yml')
+    expect(ci).toMatch(/npm audit --omit=dev --audit-level=high/)
+    expect(ci).toMatch(/gitleaks\/gitleaks-action@/)
+    expect(read('.pre-commit-config.yaml')).toMatch(/id: gitleaks/)
+  })
+
+  it('lets Dependabot watch dependencies, Actions and the base image, each a week after release', () => {
+    const config = read('.github/dependabot.yml')
+    const blocks = config.split(/\n(?=  - package-ecosystem:)/).slice(1)
+    expect(blocks.map((b) => b.match(/package-ecosystem: (\S+)/)?.[1]).sort()).toEqual(['docker', 'github-actions', 'npm'])
+    for (const block of blocks) expect(Number(block.match(/default-days: (\d+)/)?.[1]), block).toBeGreaterThanOrEqual(7)
+  })
+})
