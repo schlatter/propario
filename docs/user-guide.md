@@ -65,7 +65,7 @@ show archived ones.
 
 ![The products table of a comparison: pictures, prices against the budget, requirements met and not met, fit and verdicts.](images/table-light.png)
 
-**Add a product** with **+ Product** (on a phone just **+**) next to the filter field: type a name, or paste a shop link and press Enter.
+**Add a product** with **+ Product** next to the filter field (on a phone the round **+** at the bottom, left of _Find and ask_): type a name, or paste a shop link and press Enter.
 With a link, Propario reads the page once and fills what it states about the product – picture,
 name, brand, price, dimensions, data sheet. Shops that refuse automated access are respected;
 Propario then takes what the address itself says, and you can paste or drop a picture
