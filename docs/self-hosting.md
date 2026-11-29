@@ -90,6 +90,9 @@ All settings are environment variables, usually set in `.env` next to `compose.y
   cannot be read – keep the key, but somewhere else.
 - **Per person:** everyone can save what they see under _Backup → Download backup_ – one JSON
   file with all comparisons and pictures that restores on any Propario instance.
+- **One comparison to another instance:** _⋯ → Export → .json_, then _Import_ there. Pictures
+  travel inside the file, so ones a laptop could fetch from a shop that refuses the server
+  arrive too.
 
 ## Updates
 

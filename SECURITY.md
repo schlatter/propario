@@ -37,7 +37,13 @@ switch turns a protection off, development included.
   message and stack – no contents of comparisons. One sanitised line per report, at most 20 per
   address in 10 minutes, same origin only.
 - People can download everything they can see and delete their account themselves; deletion
-  takes the comparisons they own along.
+  takes the comparisons they own along. The file for Homebox (`src/export/homebox.ts`) is such a
+  download too: it holds what was bought, and cells that a spreadsheet would run as a formula
+  are kept as text.
+- _Add what you have_ copies a bought product into another comparison the person can edit
+  (`src/domain/owned.ts`) – a copy, not a link, so everyone that comparison is shared with sees
+  it on purpose and nothing of the source comparison opens up. Votes, ratings and checks stay
+  behind; the browser only offers what it already holds for that person.
 - One's own AI (`server/ai.ts`) is optional, per account and off until its person switches it on
   (`settings.useAi`, checked by the server); switching it off deletes the key. The API key is sealed with the
   account (`users.ai`), never sent back to the browser (only its last four characters), not part

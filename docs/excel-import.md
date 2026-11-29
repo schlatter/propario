@@ -4,6 +4,10 @@ Derived from analysing two real, hand-maintained workbooks (about 50 comparison 
 workbook with separate product and requirement sheets). No data from them is stored in this repo;
 tests use synthetic workbooks with the same layouts.
 
+A comparison exported from Propario (`.json` with `"app": "propario"`) is not read as a table:
+_Import_ restores it whole, pictures included (`parseBackup`, `restoreMerge` in
+`src/db/backup.ts`).
+
 ## Layouts seen
 
 1. **One sheet per comparison.** Header in row 1, one product per row. Common columns:

@@ -185,10 +185,11 @@ purchase note. Several Lego sets replace nothing; then just leave it.
 
 **⋯ → Add what you have** brings things bought in your other comparisons into this one as a
 reference: the old sideboard with its measurements next to the candidates for its successor, or
-what the last tripod cost. It is a copy, marked _Yours_: fields with the same name and unit keep
-their values, its pictures come along, and it is not counted as bought a second time.
+what the last tripod cost. It is a copy, marked _Yours_: fields with the same name, type and
+unit keep their values, its pictures come along, and it is not counted as bought a second time.
+Everyone the comparison is shared with sees it.
 
-**For Homebox (.csv)** saves everything bought as a file for the import of
+**For Homebox (.csv)** saves everything bought (not what is only ordered) as a file for the import of
 [Homebox](https://github.com/sysadminsmedia/homebox), the self-hosted home inventory: name,
 maker, model, purchase date, price, shop, warranty, the shop link, the EAN and a link back to
 the comparison; retired things arrive archived. Importing a newer file updates the same items
