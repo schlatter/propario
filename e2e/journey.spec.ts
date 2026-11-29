@@ -1298,7 +1298,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(page).toHaveURL(/chips=new/)
 })
 
-test('several products bought in one comparison: all in the bar, each row marked', async () => {
+test('several products bought in one comparison, one retired, all in the list of what was bought', async () => {
   const { page } = ada
   await page.setViewportSize({ width: 1280, height: 800 })
   // A tripod, its spare and one not bought, as a table with a purchase date.
@@ -1320,6 +1320,50 @@ test('several products bought in one comparison: all in the bar, each row marked
   await page.goto('/')
   const card = page.locator('.card-pick').filter({ hasText: '1 more bought' })
   await expect(card).toContainText('Two')
+  await page.getByRole('link', { name: 'Tripods' }).click()
+
+  // The old one is retired: it stays in the table as a reference, grey, and leaves the bar.
+  const drawer = page.locator('dialog.drawer')
+  await page.locator('table.grid tbody .name-model', { hasText: 'Flex 3' }).click()
+  await drawer.getByLabel('No longer in use since').fill('2026-11-28')
+  await drawer.getByLabel('No longer in use since').press('Enter')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(bought).toHaveCount(1)
+  await expect(page.locator('table.grid tbody tr.is-retired .bought-tag')).toHaveText('Retired')
+  // Ordered, then here: the day it arrived is today, and the return deadline counts from it.
+  await page.locator('table.grid tbody .name-model', { hasText: 'Evo' }).click()
+  const status = drawer.getByRole('group', { name: 'Purchase status' })
+  await status.getByRole('button', { name: 'Ordered' }).click()
+  await drawer.getByLabel('Purchase date').fill('2026-11-20')
+  await drawer.getByLabel('Purchase date').press('Enter')
+  await status.getByRole('button', { name: 'Bought', exact: true }).click()
+  const today = new Date()
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  await expect(drawer.getByLabel('Arrived on')).toHaveValue(iso(today))
+  await expect(drawer.getByLabel('Return until')).toHaveValue(iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 14)))
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+
+  // Everything bought in one list; the retired one only when asked for.
+  await go(page, 'Bought')
+  await page.getByRole('searchbox').fill('Tripods')
+  const list = page.locator('.bought-page li')
+  await expect(list).toHaveCount(2)
+  await page.getByRole('button', { name: /^Show retired/ }).click()
+  await expect(list).toHaveCount(3)
+  await expect(list.filter({ hasText: 'Flex 3' }).locator('.bought-tag')).toHaveText('Retired')
+  await accessible(page, 'bought')
+  // The file for Homebox: retired archived, the comparison linked.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'For Homebox (.csv)' }).click()
+  const csvOut = (await import('node:fs')).readFileSync(await (await download).path(), 'utf8')
+  expect(csvOut.split('\r\n')[0]).toMatch(/^HB\.import_ref,HB\.name,/)
+  expect(csvOut).toMatch(/,Gripa Flex 3,Gripa,Flex 3,.*,true,/)
+  expect(csvOut).toMatch(/,Octo Two,Octo,Two,.*,false,/)
+  await list.filter({ hasText: 'Two' }).getByRole('link', { name: 'Octo Two' }).click()
+  await expect(drawer).toBeVisible()
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await page.goto('/')
   await page.getByRole('link', { name: 'Tripods' }).click()
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()

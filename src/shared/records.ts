@@ -155,7 +155,7 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
       if (err) return err
     }
     if (key === 'purchase') {
-      for (const d of ['returnUntil', 'warrantyUntil']) {
+      for (const d of ['returnUntil', 'warrantyUntil', 'receivedOn', 'retiredOn']) {
         const v = (value as Record<string, unknown>)[d]
         if (v !== undefined && (typeof v !== 'string' || (v !== '' && !ISO_DATE.test(v)))) return `purchase.${d} must be yyyy-mm-dd`
       }

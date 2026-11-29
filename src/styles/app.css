@@ -1429,6 +1429,15 @@ table.grid {
     inset 0 -2px 0 var(--accent),
     1px 0 0 var(--line);
 }
+/* Retired: grey instead of green, kept as a reference. */
+.grid tbody tr.is-retired td.col-name {
+  box-shadow:
+    inset 3px 0 0 var(--line-strong),
+    1px 0 0 var(--line);
+}
+.grid tbody tr.is-retired .bought-tag {
+  color: var(--muted);
+}
 .bought-tag {
   margin-right: 6px;
   font-size: 11px;
@@ -6151,4 +6160,59 @@ dialog.model3d-modal {
 }
 .start-ai .start-links h4 {
   margin-right: 4px;
+}
+
+/* ---------- Bought: everything bought, one line each ---------- */
+.bought-page {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.bought-page li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  /* Green edge as in the comparison's table; grey for retired ones. */
+  box-shadow: inset 3px 0 0 var(--pass);
+}
+.bought-page li:last-child {
+  border-bottom: 0;
+}
+.bought-page li.is-retired {
+  box-shadow: inset 3px 0 0 var(--line-strong);
+}
+/* Ordered: on its way, not here yet – no edge. */
+.bought-page li.is-ordered {
+  box-shadow: none;
+}
+.bought-page li.is-ordered .bought-tag,
+.bought-page li.is-retired .bought-tag {
+  color: var(--muted);
+}
+.bought-main,
+.bought-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.bought-name {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .bought-page li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bought-facts {
+    grid-column: 2;
+  }
 }

@@ -1,3 +1,4 @@
+import { inUse } from '../../domain/purchase'
 import { useLoadImages } from './useLoadImages'
 import { ExportChoice } from '../../ui/ExportChoice'
 import { exportComparison } from '../../hooks'
@@ -854,7 +855,8 @@ export function ProductTable({
                   isNew(p.createdAt) && 'is-new',
                   p.candidate === 'excluded' && 'is-excluded',
                   project.decisionProductId === p.id && 'is-decision',
-                  p.purchase.status === 'purchased' && 'is-bought',
+                  inUse(p) && 'is-bought',
+                  p.purchase.status === 'purchased' && p.purchase.retiredOn && 'is-retired',
                   drag?.id === p.id && 'is-dragging',
                   drag && drag.target === p.id && drag.target !== drag.id && (drag.after ? 'drop-after' : 'drop-before'),
                 ]
@@ -915,7 +917,10 @@ export function ProductTable({
                         <div className="name-main">
                           {(p.brand || p.purchase.status === 'purchased') && (
                             <div className="name-brand">
-                              {p.purchase.status === 'purchased' && <span className="bought-tag">{m.purchase.purchased}</span>}
+                              {p.purchase.status === 'purchased' && (
+                                // Retired ones stay as a reference: the old tripod next to its successor.
+                                <span className="bought-tag">{p.purchase.retiredOn ? m.purchase.retired : m.purchase.purchased}</span>
+                              )}
                               {p.brand}
                             </div>
                           )}

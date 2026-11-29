@@ -124,6 +124,10 @@ export interface Purchase {
   returnUntil?: string
   /** End of the statutory warranty or a manufacturer guarantee, ISO date. Absent before 0.3. */
   warrantyUntil?: string
+  /** The day it arrived, ISO date ('' = not yet or the purchase date). Absent before 0.26. */
+  receivedOn?: string
+  /** No longer in use since (replaced, broken, sold), ISO date; '' = in use. Absent before 0.26. */
+  retiredOn?: string
 }
 
 /** One shop's offer for a product. The cheapest total (price + shipping) becomes the product's price. */

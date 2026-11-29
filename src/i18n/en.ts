@@ -6,6 +6,7 @@ export const en = {
     tagline: 'Compare faster, decide better.',
   },
   nav: {
+    bought: 'Bought',
     menu: 'Menu',
     comparisons: 'Comparisons',
     import: 'Import',
@@ -146,6 +147,8 @@ export const en = {
       `${fit === null ? 'Fit not known yet' : `Fit ${fit} %`}${open ? `, ${open} ${open === 1 ? 'requirement' : 'requirements'} still unknown` : ''}`,
   },
   field: {
+    receivedOn: 'Arrived on',
+    retiredOn: 'No longer in use since',
     brand: 'Brand',
     model: 'Model',
     product: 'Product',
@@ -194,9 +197,21 @@ export const en = {
     mpn: 'Manufacturer part no.',
   },
   purchase: {
+    retired: 'Retired',
     none: 'Not bought',
     ordered: 'Ordered',
     purchased: 'Bought',
+  },
+  bought: {
+    title: 'Bought',
+    intro: 'Everything bought or ordered, from all your comparisons: when, for how much, where, and how long it can go back or is under warranty.',
+    empty: 'Nothing bought yet. Mark a product as bought in its details.',
+    search: 'Search bought things…',
+    showRetired: (n: number) => `Show retired (${n})`,
+    homeboxTitle: 'To Homebox',
+    homeboxText:
+      'A CSV file for the import of Homebox, the self-hosted home inventory: everything bought, retired things archived. Importing a newer file updates the same items. Pictures do not come along; Homebox takes them only one by one.',
+    homeboxButton: 'For Homebox (.csv)',
   },
   home: {
     moreBought: (n: number) => `${n} more bought`,
@@ -314,7 +329,7 @@ export const en = {
     next: 'Next product',
     position: (n: number, total: number) => `${n}/${total}`,
     purchaseDatesHint:
-      'Suggested from the purchase date: 14 days to withdraw from an online purchase (counted from receipt) and 2 years of statutory warranty. Check the shop’s terms.',
+      'Suggested from the day it arrived, else from the purchase date: 14 days to withdraw from an online purchase and 2 years of statutory warranty. Check the shop’s terms.',
     priceAsOf: (date: string) => `As of ${date}`,
     priceStale: 'older than a week – worth checking',
     dimensions: 'Dimensions',
@@ -552,6 +567,7 @@ export const en = {
     closingTitle: 'See for yourself.',
   },
   fieldHint: {
+    retiredOn: 'Replaced, broken or sold: the reason goes into the note. It stays in the comparison as a reference.',
     description: 'What the product is – usually taken from the shop page.',
     purchaseNote: 'E.g. order number or delivery date.',
     ratings: 'Stars and a short note per person',

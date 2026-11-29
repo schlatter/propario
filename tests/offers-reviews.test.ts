@@ -71,7 +71,7 @@ describe('server validation of offers, reviews and purchase dates', () => {
     const fields = {
       offers: [offer({ shop: 'A', price: 99.9, shipping: 4.95, date: '2026-11-18', url: 'https://a.example/p' })],
       reviews: [review({ source: 'Amazon', value: 4.4, count: 1234, url: 'https://www.amazon.de/dp/X' })],
-      purchase: { ...makeProduct('p').purchase, returnUntil: '2026-12-02', warrantyUntil: '' },
+      purchase: { ...makeProduct('p').purchase, returnUntil: '2026-12-02', warrantyUntil: '', receivedOn: '2026-11-18', retiredOn: '' },
     }
     expect(checkFields('products', fields)).toBeNull()
   })
@@ -91,6 +91,8 @@ describe('server validation of offers, reviews and purchase dates', () => {
       ['exclusionCategory', { exclusionCategory: 'boring' }],
 
       ['returnUntil', { purchase: { ...makeProduct('p').purchase, returnUntil: 'soon' } }],
+      ['receivedOn', { purchase: { ...makeProduct('p').purchase, receivedOn: 'tomorrow' } }],
+      ['retiredOn', { purchase: { ...makeProduct('p').purchase, retiredOn: '2026-13-01x' } }],
     ]
     for (const [msg, fields] of bad) expect(checkFields('products', fields as Record<string, unknown>), msg).toMatch(new RegExp(msg))
   })
@@ -124,11 +126,27 @@ describe('purchase dates', () => {
     const p1 = withPurchaseDate(base, '2026-11-20')
     expect(p1).toMatchObject({ date: '2026-11-20', returnUntil: '2026-12-04', warrantyUntil: '2028-11-20' })
     expect(withPurchaseDate({ ...p1, returnUntil: '2026-12-31' }, '2026-11-21').returnUntil).toBe('2026-12-31')
+    // A corrected purchase date moves the suggestions along.
+    expect(withPurchaseDate(p1, '2026-11-21')).toMatchObject({ returnUntil: '2026-12-05', warrantyUntil: '2028-11-21' })
 
     const bought = makeProduct('p', { purchase: { ...p1, status: 'purchased' } })
     const old = makeProduct('p', { purchase: { ...p1, status: 'purchased', returnUntil: '2026-11-01' } })
     const now = new Date(2026, 10, 25)
     expect(openReturns([old, bought], now).map((r) => r.until)).toEqual(['2026-12-04'])
     expect(openReturns([bought], new Date(2026, 11, 4))).toHaveLength(1) // the last day still counts
+  })
+
+  it('counts the deadlines from receipt once the thing arrived, keeping what was typed', async () => {
+    const { withPurchaseDate, withReceivedOn } = await import('../src/domain/purchase')
+    // Ordered online on the 20th, arrived a week later: the right to return runs from then.
+    const ordered = withPurchaseDate(makeProduct('p').purchase, '2026-11-20')
+    const arrived = withReceivedOn(ordered, '2026-11-27')
+    expect(arrived).toMatchObject({ date: '2026-11-20', receivedOn: '2026-11-27', returnUntil: '2026-12-11', warrantyUntil: '2028-11-27' })
+    // A later correction of the purchase date leaves them on the day of receipt.
+    expect(withPurchaseDate(arrived, '2026-11-19')).toMatchObject({ returnUntil: '2026-12-11', warrantyUntil: '2028-11-27' })
+    // A deadline the shop gives (30 days) stays.
+    expect(withReceivedOn({ ...ordered, returnUntil: '2026-12-20' }, '2026-11-27').returnUntil).toBe('2026-12-20')
+    // Back to unknown: from the purchase date again.
+    expect(withReceivedOn(arrived, '')).toMatchObject({ returnUntil: '2026-12-04', warrantyUntil: '2028-11-20' })
   })
 })

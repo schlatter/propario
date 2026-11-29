@@ -1,3 +1,4 @@
+import { inUse } from '../domain/purchase'
 import { isFavorite } from '../domain/verdict'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
@@ -156,9 +157,9 @@ export function HomePage() {
 function pickOf(project: Project, items: Product[], meId: string) {
   const decision = project.decisionProductId ? items.find((i) => i.id === project.decisionProductId) : undefined
   const favorite = items.filter((i) => isFavorite(i, meId)).sort((a, b) => (a.favoriteRank ?? 999) - (b.favoriteRank ?? 999))[0]
-  // Bought ones: the decision first when it is one of them, then the newest purchase.
+  // Bought ones still in use: the decision first when it is one of them, then the newest purchase.
   const bought = items
-    .filter((i) => i.purchase.status === 'purchased')
+    .filter(inUse)
     .sort((a, b) => Number(b.id === decision?.id) - Number(a.id === decision?.id) || (b.purchase.date || '').localeCompare(a.purchase.date || ''))
   return { decision, favorite, bought }
 }

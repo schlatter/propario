@@ -1,3 +1,4 @@
+import { inUse } from '../domain/purchase'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -74,8 +75,8 @@ export function ProjectPage() {
     setParams(next, { replace: key === 'product' ? false : true })
   }
   const decision = project.decisionProductId ? products.find((p) => p.id === project.decisionProductId) : undefined
-  // Everything bought here, the newest purchase first: a tripod and its spare, or several Lego sets.
-  const bought = products.filter((p) => p.purchase.status === 'purchased').sort((a, b) => (b.purchase.date || '').localeCompare(a.purchase.date || ''))
+  // Everything bought here and still in use, the newest purchase first: a tripod and its spare, or several Lego sets.
+  const bought = products.filter(inUse).sort((a, b) => (b.purchase.date || '').localeCompare(a.purchase.date || ''))
   const stageIndex = STAGES.indexOf(project.status)
 
   return (

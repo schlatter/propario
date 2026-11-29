@@ -129,6 +129,9 @@ Checks against your own data, which never get committed:
 ```sh
 # the shop-page import against your products, without any AI – one page per shop
 node --disable-warning=ExperimentalWarning scripts/check-shop-pages.ts /path/to/propario-backup.json
+# the export for Homebox against a real (throwaway) Homebox, here one at localhost:7745
+npx vitest run tests/homebox-export.test.ts   # writes test-results/homebox.csv
+HOMEBOX_EMAIL=… HOMEBOX_PASSWORD=… HOMEBOX_REGISTER=1 node --disable-warning=ExperimentalWarning scripts/check-homebox.ts http://localhost:7745
 # the importer against your own workbooks
 PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files.test.ts
 ```

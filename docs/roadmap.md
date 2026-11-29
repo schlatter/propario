@@ -50,12 +50,9 @@ one in [AGENTS.md](../AGENTS.md): Propario works without it, and AI only propose
   Open: whether a variant can be judged, excluded or chosen on its own (one colour fits the room,
   the other does not), or whether that needs real copies after all; and how the table, swipe
   and duel show a product with variants.
-- **What you bought, as a small inventory:** every decided comparison already holds the product,
-  its price, shop, date and return deadline, the links and the pictures. Two ways to use that,
-  to be weighed when the time comes: a view of everything bought (warranty and return dates,
-  receipts, what replaced what), or an export in a format that existing self-hosted inventory
-  tools read, so Propario stays a tool for deciding. Check first what they import (Homebox,
-  Snipe-IT, Grocy and similar) and prefer their format over a new one.
+- **More for what you bought:** receipts as files, a link from a product to what replaced it,
+  and pictures to Homebox through its API (today only by hand; the CSV import takes no
+  attachments). Snipe-IT and Grocy read other formats; only when someone needs them.
 - **Units in the profile:** metric or inches and pounds, chosen once per person; fields, checks,
   the size comparison and the shop-page reader convert to it.
 - **Polish the app's texts**, in the voice of the start page: shorter, plainer, more like a

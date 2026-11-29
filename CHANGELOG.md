@@ -6,6 +6,14 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Bought:** a new page lists everything bought or ordered across your comparisons, with date,
+  price, shop, return and warranty deadlines, and saves it as a file for Homebox, the self-hosted
+  home inventory.
+- A product can be marked as no longer in use (replaced, broken, sold). It stays in its
+  comparison, grey, as a reference.
+- Fixed: the suggested return and warranty deadlines counted from the purchase date; they now
+  count from the day it arrived, which switching an order to _Bought_ fills in.
+
 - Several products bought in one comparison all show: the bar above the table lists each with
   its date, their rows are marked “Bought” with a green edge, and the start page names the newest
   and how many more.
