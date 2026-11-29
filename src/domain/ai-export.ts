@@ -82,7 +82,7 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
     ] as const)
       if (v.trim()) lines.push(`- ${label}: ${v.trim().replace(/\s*\n\s*/g, ' / ')}`)
   }
-  lines.push('', `## ${m.ai.tableTitle}`, '', m.ai.tableHint, '', ...productTable(d, m))
+  lines.push('', `## ${m.ai.tableTitle}`, '', `${m.ai.tableHint} ${m.ai.linkRule}`, '', ...productTable(d, m))
   return lines.join('\n') + '\n'
 }
 
@@ -115,7 +115,18 @@ export function startForAi(d: Pick<Input, 'project' | 'products' | 'rules' | 'pr
   const sep = (n: number) => `|${' --- |'.repeat(n)}`
   const reqHead = [m.field.priority, m.field.requirement, m.field.rule, m.field.description]
   const productHead = [m.field.url, m.field.brand, m.field.model, m.field.price, '…']
-  lines.push(`## ${m.ai.startFormatTitle}`, '', m.ai.startFormat, '', row(reqHead), sep(reqHead.length), '', row(productHead), sep(productHead.length), '')
+  lines.push(
+    `## ${m.ai.startFormatTitle}`,
+    '',
+    `${m.ai.startFormat} ${m.ai.linkRule}`,
+    '',
+    row(reqHead),
+    sep(reqHead.length),
+    '',
+    row(productHead),
+    sep(productHead.length),
+    '',
+  )
   return lines.join('\n')
 }
 

@@ -51,6 +51,8 @@ describe('copy for my AI', () => {
     expect(own).toContain(en.ai.suggestPrompt)
     expect(own).not.toContain(en.ai.prompt)
     expect(own).toContain(en.ai.tableHint)
+    // Links as full addresses: a shop's name or a Markdown link loses its address when copied.
+    expect(own).toContain(en.ai.linkRule)
     expect(comparisonForAi(d, en, fmt, '  ')).toContain(en.ai.prompt)
   })
 })
