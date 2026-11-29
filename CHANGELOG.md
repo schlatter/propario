@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.26.0 — 2026-11-29
+
 - **Bought:** a new page lists everything bought or ordered across your comparisons, with date,
   price, shop, return and warranty deadlines, and saves it as a file for Homebox, the self-hosted
   home inventory.

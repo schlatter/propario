@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.26.0',
+    notes: {
+      en: [
+        'Bought: everything you bought in one list, with return and warranty dates, also for Homebox.',
+        'Several products bought in one comparison; an old one stays there as a reference when retired.',
+        'Add what you already have to a new comparison, to compare against it.',
+        'A comparison exported as .json now brings its pictures to another Propario.',
+      ],
+      de: [
+        'Gekauft: alles Gekaufte in einer Liste, mit Rückgabe und Gewährleistung, auch für Homebox.',
+        'Mehrere Käufe in einem Vergleich; ein ausgemustertes bleibt dort als Referenz.',
+        'Was ihr schon habt, kommt als Referenz in einen neuen Vergleich.',
+        'Ein als .json exportierter Vergleich bringt seine Bilder jetzt mit zu einem anderen Propario.',
+      ],
+    },
+  },
+  {
     version: '0.25.0',
     notes: {
       en: [
