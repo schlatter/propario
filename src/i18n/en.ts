@@ -199,6 +199,7 @@ export const en = {
     purchased: 'Bought',
   },
   home: {
+    moreBought: (n: number) => `${n} more bought`,
     title: 'Comparisons',
     newComparison: 'New comparison',
     searchPlaceholder: 'Search comparisons and products…',

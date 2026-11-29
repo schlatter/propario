@@ -161,6 +161,10 @@ their judgements together.
 When you have decided, mark the product as the **Final decision** in its details and record the
 purchase; the comparison's stage follows.
 
+One comparison can hold several purchases, such as a tripod and a small one for the bag, or
+several Lego sets: mark each as **Bought** in its details. The bar above the table lists all of
+them, newest first, and each one's row is marked _Bought_ with a green edge before its name.
+
 ## Sharing
 
 Comparisons are private. To share one, open **⋯ → Share comparison** and choose for each person

@@ -74,6 +74,8 @@ export function ProjectPage() {
     setParams(next, { replace: key === 'product' ? false : true })
   }
   const decision = project.decisionProductId ? products.find((p) => p.id === project.decisionProductId) : undefined
+  // Everything bought here, the newest purchase first: a tripod and its spare, or several Lego sets.
+  const bought = products.filter((p) => p.purchase.status === 'purchased').sort((a, b) => (b.purchase.date || '').localeCompare(a.purchase.date || ''))
   const stageIndex = STAGES.indexOf(project.status)
 
   return (
@@ -225,23 +227,35 @@ export function ProjectPage() {
         </div>
       </InTopbar>
 
-      {decision && (
-        <div className={`decision-bar${decision.purchase.status === 'purchased' ? ' purchased' : ''}`}>
-          <span className="label">{decision.purchase.status === 'purchased' ? m.purchase.purchased : m.project.decision}</span>
+      {bought.length > 0 && (
+        <div className="decision-bar purchased">
+          <span className="label">{m.purchase.purchased}</span>
+          <ul className="bought-list">
+            {bought.map((p) => (
+              <li key={p.id}>
+                <button className="btn ghost sm decision-name" onClick={() => setParam('product', p.id)}>
+                  {productName(p, m.product.unnamed)}
+                </button>
+                <span className="muted small">
+                  {[
+                    p.purchase.date && m.project.purchasedOn(fmt.date(p.purchase.date)),
+                    p.purchase.price !== null && fmt.money(p.purchase.price),
+                    p.purchase.retailer,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {decision && decision.purchase.status !== 'purchased' && (
+        <div className="decision-bar">
+          <span className="label">{m.project.decision}</span>
           <button className="btn ghost sm decision-name" onClick={() => setParam('product', decision.id)}>
             {productName(decision, m.product.unnamed)}
           </button>
-          {decision.purchase.status === 'purchased' && (
-            <span className="muted small">
-              {[
-                decision.purchase.date && m.project.purchasedOn(fmt.date(decision.purchase.date)),
-                decision.purchase.price !== null && fmt.money(decision.purchase.price),
-                decision.purchase.retailer,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          )}
         </div>
       )}
 

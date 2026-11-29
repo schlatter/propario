@@ -6,6 +6,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- Several products bought in one comparison all show: the bar above the table lists each with
+  its date, their rows are marked “Bought” with a green edge, and the start page names the newest
+  and how many more.
+
 ## 0.25.0 — 2026-11-28
 
 - Fixed: a long name of the bought or chosen product made the page wider than a phone; the

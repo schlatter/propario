@@ -854,6 +854,7 @@ export function ProductTable({
                   isNew(p.createdAt) && 'is-new',
                   p.candidate === 'excluded' && 'is-excluded',
                   project.decisionProductId === p.id && 'is-decision',
+                  p.purchase.status === 'purchased' && 'is-bought',
                   drag?.id === p.id && 'is-dragging',
                   drag && drag.target === p.id && drag.target !== drag.id && (drag.after ? 'drop-after' : 'drop-before'),
                 ]
@@ -912,7 +913,12 @@ export function ProductTable({
                           />
                         )}
                         <div className="name-main">
-                          {p.brand && <div className="name-brand">{p.brand}</div>}
+                          {(p.brand || p.purchase.status === 'purchased') && (
+                            <div className="name-brand">
+                              {p.purchase.status === 'purchased' && <span className="bought-tag">{m.purchase.purchased}</span>}
+                              {p.brand}
+                            </div>
+                          )}
                           <button type="button" className="name-model" onClick={() => onOpen(p.id)} title={m.project.details}>
                             {p.model || (p.brand ? '' : hostOf(p.url) || m.product.unnamed)}
                           </button>

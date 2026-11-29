@@ -1298,6 +1298,35 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(page).toHaveURL(/chips=new/)
 })
 
+test('several products bought in one comparison: all in the bar, each row marked', async () => {
+  const { page } = ada
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // A tripod, its spare and one not bought, as a table with a purchase date.
+  const csv = 'Brand,Model,Price,Purchase date\nGripa,Flex 3,63,2026-11-20\nOcto,Two,26,2026-11-24\nPixa,Evo,30,\n'
+  await page.goto('/import')
+  await page.locator('input[type=file]').setInputFiles({ name: 'Tripods.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('link', { name: /^Tripods: 3 products/ }).click()
+  // Newest purchase first, each with its date.
+  const bought = page.locator('.decision-bar.purchased .bought-list li')
+  await expect(bought).toHaveCount(2)
+  await expect(bought.first()).toContainText('Two')
+  await expect(bought.last()).toContainText('Flex 3')
+  await expect(page.locator('table.grid tbody tr.is-bought')).toHaveCount(2)
+  await expect(page.locator('table.grid tbody tr.is-bought .bought-tag').first()).toHaveText('Bought')
+  await expect(page.locator('table.grid tbody tr:not(.is-bought)')).toContainText('Evo')
+  await accessible(page, 'several bought')
+  // The start page names the newest and how many more.
+  await page.goto('/')
+  const card = page.locator('.card-pick').filter({ hasText: '1 more bought' })
+  await expect(card).toContainText('Two')
+  await page.getByRole('link', { name: 'Tripods' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+})
+
 test('Ada invites Grace, who joins and sees nothing that is not hers', async ({ browser }) => {
   const { page } = ada
   await go(page, 'Settings')

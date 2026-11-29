@@ -198,6 +198,7 @@ export const de: Messages = {
     purchased: 'Gekauft',
   },
   home: {
+    moreBought: (n: number) => `${n} weitere gekauft`,
     title: 'Vergleiche',
     newComparison: 'Neuer Vergleich',
     searchPlaceholder: 'Vergleiche und Produkte durchsuchen …',
