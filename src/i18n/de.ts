@@ -7,6 +7,7 @@ export const de: Messages = {
     tagline: 'Schneller vergleichen, besser entscheiden.',
   },
   nav: {
+    bought: 'Gekauft',
     menu: 'Menü',
     comparisons: 'Vergleiche',
     import: 'Import',
@@ -145,6 +146,8 @@ export const de: Messages = {
       `${fit === null ? 'Eignung noch nicht bekannt' : `Eignung ${fit} %`}${open ? `, ${open} ${open === 1 ? 'Anforderung' : 'Anforderungen'} noch unbekannt` : ''}`,
   },
   field: {
+    receivedOn: 'Erhalten am',
+    retiredOn: 'Nicht mehr in Gebrauch seit',
     brand: 'Hersteller / Marke',
     model: 'Modell / Produktname',
     product: 'Produkt',
@@ -193,11 +196,37 @@ export const de: Messages = {
     mpn: 'Herstellernummer',
   },
   purchase: {
+    replacesQuestion: 'Ersetzt es eins, das ihr habt? Das alte bleibt als Referenz in der Tabelle.',
+    retire: (name) => `${name} ausmustern`,
+    retiredNow: (name) => `${name} ist ausgemustert.`,
+    replacedBy: (name) => `ersetzt durch ${name}`,
+    retired: 'Ausgemustert',
     none: 'Nicht gekauft',
     ordered: 'Bestellt',
     purchased: 'Gekauft',
   },
+  owned: {
+    menu: 'Hinzufügen, was ihr habt',
+    title: 'Was ihr habt',
+    hint: 'Gekauftes aus euren anderen Vergleichen, hier als Referenz: das alte neben den Kandidaten für seinen Nachfolger. Felder mit gleichem Namen und gleicher Einheit behalten ihre Werte; die Kopie zählt nicht noch einmal als gekauft.',
+    none: 'In euren anderen Vergleichen ist noch nichts gekauft.',
+    add: (n) => (n ? `${n} als Referenz hinzufügen` : 'Als Referenz hinzufügen'),
+    added: (n) => `${n} als Referenz hinzugefügt.`,
+    tag: 'Vorhanden',
+  },
+  bought: {
+    title: 'Gekauft',
+    intro: 'Alles Gekaufte und Bestellte aus allen deinen Vergleichen: wann, wie teuer, wo, und wie lange Rückgabe und Gewährleistung laufen.',
+    empty: 'Noch nichts gekauft. Markiere ein Produkt in seinen Details als gekauft.',
+    search: 'Gekauftes durchsuchen…',
+    showRetired: (n) => `Ausgemusterte zeigen (${n})`,
+    homeboxTitle: 'Nach Homebox',
+    homeboxText:
+      'Eine CSV-Datei für den Import von Homebox, dem selbst gehosteten Haushaltsinventar: alles Gekaufte, Ausgemustertes archiviert. Eine neuere Datei aktualisiert dieselben Einträge. Bilder kommen nicht mit; Homebox nimmt sie nur einzeln an.',
+    homeboxButton: 'Für Homebox (.csv)',
+  },
   home: {
+    moreBought: (n: number) => `${n} weitere gekauft`,
     title: 'Vergleiche',
     newComparison: 'Neuer Vergleich',
     searchPlaceholder: 'Vergleiche und Produkte durchsuchen …',
@@ -314,7 +343,7 @@ export const de: Messages = {
     next: 'Nächstes Produkt',
     position: (n, total) => `${n}/${total}`,
     purchaseDatesHint:
-      'Vorgeschlagen ab Kaufdatum: 14 Tage Widerruf beim Onlinekauf (ab Erhalt) und 2 Jahre gesetzliche Gewährleistung. Bitte mit den Bedingungen des Shops abgleichen.',
+      'Vorgeschlagen ab Erhalt, sonst ab Kaufdatum: 14 Tage Widerruf beim Onlinekauf und 2 Jahre gesetzliche Gewährleistung. Bitte mit den Bedingungen des Shops abgleichen.',
     priceAsOf: (date) => `Stand ${date}`,
     priceStale: 'älter als eine Woche – neu prüfen',
     dimensions: 'Maße',
@@ -541,7 +570,7 @@ export const de: Messages = {
     room: 'Platz 180 cm',
     s6Title: 'Gemeinsam entscheiden',
     s6Text:
-      'Aus euren Ranglisten wird eine gemeinsame, und ihr Erster kann eure Entscheidung werden. Danach behaltet ihr Kauf, Rückgabe und Garantie im Blick.',
+      'Aus euren Ranglisten wird eine gemeinsame, und ihr Erster kann eure Entscheidung werden. Danach steht alles Gekaufte in einer Liste, mit Rückgabe und Garantie, bereit für Homebox, wenn ihr ein Inventar führt.',
     returnLine: 'Gekauft · Rückgabe bis 19.12. · Garantie bis 2028',
     aiTitle: 'Mehr finden, mit deiner KI, wenn du willst.',
     aiText:
@@ -557,6 +586,7 @@ export const de: Messages = {
     closingTitle: 'Überzeug dich selbst.',
   },
   fieldHint: {
+    retiredOn: 'Ersetzt, kaputt oder verkauft: der Grund gehört in die Kaufnotiz. Im Vergleich bleibt es als Referenz.',
     description: 'Was das Produkt ist – meist von der Shopseite übernommen.',
     purchaseNote: 'Z. B. Bestellnummer oder Liefertermin.',
     ratings: 'Sterne und eine kurze Notiz pro Person',

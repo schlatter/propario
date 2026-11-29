@@ -1,3 +1,4 @@
+import { inUse } from '../domain/purchase'
 import { isFavorite } from '../domain/verdict'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
@@ -156,7 +157,11 @@ export function HomePage() {
 function pickOf(project: Project, items: Product[], meId: string) {
   const decision = project.decisionProductId ? items.find((i) => i.id === project.decisionProductId) : undefined
   const favorite = items.filter((i) => isFavorite(i, meId)).sort((a, b) => (a.favoriteRank ?? 999) - (b.favoriteRank ?? 999))[0]
-  return { decision, favorite }
+  // Bought ones still in use: the decision first when it is one of them, then the newest purchase.
+  const bought = items
+    .filter(inUse)
+    .sort((a, b) => Number(b.id === decision?.id) - Number(a.id === decision?.id) || (b.purchase.date || '').localeCompare(a.purchase.date || ''))
+  return { decision, favorite, bought }
 }
 
 function ProjectCard({ project, items, hits, onEdit }: { project: Project; items: Product[]; hits: number; onEdit: () => void }) {
@@ -165,9 +170,10 @@ function ProjectCard({ project, items, hits, onEdit }: { project: Project; items
   const toast = useToast()
   const navigate = useNavigate()
   const me = useMe()
-  const { decision, favorite } = pickOf(project, items, me.id)
-  const image = productImage(decision) || productImage(favorite) || items.map(productImage).find(Boolean)
-  const pick = decision ?? favorite
+  const { decision, favorite, bought } = pickOf(project, items, me.id)
+  const pick = bought[0] ?? decision ?? favorite
+  const purchased = bought.length > 0 || (!!decision && project.status === 'purchased')
+  const image = productImage(pick) || productImage(favorite) || items.map(productImage).find(Boolean)
   const archived = project.status === 'archived'
   const returns = openReturns(items)
   // Found in the last days and still in the running: one tap opens the table filtered to them.
@@ -211,10 +217,17 @@ function ProjectCard({ project, items, hits, onEdit }: { project: Project; items
         <div className="card-pick">
           {pick ? (
             <>
-              <span className={`label${decision && project.status === 'purchased' ? ' purchased' : ''}`}>
-                {decision ? (project.status === 'purchased' ? m.status.purchased : m.home.chosen) : m.home.favorite}
-              </span>
-              <b title={productName(pick, m.product.unnamed)}>{productName(pick, m.product.unnamed)}</b>
+              <span className={`label${purchased ? ' purchased' : ''}`}>{purchased ? m.status.purchased : decision ? m.home.chosen : m.home.favorite}</span>
+              <b title={bought.map((p) => productName(p, m.product.unnamed)).join(', ') || productName(pick, m.product.unnamed)}>
+                {productName(pick, m.product.unnamed)}
+              </b>
+              {bought.length > 1 && (
+                // Short, so the name keeps its room; the words for screen readers.
+                <span className="muted small" title={m.home.moreBought(bought.length - 1)}>
+                  <span aria-hidden="true">+{bought.length - 1}</span>
+                  <span className="sr-only">{m.home.moreBought(bought.length - 1)}</span>
+                </span>
+              )}
             </>
           ) : (
             <span className="muted">{m.project.noDecision}</span>

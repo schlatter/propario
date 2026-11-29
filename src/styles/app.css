@@ -892,6 +892,10 @@ svg.glyph {
 .card-pick .label.purchased {
   color: var(--pass);
 }
+.card-pick b + .small {
+  flex: none;
+  white-space: nowrap;
+}
 .card-menu {
   position: absolute;
   top: 8px;
@@ -1184,6 +1188,23 @@ dialog.drawer {
 .decision-bar.purchased .label {
   color: var(--pass);
 }
+/* Several bought in one comparison (a tripod and a spare, Lego sets): one line each. */
+.bought-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bought-list li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+}
 /* A long product name wraps: kept on one line it made the whole page wider than a phone,
    which moved the details and the floating buttons off the screen. */
 .decision-bar .decision-name {
@@ -1395,6 +1416,37 @@ table.grid {
   box-shadow:
     inset 0 -2px 0 var(--accent),
     1px 0 0 var(--line);
+}
+/* Bought: a green edge before the name, as on the bar above the table, and its word. */
+.grid tbody tr.is-bought td.col-name {
+  box-shadow:
+    inset 3px 0 0 var(--pass),
+    1px 0 0 var(--line);
+}
+.grid tbody tr.is-bought.is-decision td.col-name {
+  box-shadow:
+    inset 3px 0 0 var(--pass),
+    inset 0 -2px 0 var(--accent),
+    1px 0 0 var(--line);
+}
+/* Retired: grey instead of green, kept as a reference. */
+.grid tbody tr.is-owned td.col-name,
+.grid tbody tr.is-retired td.col-name {
+  box-shadow:
+    inset 3px 0 0 var(--line-strong),
+    1px 0 0 var(--line);
+}
+.grid tbody tr.is-owned .bought-tag,
+.grid tbody tr.is-retired .bought-tag {
+  color: var(--muted);
+}
+.bought-tag {
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pass);
 }
 .cell-sel {
   display: flex;
@@ -6110,4 +6162,108 @@ dialog.model3d-modal {
 }
 .start-ai .start-links h4 {
   margin-right: 4px;
+}
+
+/* ---------- Bought: everything bought, one line each ---------- */
+.bought-page {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.bought-page li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  /* Green edge as in the comparison's table; grey for retired ones. */
+  box-shadow: inset 3px 0 0 var(--pass);
+}
+.bought-page li:last-child {
+  border-bottom: 0;
+}
+.bought-page li.is-retired {
+  box-shadow: inset 3px 0 0 var(--line-strong);
+}
+/* Ordered: on its way, not here yet – no edge. */
+.bought-page li.is-ordered {
+  box-shadow: none;
+}
+.bought-page li.is-ordered .bought-tag,
+.bought-page li.is-retired .bought-tag {
+  color: var(--muted);
+}
+.bought-main,
+.bought-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.bought-name {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .bought-page li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bought-facts {
+    grid-column: 2;
+  }
+}
+
+/* Right after a purchase: retire the one it replaces, in one click. */
+.replace-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.replace-offer p {
+  margin: 0;
+}
+
+/* "What you have": things bought elsewhere, to add as references. */
+.owned-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+/* In the dialog's column the search must not grow to its row width as height. */
+.owned-dialog .search {
+  flex: none;
+  max-width: none;
+}
+.owned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.owned-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.owned-pic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  object-fit: contain;
+}
+.owned-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }

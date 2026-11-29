@@ -27,6 +27,7 @@ import { asset, DEMO_ONLY } from './site'
 const Router = DEMO_ONLY ? HashRouter : BrowserRouter
 
 // The importer pulls in the spreadsheet library; load it only when needed.
+const BoughtPage = lazy(() => import('./pages/Bought').then((x) => ({ default: x.BoughtPage })))
 const ImportPage = lazy(() => import('./pages/Import').then((x) => ({ default: x.ImportPage })))
 const MergePage = lazy(() => import('./pages/Merge').then((x) => ({ default: x.MergePage })))
 
@@ -132,6 +133,9 @@ function Shell() {
               <NavLink to="/" end onClick={close}>
                 {m.nav.comparisons}
               </NavLink>
+              <NavLink to="/bought" onClick={close}>
+                {m.nav.bought}
+              </NavLink>
               <NavLink to="/import" onClick={close}>
                 {m.nav.import}
               </NavLink>
@@ -185,6 +189,7 @@ function Shell() {
               </Suspense>
             }
           />
+          <Route path="/bought" element={<BoughtPage />} />
           <Route path="/backup" element={<BackupPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/about" element={<Overview />} />

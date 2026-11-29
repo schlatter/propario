@@ -58,7 +58,7 @@ never hex values (exceptions: pictures sit on white, the gallery is always dark)
 | --------------------- | ---------------------------------------- | --------- | --------- | --------------------------------------------------------------------------------- |
 | **Petrol** – Propario | `--brand`                                | `#1f7a80` | `#5cbcc1` | primary buttons, where you are (navigation, steps), active filters, the shortlist |
 | **Amber** – the find  | `--accent`                               | `#f2b33d` | `#f2b33d` | the decision, what is new, what differs, what needs a look                        |
-| Met / not met / open  | `--pass`, `--fail`, `--unknown`          |           |           | only the result of a requirement check (and destructive actions for red)          |
+| Met / not met / open  | `--pass`, `--fail`, `--unknown`          |           |           | only the result of a requirement check (red: destructive actions; green: bought)  |
 | Neutrals              | `--bg` … `--ink`, slightly petrol-tinted |           |           | everything else                                                                   |
 
 Rules:
@@ -67,7 +67,7 @@ Rules:
   marks something as special, it is amber. Never both on one element.
 - **Amber is rare.** At most a few amber marks per screen; amber text uses `--accent-text`,
   text on amber uses `--accent-ink`.
-- **Green, red and grey mean met, not met, unknown.** Red also marks a thumb down: both speak
+- **Green, red and grey mean met, not met, unknown.** Green also marks what was bought, with its word. Red also marks a thumb down: both speak
   against a product. Missing data is grey, never red. A thumb up is petrol, neutral grey; a
   favourite is a petrol star.
 - **Contrast:** text at least 4.5 : 1, icons and lines that carry meaning at least 3 : 1, in

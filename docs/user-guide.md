@@ -11,6 +11,7 @@ page – its comparisons are invented and stay in your browser tab.
 - [Fields](#fields)
 - [Requirements](#requirements)
 - [Deciding](#deciding)
+- [What you bought](#what-you-bought)
 - [Sharing](#sharing)
 - [Importing tables and working with your AI](#importing-tables-and-working-with-your-ai)
 - [Backup and restore](#backup-and-restore)
@@ -95,8 +96,9 @@ seen – older than a week is marked), dimensions and every field, and the secti
   there; nothing of the product goes along.
 - **Tests & reviews:** ratings from tests and reviews, converted to one scale; product and shop
   ratings are kept apart. Links to price comparisons use the GTIN when there is one.
-- **Decision & purchase:** _Final decision_, the purchase date, and the return and warranty
-  dates suggested from it.
+- **Decision & purchase:** _Final decision_, the purchase date, the day it arrived, and the
+  return and warranty dates suggested from the day it arrived (until then from the purchase
+  date); _No longer in use since_ once it is replaced, broken or sold.
 
 Step through the products with the arrows at the top of the details.
 
@@ -160,6 +162,38 @@ their judgements together.
 
 When you have decided, mark the product as the **Final decision** in its details and record the
 purchase; the comparison's stage follows.
+
+One comparison can hold several purchases, such as a tripod and a small one for the bag, or
+several Lego sets: mark each as **Bought** in its details. The bar above the table lists all of
+them, newest first, and each one's row is marked _Bought_ with a green edge before its name.
+
+## What you bought
+
+**Bought** in the menu lists everything bought or ordered, from all comparisons you can see: the
+day, the price, the shop, when it arrived, and until when it can go back or is under warranty. An
+open return deadline is pointed out. Ordered things count their return deadline from the day you
+switch them to _Bought_, which fills in _Arrived on_ with today.
+
+When something is replaced, broken or sold, set **No longer in use since** in its details and
+write why into the purchase note. It leaves the list (_Show retired_ brings it back) and the bar
+above its comparison, but stays in the comparison's table, grey, as a reference next to its
+successor. Choose it as the price reference there, or exclude it if you would rather not see it.
+
+Marking a product as **Bought** while another one in the same comparison is still in use asks
+whether it replaces one: **Retire …** takes one click and notes “replaced by …” in the old one's
+purchase note. Several Lego sets replace nothing; then just leave it.
+
+**⋯ → Add what you have** brings things bought in your other comparisons into this one as a
+reference: the old sideboard with its measurements next to the candidates for its successor, or
+what the last tripod cost. It is a copy, marked _Yours_: fields with the same name and unit keep
+their values, its pictures come along, and it is not counted as bought a second time.
+
+**For Homebox (.csv)** saves everything bought as a file for the import of
+[Homebox](https://github.com/sysadminsmedia/homebox), the self-hosted home inventory: name,
+maker, model, purchase date, price, shop, warranty, the shop link, the EAN and a link back to
+the comparison; retired things arrive archived. Importing a newer file updates the same items
+instead of adding them again. Pictures do not come along: Homebox imports no attachments with a
+table, add them there one by one.
 
 ## Sharing
 

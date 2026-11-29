@@ -1,3 +1,5 @@
+import { OwnedDialog } from './project/OwnedDialog'
+import { inUse } from '../domain/purchase'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -43,6 +45,7 @@ export function ProjectPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const [selection, setSelection] = useState<Set<string>>(new Set())
+  const [ownedOpen, setOwnedOpen] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [editing, setEditing] = useState(false)
   const role = useLiveQuery(async () => (await rolesOf())[id ?? ''], [id])
@@ -74,6 +77,8 @@ export function ProjectPage() {
     setParams(next, { replace: key === 'product' ? false : true })
   }
   const decision = project.decisionProductId ? products.find((p) => p.id === project.decisionProductId) : undefined
+  // Everything bought here and still in use, the newest purchase first: a tripod and its spare, or several Lego sets.
+  const bought = products.filter(inUse).sort((a, b) => (b.purchase.date || '').localeCompare(a.purchase.date || ''))
   const stageIndex = STAGES.indexOf(project.status)
 
   return (
@@ -178,6 +183,16 @@ export function ProjectPage() {
                     <Glyph name="upload" /> {m.merge.menu}
                   </button>
                 )}
+                {role !== 'viewer' && (
+                  <button
+                    onClick={() => {
+                      close()
+                      setOwnedOpen(true)
+                    }}
+                  >
+                    <Glyph name="plus" /> {m.owned.menu}
+                  </button>
+                )}
                 <hr />
                 <button
                   onClick={async () => {
@@ -225,23 +240,35 @@ export function ProjectPage() {
         </div>
       </InTopbar>
 
-      {decision && (
-        <div className={`decision-bar${decision.purchase.status === 'purchased' ? ' purchased' : ''}`}>
-          <span className="label">{decision.purchase.status === 'purchased' ? m.purchase.purchased : m.project.decision}</span>
+      {bought.length > 0 && (
+        <div className="decision-bar purchased">
+          <span className="label">{m.purchase.purchased}</span>
+          <ul className="bought-list">
+            {bought.map((p) => (
+              <li key={p.id}>
+                <button className="btn ghost sm decision-name" onClick={() => setParam('product', p.id)}>
+                  {productName(p, m.product.unnamed)}
+                </button>
+                <span className="muted small">
+                  {[
+                    p.purchase.date && m.project.purchasedOn(fmt.date(p.purchase.date)),
+                    p.purchase.price !== null && fmt.money(p.purchase.price),
+                    p.purchase.retailer,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {decision && decision.purchase.status !== 'purchased' && (
+        <div className="decision-bar">
+          <span className="label">{m.project.decision}</span>
           <button className="btn ghost sm decision-name" onClick={() => setParam('product', decision.id)}>
             {productName(decision, m.product.unnamed)}
           </button>
-          {decision.purchase.status === 'purchased' && (
-            <span className="muted small">
-              {[
-                decision.purchase.date && m.project.purchasedOn(fmt.date(decision.purchase.date)),
-                decision.purchase.price !== null && fmt.money(decision.purchase.price),
-                decision.purchase.retailer,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          )}
         </div>
       )}
 
@@ -305,6 +332,7 @@ export function ProjectPage() {
           setParams(next, { replace: true })
         }}
       />
+      <OwnedDialog data={data} open={ownedOpen} onClose={() => setOwnedOpen(false)} />
       <FindAndAsk data={data} canEdit={role !== 'viewer'} onOpen={(pid) => setParam('product', pid)} />
       <ShareDialog projectId={project.id} open={sharing} onClose={() => setSharing(false)} />
       <ProjectDialog open={editing} project={project} categories={[]} onClose={() => setEditing(false)} />

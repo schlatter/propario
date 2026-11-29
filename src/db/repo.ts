@@ -12,6 +12,7 @@ import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
 import { planRule } from '../domain/start'
+import { asReference } from '../domain/owned'
 import type { DraftCondition } from '../import/excel'
 import { DIMENSION_UNIT, planFacts } from '../domain/page-import'
 import { activeMessages } from '../i18n/active'
@@ -262,6 +263,24 @@ export function changeReviews(product: Product, fn: (reviews: Review[]) => Revie
 /** Changes one custom value only, so two people editing different fields of a product do not collide. */
 export async function setProductValue(product: Product, propertyId: string, value: Product['values'][string]) {
   await commit([patch('products', product, { values: { [propertyId]: value === '' ? null : value } })])
+}
+
+/**
+ * Adds things you already have – bought in other comparisons – to this one as references
+ * (src/domain/owned.ts). Their pictures are copied into this comparison first.
+ */
+export async function addOwned(projectId: string, sources: Product[]): Promise<Product[]> {
+  const targetFields = await db.properties.where('projectId').equals(projectId).toArray()
+  const me = (await db.meta.get('me'))?.value as { name?: string } | undefined
+  let order = await nextOrder('products', projectId)
+  const made: Product[] = []
+  for (const src of sources) {
+    const fields = await db.properties.where('projectId').equals(src.projectId).toArray()
+    made.push(makeProduct(projectId, { foundBy: me?.name ?? '', ...asReference(src, fields, targetFields), order: order++ }))
+  }
+  const products = await rehostImages(made, projectId)
+  await commit(products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })))
+  return products
 }
 
 export async function duplicateProduct(product: Product): Promise<Product> {

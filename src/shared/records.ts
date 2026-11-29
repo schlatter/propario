@@ -148,6 +148,7 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
     if (key === 'exclusionCategory' && value !== '' && !(EXCLUSION_CATEGORIES as unknown[]).includes(value)) return 'field exclusionCategory is unknown'
     if (key === 'gtin' && value !== '' && !/^\d{1,14}$/.test(String(value))) return 'field gtin must be up to 14 digits'
     if (key === 'mpn' && String(value).length > 64) return 'field mpn is too long'
+    if (key === 'ownedFrom' && value !== '' && !UUID.test(String(value))) return 'field ownedFrom must be a product id'
     if (key === 'priceDate' && value !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return 'field priceDate must be yyyy-mm-dd'
     if (key === 'links' && !(value as unknown[]).every((l) => typeof l === 'string' && /^https?:\/\//i.test(l))) return 'links must be http(s)'
     if (key in ITEM_SHAPES) {
@@ -155,7 +156,7 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
       if (err) return err
     }
     if (key === 'purchase') {
-      for (const d of ['returnUntil', 'warrantyUntil']) {
+      for (const d of ['returnUntil', 'warrantyUntil', 'receivedOn', 'retiredOn']) {
         const v = (value as Record<string, unknown>)[d]
         if (v !== undefined && (typeof v !== 'string' || (v !== '' && !ISO_DATE.test(v)))) return `purchase.${d} must be yyyy-mm-dd`
       }

@@ -1298,6 +1298,115 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(page).toHaveURL(/chips=new/)
 })
 
+test('several products bought in one comparison, one retired, all in the list of what was bought', async () => {
+  const { page } = ada
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // A tripod, its spare and one not bought, as a table with a purchase date.
+  const csv = 'Brand,Model,Price,Purchase date\nGripa,Flex 3,63,2026-11-20\nOcto,Two,26,2026-11-24\nPixa,Evo,30,\n'
+  await page.goto('/import')
+  await page.locator('input[type=file]').setInputFiles({ name: 'Tripods.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('link', { name: /^Tripods: 3 products/ }).click()
+  // Newest purchase first, each with its date.
+  const bought = page.locator('.decision-bar.purchased .bought-list li')
+  await expect(bought).toHaveCount(2)
+  await expect(bought.first()).toContainText('Two')
+  await expect(bought.last()).toContainText('Flex 3')
+  await expect(page.locator('table.grid tbody tr.is-bought')).toHaveCount(2)
+  await expect(page.locator('table.grid tbody tr.is-bought .bought-tag').first()).toHaveText('Bought')
+  await expect(page.locator('table.grid tbody tr:not(.is-bought)')).toContainText('Evo')
+  await accessible(page, 'several bought')
+  // The start page names the newest and how many more.
+  await page.goto('/')
+  const card = page.locator('.card-pick').filter({ hasText: '1 more bought' })
+  await expect(card).toContainText('Two')
+  await page.getByRole('link', { name: 'Tripods' }).click()
+
+  // Ordered, then here: the day it arrived is today, and the return deadline counts from it.
+  const drawer = page.locator('dialog.drawer')
+  await page.locator('table.grid tbody .name-model', { hasText: 'Evo' }).click()
+  const status = drawer.getByRole('group', { name: 'Purchase status' })
+  await status.getByRole('button', { name: 'Ordered' }).click()
+  await drawer.getByLabel('Purchase date').fill('2026-11-20')
+  await drawer.getByLabel('Purchase date').press('Enter')
+  await status.getByRole('button', { name: 'Bought', exact: true }).click()
+  const today = new Date()
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  await expect(drawer.getByLabel('Arrived on')).toHaveValue(iso(today))
+  await expect(drawer.getByLabel('Return until')).toHaveValue(iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 14)))
+  // Does it replace one? Retiring takes one click; the other stays in use (several Lego sets do).
+  await expect(drawer.getByRole('button', { name: 'Retire Octo Two' })).toBeVisible()
+  await drawer.getByRole('button', { name: 'Retire Gripa Flex 3' }).click()
+  await expect(drawer.getByRole('status').filter({ hasText: 'Gripa Flex 3 is retired.' })).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Retire Gripa Flex 3' })).toHaveCount(0)
+  await accessible(page, 'replaces one')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+  // The old one stays in the table as a reference, grey, and leaves the bar.
+  await expect(bought).toHaveCount(2)
+  await expect(page.locator('table.grid tbody tr.is-retired .bought-tag')).toHaveText('Retired')
+  await page.locator('table.grid tbody .name-model', { hasText: 'Flex 3' }).click()
+  await expect(drawer.getByLabel('No longer in use since')).toHaveValue(iso(today))
+  await expect(drawer.getByLabel('Purchase note')).toHaveValue('replaced by Pixa Evo')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+
+  // Everything bought in one list; the retired one only when asked for.
+  await go(page, 'Bought')
+  await expect(page.getByRole('heading', { name: 'Bought', level: 1 })).toBeVisible()
+  await page.getByRole('searchbox').fill('Tripods')
+  const list = page.locator('.bought-page li')
+  await expect(list).toHaveCount(2)
+  await page.getByRole('button', { name: /^Show retired/ }).click()
+  await expect(list).toHaveCount(3)
+  await expect(list.filter({ hasText: 'Flex 3' }).locator('.bought-tag')).toHaveText('Retired')
+  await accessible(page, 'bought')
+  // The file for Homebox: retired archived, the comparison linked.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'For Homebox (.csv)' }).click()
+  const csvOut = (await import('node:fs')).readFileSync(await (await download).path(), 'utf8')
+  expect(csvOut.split('\r\n')[0]).toMatch(/^HB\.import_ref,HB\.name,/)
+  expect(csvOut).toMatch(/,Gripa Flex 3,Gripa,Flex 3,.*,true,/)
+  expect(csvOut).toMatch(/,Octo Two,Octo,Two,.*,false,/)
+  await list.filter({ hasText: 'Two' }).getByRole('link', { name: 'Octo Two' }).click()
+  await expect(drawer).toBeVisible()
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+
+  // What you have, as a reference in the next comparison – a copy that is not bought twice.
+  await page.goto('/import')
+  await page.locator('input[type=file]').setInputFiles({ name: 'Travel.csv', mimeType: 'text/csv', buffer: Buffer.from('Brand,Model\nNordhaus,Mini\n') })
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('link', { name: /^Travel: 1 products/ }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Add what you have' }).click()
+  const owned = page.getByRole('dialog', { name: 'What you have' })
+  await owned.getByRole('searchbox').fill('Tripods')
+  await expect(owned.getByRole('checkbox')).toHaveCount(3)
+  await accessible(page, 'what you have')
+  await owned.getByRole('checkbox', { name: /Gripa Flex 3/ }).check()
+  await owned.getByRole('button', { name: 'Add 1 as reference' }).click()
+  await expect(owned).toBeHidden()
+  await expect(page.locator('table.grid tbody tr.is-owned .bought-tag')).toHaveText('Yours')
+  await expect(page.locator('table.grid tbody tr.is-owned')).toContainText('Flex 3')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Add what you have' }).click()
+  await owned.getByRole('searchbox').fill('Tripods')
+  await expect(owned.getByRole('checkbox')).toHaveCount(2)
+  await owned.getByRole('button', { name: 'Cancel' }).click()
+  await go(page, 'Bought')
+  await expect(page.getByRole('heading', { name: 'Bought', level: 1 })).toBeVisible()
+  await page.getByRole('searchbox').fill('Flex 3')
+  await page.getByRole('button', { name: /^Show retired/ }).click()
+  await expect(page.locator('.bought-page li')).toHaveCount(1)
+
+  for (const name of ['Travel', 'Tripods']) {
+    await page.goto('/')
+    await page.getByRole('link', { name }).click()
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+})
+
 test('a comparison exported as .json comes back on the import page whole, its picture included', async () => {
   const { page } = ada
   // As another instance exports it: the picture travels inside the file.

@@ -4,7 +4,7 @@ import { EXCLUSION_CATEGORIES, STATUSES, type ExclusionCategory, type Product, t
 import { displayName } from '../../domain/display'
 import { lookupLinks } from '../../domain/lookup'
 import { evaluate, OP_SYMBOL } from '../../domain/requirements'
-import { daysSince, hostOf, normalizeUrl, parseNumber, safeHref, STALE_DAYS } from '../../domain/values'
+import { daysSince, hostOf, normalizeUrl, parseNumber, safeHref, STALE_DAYS, todayIso } from '../../domain/values'
 import { isValidGtin, normalizeGtin } from '../../shared/product-facts.ts'
 import { useSettings } from '../../hooks'
 import { useI18n } from '../../i18n'
@@ -18,7 +18,7 @@ import { Open3D } from './Open3D'
 import { sizeFields, sizeOf } from '../../domain/size'
 import { OffersSection, ReviewsSection } from './SourcesSections'
 import { usePageUpdate } from './usePageUpdate'
-import { withPurchaseDate } from '../../domain/purchase'
+import { inUse, withPurchaseDate, withReceivedOn } from '../../domain/purchase'
 import { loadProductImage } from '../../images'
 import type { ProjectData } from './useProjectData'
 import { FavoriteToggle, VerdictCell } from './Verdict'
@@ -148,6 +148,10 @@ function DrawerContent({
   }
   const pageUpdate = usePageUpdate(data.properties)
   const [updating, setUpdating] = useState(false)
+  // Right after marking it bought: does it replace one already in use here? (Several Lego sets do not.)
+  const [boughtNow, setBoughtNow] = useState<string | null>(null)
+  const [retiredNow, setRetiredNow] = useState<string[]>([])
+  const replaceable = data.products.filter((o) => o.id !== p.id && inUse(o))
   const lookups = lookupLinks(p)
   const priceAge = p.price !== null ? daysSince(p.priceDate) : null
   const gtinInvalid = !!p.gtin && !isValidGtin(p.gtin)
@@ -528,14 +532,19 @@ function DrawerContent({
                   key={s}
                   aria-pressed={p.purchase.status === s}
                   onClick={async () => {
-                    await set({
-                      purchase: {
-                        ...p.purchase,
-                        status: s,
-                        price: p.purchase.price ?? (s !== 'none' ? p.price : null),
-                        retailer: p.purchase.retailer || (s !== 'none' ? p.retailer : ''),
-                      },
-                    })
+                    const next = {
+                      ...p.purchase,
+                      status: s,
+                      price: p.purchase.price ?? (s !== 'none' ? p.price : null),
+                      retailer: p.purchase.retailer || (s !== 'none' ? p.retailer : ''),
+                    }
+                    // An order that is now here arrived today, unless a day is already known.
+                    const arrived = s === 'purchased' && p.purchase.status === 'ordered' && !p.purchase.receivedOn
+                    await set({ purchase: arrived ? withReceivedOn(next, todayIso()) : next })
+                    if (s === 'purchased' && p.purchase.status !== 'purchased') {
+                      setBoughtNow(p.id)
+                      setRetiredNow([])
+                    }
                     if (s === 'purchased') {
                       await updateProject(project.id, { status: 'purchased', decisionProductId: project.decisionProductId ?? p.id })
                     }
@@ -545,10 +554,49 @@ function DrawerContent({
                 </button>
               ))}
             </div>
+            {boughtNow === p.id && inUse(p) && (replaceable.length > 0 || retiredNow.length > 0) && (
+              <div className="replace-offer">
+                {replaceable.length > 0 && (
+                  <>
+                    <p className="small">{m.purchase.replacesQuestion}</p>
+                    <div className="row">
+                      {replaceable.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          className="btn sm"
+                          onClick={async () => {
+                            const by = m.purchase.replacedBy(name)
+                            await updateProduct(o, {
+                              purchase: { ...o.purchase, retiredOn: todayIso(), note: o.purchase.note ? `${o.purchase.note} · ${by}` : by },
+                            })
+                            setRetiredNow([...retiredNow, displayName(o, m)])
+                          }}
+                        >
+                          {m.purchase.retire(displayName(o, m))}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <p className="small muted" role="status">
+                  {retiredNow.map((n) => m.purchase.retiredNow(n)).join(' ')}
+                </p>
+              </div>
+            )}
             {p.purchase.status !== 'none' && (
               <div className="grid-2">
                 <Field label={m.field.purchaseDate}>
                   <CommitInput className="input" type="date" value={p.purchase.date} onCommit={(v) => set({ purchase: withPurchaseDate(p.purchase, v) })} />
+                </Field>
+                <Field label={m.field.receivedOn}>
+                  <CommitInput
+                    className="input"
+                    type="date"
+                    value={p.purchase.receivedOn ?? ''}
+                    aria-describedby="purchase-dates"
+                    onCommit={(v) => set({ purchase: withReceivedOn(p.purchase, v) })}
+                  />
                 </Field>
                 <Field label={m.field.purchasePrice}>
                   <CommitInput
@@ -582,6 +630,16 @@ function DrawerContent({
                     onCommit={(v) => set({ purchase: { ...p.purchase, warrantyUntil: v } })}
                   />
                 </Field>
+                {p.purchase.status === 'purchased' && (
+                  <Field label={m.field.retiredOn} hint={m.fieldHint.retiredOn}>
+                    <CommitInput
+                      className="input"
+                      type="date"
+                      value={p.purchase.retiredOn ?? ''}
+                      onCommit={(v) => set({ purchase: { ...p.purchase, retiredOn: v } })}
+                    />
+                  </Field>
+                )}
               </div>
             )}
             {p.purchase.status !== 'none' && (
