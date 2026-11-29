@@ -95,15 +95,15 @@ export async function restoreReplace(file: BackupFile) {
   for (const b of bundlesOf(file)) await insertBundle(remapBundle(b, { name: b.project.name }))
 }
 
-/** Adds the backup's comparisons as new copies next to existing data. */
-export async function restoreMerge(file: BackupFile): Promise<number> {
-  let n = 0
+/** Adds the backup's comparisons as new copies next to existing data, pictures included; returns what it added. */
+export async function restoreMerge(file: BackupFile): Promise<{ id: string; name: string; products: number; requirements: number }[]> {
+  const added = []
   for (const b of bundlesOf(file)) {
-    const name = await uniqueProjectName(b.project.name)
-    await insertBundle(remapBundle(b, { name }))
-    n++
+    const copy = remapBundle(b, { name: await uniqueProjectName(b.project.name) })
+    await insertBundle(copy)
+    added.push({ id: copy.project.id, name: copy.project.name, products: copy.products.length, requirements: copy.requirements.length })
   }
-  return n
+  return added
 }
 
 /** Comparisons kept only in this browser by version 0.1 (before accounts). */

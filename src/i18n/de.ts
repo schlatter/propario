@@ -468,6 +468,8 @@ export const de: Messages = {
     notMet: 'Nicht erfüllt',
     unknown: 'Noch unbekannt',
     tableTitle: 'Produkte als Tabelle',
+    linkRule:
+      'Schreib jeden Link als vollständige Adresse mit https:// als reinen Text: nicht als Markdown-Link, nicht als Shopnamen oder ein Wort wie „Link“. Ohne die Adresse können wir das Produkt nicht übernehmen.',
     tableHint:
       'Wenn du Produkte ergänzt oder Werte änderst oder ergänzt, antworte zusätzlich mit dieser Tabelle in genau diesem Format (gleiche Spalten, Link zuerst; Unbekanntes leer lassen). Wir können sie dann wieder in unseren Vergleich einfügen.',
 

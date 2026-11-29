@@ -1407,6 +1407,35 @@ test('several products bought in one comparison, one retired, all in the list of
   await page.setViewportSize({ width: 390, height: 844 })
 })
 
+test('a comparison exported as .json comes back on the import page whole, its picture included', async () => {
+  const { page } = ada
+  // As another instance exports it: the picture travels inside the file.
+  const project = { id: 'exported-tent', name: 'Exported tent', category: '' }
+  const picture = `data:image/png;base64,${png(240, 160).toString('base64')}`
+  const file = {
+    app: 'propario',
+    kind: 'project',
+    schemaVersion: 1,
+    exportedAt: '2026-11-27T17:31:00.000Z',
+    projects: [project],
+    properties: [],
+    products: [{ id: 'exported-dora', projectId: project.id, brand: 'Nordhaus', model: 'Dora', url: 'https://shop.example/dora', image: picture }],
+    requirements: [],
+  }
+  await page.goto('/import')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'propario-Exported_tent.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  await page.getByRole('link', { name: 'Exported tent: 1 products, 0 requirements' }).click()
+  const thumb = page.locator('table.grid tbody .name-cell .thumb img').first()
+  await expect(thumb).toHaveAttribute('src', /^\/api\/images\//)
+  await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('link', { name: 'Exported tent' })).toHaveCount(0)
+})
+
 test('Ada invites Grace, who joins and sees nothing that is not hers', async ({ browser }) => {
   const { page } = ada
   await go(page, 'Settings')

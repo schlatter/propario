@@ -9,17 +9,20 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Bought:** a new page lists everything bought or ordered across your comparisons, with date,
   price, shop, return and warranty deadlines, and saves it as a file for Homebox, the self-hosted
   home inventory.
+- Several products bought in one comparison all show: the bar above the table lists each with
+  its date, their rows are marked “Bought” with a green edge, and the start page names the newest
+  and how many more.
 - A product can be marked as no longer in use (replaced, broken, sold). It stays in its
   comparison, grey, as a reference. Marking a new one as bought offers to retire the one it
   replaces.
 - **Add what you have:** things bought in other comparisons come into a new one as references,
   with their pictures, price and the values of fields with the same name.
+- The request for your AI asks for every link as a full https:// address, so copying the answer
+  no longer leaves just a shop's name where the link should be.
+- Fixed: _Import_ now takes a comparison exported as .json whole, its pictures included, instead
+  of reading it as a table. A comparison moves to another Propario with its pictures.
 - Fixed: the suggested return and warranty deadlines counted from the purchase date; they now
   count from the day it arrived, which switching an order to _Bought_ fills in.
-
-- Several products bought in one comparison all show: the bar above the table lists each with
-  its date, their rows are marked “Bought” with a green edge, and the start page names the newest
-  and how many more.
 
 ## 0.25.0 — 2026-11-28
 

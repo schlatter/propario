@@ -210,6 +210,11 @@ becomes, the requirements and notes found below the products, and a preview – 
 before importing. Nothing is dropped silently: unknown columns become fields, values that do not
 fit are kept as text. Details: [Excel and table import](excel-import.md).
 
+A comparison exported as **.json** comes back whole on _Import_ too: products, requirements,
+notes and pictures, as a new comparison. That is the way to bring a comparison to another
+Propario instance, for example when its pictures were fetched on a laptop the server's shops
+would refuse.
+
 **Into an existing comparison:** **⋯ → Add or update products**, then paste a table or choose a
 file. A row with the same link, GTIN or name updates that product; the others are added; empty
 cells change nothing. A table with _Priority_ and _Requirement_ columns adds requirements; its

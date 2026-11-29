@@ -108,8 +108,10 @@ describe('backup', () => {
 
     const parsed = parseBackup(JSON.stringify(file))
     if (!parsed.ok) throw new Error('parse failed')
-    await restoreMerge(parsed.file)
+    const added = await restoreMerge(parsed.file)
     const copy = (await db.projects.toArray()).find((p) => p.name === 'Küchenschrank (2)')!
+    // What the import page lists after taking a Propario file.
+    expect(added).toEqual([{ id: copy.id, name: 'Küchenschrank (2)', products: 2, requirements: 1 }])
     const b = (await loadBundle(copy.id))!
     expect(b.products.map((p) => p.model)).toEqual(['Kanto', 'Linea'])
     expect(b.project.priceReference).toBe(b.products.find((p) => p.model === 'Kanto')!.id)

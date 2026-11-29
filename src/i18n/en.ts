@@ -465,6 +465,8 @@ export const en = {
     products: (n: number) => `Products (${n})`,
     notMet: 'Not met',
     unknown: 'Not known yet',
+    linkRule:
+      'Write every link as its full address starting with https://, as plain text: not as a Markdown link, not as the shop’s name or a word like “Link”. Without the address we cannot take the product.',
     tableTitle: 'Products as a table',
     tableHint:
       'If you add products or change or fill in values, also answer with this table in exactly this format (same columns, link first; leave unknown values empty). We can then paste it back into our comparison.',
