@@ -257,6 +257,8 @@ export interface Product {
   cons: string
   notes: string
   purchase: Purchase
+  /** A thing you have, copied from what was bought in another comparison: that product's id ('' = none). Absent before 0.26. */
+  ownedFrom?: string
   values: Record<string, PropertyValue>
   /** Manual requirement checks for requirements without an automatic condition. */
   checks: Record<string, 'pass' | 'fail'>

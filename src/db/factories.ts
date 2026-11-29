@@ -64,6 +64,7 @@ export function makeProduct(projectId: string, p: Partial<Product> = {}): Produc
     pros: '',
     cons: '',
     notes: '',
+    ownedFrom: '',
     purchase: { status: 'none', date: '', price: null, retailer: '', note: '', returnUntil: '', warrantyUntil: '', receivedOn: '', retiredOn: '' },
     values: {},
     checks: {},

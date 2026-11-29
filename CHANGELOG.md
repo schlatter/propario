@@ -10,7 +10,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
   price, shop, return and warranty deadlines, and saves it as a file for Homebox, the self-hosted
   home inventory.
 - A product can be marked as no longer in use (replaced, broken, sold). It stays in its
-  comparison, grey, as a reference.
+  comparison, grey, as a reference. Marking a new one as bought offers to retire the one it
+  replaces.
+- **Add what you have:** things bought in other comparisons come into a new one as references,
+  with their pictures, price and the values of fields with the same name.
 - Fixed: the suggested return and warranty deadlines counted from the purchase date; they now
   count from the day it arrived, which switching an order to _Bought_ fills in.
 

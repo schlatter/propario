@@ -1,3 +1,4 @@
+import { OwnedDialog } from './project/OwnedDialog'
 import { inUse } from '../domain/purchase'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
@@ -44,6 +45,7 @@ export function ProjectPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const [selection, setSelection] = useState<Set<string>>(new Set())
+  const [ownedOpen, setOwnedOpen] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [editing, setEditing] = useState(false)
   const role = useLiveQuery(async () => (await rolesOf())[id ?? ''], [id])
@@ -179,6 +181,16 @@ export function ProjectPage() {
                     }}
                   >
                     <Glyph name="upload" /> {m.merge.menu}
+                  </button>
+                )}
+                {role !== 'viewer' && (
+                  <button
+                    onClick={() => {
+                      close()
+                      setOwnedOpen(true)
+                    }}
+                  >
+                    <Glyph name="plus" /> {m.owned.menu}
                   </button>
                 )}
                 <hr />
@@ -320,6 +332,7 @@ export function ProjectPage() {
           setParams(next, { replace: true })
         }}
       />
+      <OwnedDialog data={data} open={ownedOpen} onClose={() => setOwnedOpen(false)} />
       <FindAndAsk data={data} canEdit={role !== 'viewer'} onOpen={(pid) => setParam('product', pid)} />
       <ShareDialog projectId={project.id} open={sharing} onClose={() => setSharing(false)} />
       <ProjectDialog open={editing} project={project} categories={[]} onClose={() => setEditing(false)} />

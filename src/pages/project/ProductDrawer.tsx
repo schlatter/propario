@@ -18,7 +18,7 @@ import { Open3D } from './Open3D'
 import { sizeFields, sizeOf } from '../../domain/size'
 import { OffersSection, ReviewsSection } from './SourcesSections'
 import { usePageUpdate } from './usePageUpdate'
-import { withPurchaseDate, withReceivedOn } from '../../domain/purchase'
+import { inUse, withPurchaseDate, withReceivedOn } from '../../domain/purchase'
 import { loadProductImage } from '../../images'
 import type { ProjectData } from './useProjectData'
 import { FavoriteToggle, VerdictCell } from './Verdict'
@@ -148,6 +148,10 @@ function DrawerContent({
   }
   const pageUpdate = usePageUpdate(data.properties)
   const [updating, setUpdating] = useState(false)
+  // Right after marking it bought: does it replace one already in use here? (Several Lego sets do not.)
+  const [boughtNow, setBoughtNow] = useState<string | null>(null)
+  const [retiredNow, setRetiredNow] = useState<string[]>([])
+  const replaceable = data.products.filter((o) => o.id !== p.id && inUse(o))
   const lookups = lookupLinks(p)
   const priceAge = p.price !== null ? daysSince(p.priceDate) : null
   const gtinInvalid = !!p.gtin && !isValidGtin(p.gtin)
@@ -537,6 +541,10 @@ function DrawerContent({
                     // An order that is now here arrived today, unless a day is already known.
                     const arrived = s === 'purchased' && p.purchase.status === 'ordered' && !p.purchase.receivedOn
                     await set({ purchase: arrived ? withReceivedOn(next, todayIso()) : next })
+                    if (s === 'purchased' && p.purchase.status !== 'purchased') {
+                      setBoughtNow(p.id)
+                      setRetiredNow([])
+                    }
                     if (s === 'purchased') {
                       await updateProject(project.id, { status: 'purchased', decisionProductId: project.decisionProductId ?? p.id })
                     }
@@ -546,6 +554,36 @@ function DrawerContent({
                 </button>
               ))}
             </div>
+            {boughtNow === p.id && inUse(p) && (replaceable.length > 0 || retiredNow.length > 0) && (
+              <div className="replace-offer">
+                {replaceable.length > 0 && (
+                  <>
+                    <p className="small">{m.purchase.replacesQuestion}</p>
+                    <div className="row">
+                      {replaceable.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          className="btn sm"
+                          onClick={async () => {
+                            const by = m.purchase.replacedBy(name)
+                            await updateProduct(o, {
+                              purchase: { ...o.purchase, retiredOn: todayIso(), note: o.purchase.note ? `${o.purchase.note} · ${by}` : by },
+                            })
+                            setRetiredNow([...retiredNow, displayName(o, m)])
+                          }}
+                        >
+                          {m.purchase.retire(displayName(o, m))}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <p className="small muted" role="status">
+                  {retiredNow.map((n) => m.purchase.retiredNow(n)).join(' ')}
+                </p>
+              </div>
+            )}
             {p.purchase.status !== 'none' && (
               <div className="grid-2">
                 <Field label={m.field.purchaseDate}>

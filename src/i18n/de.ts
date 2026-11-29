@@ -196,10 +196,23 @@ export const de: Messages = {
     mpn: 'Herstellernummer',
   },
   purchase: {
+    replacesQuestion: 'Ersetzt es eins, das ihr habt? Das alte bleibt als Referenz in der Tabelle.',
+    retire: (name) => `${name} ausmustern`,
+    retiredNow: (name) => `${name} ist ausgemustert.`,
+    replacedBy: (name) => `ersetzt durch ${name}`,
     retired: 'Ausgemustert',
     none: 'Nicht gekauft',
     ordered: 'Bestellt',
     purchased: 'Gekauft',
+  },
+  owned: {
+    menu: 'Hinzufügen, was ihr habt',
+    title: 'Was ihr habt',
+    hint: 'Gekauftes aus euren anderen Vergleichen, hier als Referenz: das alte neben den Kandidaten für seinen Nachfolger. Felder mit gleichem Namen und gleicher Einheit behalten ihre Werte; die Kopie zählt nicht noch einmal als gekauft.',
+    none: 'In euren anderen Vergleichen ist noch nichts gekauft.',
+    add: (n) => (n ? `${n} als Referenz hinzufügen` : 'Als Referenz hinzufügen'),
+    added: (n) => `${n} als Referenz hinzugefügt.`,
+    tag: 'Vorhanden',
   },
   bought: {
     title: 'Gekauft',

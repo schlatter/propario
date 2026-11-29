@@ -179,6 +179,15 @@ write why into the purchase note. It leaves the list (_Show retired_ brings it b
 above its comparison, but stays in the comparison's table, grey, as a reference next to its
 successor. Choose it as the price reference there, or exclude it if you would rather not see it.
 
+Marking a product as **Bought** while another one in the same comparison is still in use asks
+whether it replaces one: **Retire …** takes one click and notes “replaced by …” in the old one's
+purchase note. Several Lego sets replace nothing; then just leave it.
+
+**⋯ → Add what you have** brings things bought in your other comparisons into this one as a
+reference: the old sideboard with its measurements next to the candidates for its successor, or
+what the last tripod cost. It is a copy, marked _Yours_: fields with the same name and unit keep
+their values, its pictures come along, and it is not counted as bought a second time.
+
 **For Homebox (.csv)** saves everything bought as a file for the import of
 [Homebox](https://github.com/sysadminsmedia/homebox), the self-hosted home inventory: name,
 maker, model, purchase date, price, shop, warranty, the shop link, the EAN and a link back to

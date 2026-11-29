@@ -50,9 +50,16 @@ one in [AGENTS.md](../AGENTS.md): Propario works without it, and AI only propose
   Open: whether a variant can be judged, excluded or chosen on its own (one colour fits the room,
   the other does not), or whether that needs real copies after all; and how the table, swipe
   and duel show a product with variants.
-- **More for what you bought:** receipts as files, a link from a product to what replaced it,
-  and pictures to Homebox through its API (today only by hand; the CSV import takes no
-  attachments). Snipe-IT and Grocy read other formats; only when someone needs them.
+- **More for what you bought:**
+  - **The receipt as a file** (PDF or photo), since a warranty claim needs it: a new file type
+    beside pictures, encrypted like them, served only as a download; needs a short security
+    review first.
+  - **Deadlines into the calendar:** an .ics file with every return and warranty deadline from
+    _Bought_, for any calendar, without a reminder service or e-mail.
+  - **Serial number** and **sold for** (date, price) as optional purchase fields, as Homebox has
+    them; until then the purchase note holds them.
+  - Pictures to Homebox through its API (today only by hand; its CSV import takes no
+    attachments). Snipe-IT and Grocy read other formats; only when someone needs them.
 - **Units in the profile:** metric or inches and pounds, chosen once per person; fields, checks,
   the size comparison and the shop-page reader convert to it.
 - **Polish the app's texts**, in the voice of the start page: shorter, plainer, more like a

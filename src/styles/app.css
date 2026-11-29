@@ -1430,11 +1430,13 @@ table.grid {
     1px 0 0 var(--line);
 }
 /* Retired: grey instead of green, kept as a reference. */
+.grid tbody tr.is-owned td.col-name,
 .grid tbody tr.is-retired td.col-name {
   box-shadow:
     inset 3px 0 0 var(--line-strong),
     1px 0 0 var(--line);
 }
+.grid tbody tr.is-owned .bought-tag,
 .grid tbody tr.is-retired .bought-tag {
   color: var(--muted);
 }
@@ -6215,4 +6217,53 @@ dialog.model3d-modal {
   .bought-facts {
     grid-column: 2;
   }
+}
+
+/* Right after a purchase: retire the one it replaces, in one click. */
+.replace-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.replace-offer p {
+  margin: 0;
+}
+
+/* "What you have": things bought elsewhere, to add as references. */
+.owned-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+/* In the dialog's column the search must not grow to its row width as height. */
+.owned-dialog .search {
+  flex: none;
+  max-width: none;
+}
+.owned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.owned-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.owned-pic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  object-fit: contain;
+}
+.owned-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }

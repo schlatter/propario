@@ -197,10 +197,23 @@ export const en = {
     mpn: 'Manufacturer part no.',
   },
   purchase: {
+    replacesQuestion: 'Does it replace one you have? The old one stays in the table as a reference.',
+    retire: (name: string) => `Retire ${name}`,
+    retiredNow: (name: string) => `${name} is retired.`,
+    replacedBy: (name: string) => `replaced by ${name}`,
     retired: 'Retired',
     none: 'Not bought',
     ordered: 'Ordered',
     purchased: 'Bought',
+  },
+  owned: {
+    menu: 'Add what you have',
+    title: 'What you have',
+    hint: 'Things bought in your other comparisons, as a reference here: the old one next to the candidates for its successor. Fields with the same name and unit keep their values; the copy is not counted as bought again.',
+    none: 'Nothing bought in your other comparisons yet.',
+    add: (n: number) => (n ? `Add ${n} as ${n === 1 ? 'reference' : 'references'}` : 'Add as reference'),
+    added: (n: number) => `${n} added as ${n === 1 ? 'reference' : 'references'}.`,
+    tag: 'Yours',
   },
   bought: {
     title: 'Bought',
