@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { db } from '../db/db'
 import { ImageError, loadImages, missingImages, type ImageErrorCode } from '../images'
 import { insertBundle, uniqueProjectName } from '../db/repo'
+import { parseBackup, restoreMerge } from '../db/backup'
 import { PRIORITIES, PROPERTY_TYPES, type Priority, type PropertyType } from '../db/types'
 import { OP_SYMBOL } from '../domain/requirements'
 import {
@@ -49,6 +50,16 @@ export function ImportPage() {
     setError('')
     setBusy(true)
     try {
+      // A comparison exported from Propario (.json) comes back whole: products, requirements, pictures.
+      const backup = /\.json$/i.test(file.name) ? parseBackup(await file.text()) : null
+      if (backup?.ok) {
+        const out = await restoreMerge(backup.file)
+        setResults(out)
+        setStep('done')
+        setBusy(false)
+        await loadImportedImages(out.map((r) => r.id))
+        return
+      }
       const d = analyzeGrids(await readTableFile(file), file.name, { people: settings.people })
       if (!d.sheets.length) throw new Error('no table')
       setDraft(d)

@@ -16,6 +16,7 @@ describe('the start request for one’s own AI', () => {
     const text = startForAi({ project, products: [makeProduct(project.id, { url: 'https://shop.example/mini' })], rules: [], propMap: new Map() }, en, fmt)
     expect(text).toContain('# Travel tripod')
     expect(text).toContain(en.ai.startPrompt)
+    expect(text).toContain(en.ai.linkRule)
     expect(text).toContain('Light, always in the day bag. Ours: https://shop.example/big')
     expect(text).toContain('Budget: ≤ €80')
     expect(text).toContain('https://shop.example/mini')

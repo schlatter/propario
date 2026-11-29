@@ -6,6 +6,11 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- Fixed: _Import_ now takes a comparison exported as .json whole, its pictures included, instead
+  of reading it as a table. A comparison moves to another Propario with its pictures.
+- The request for your AI asks for every link as a full https:// address, so copying the answer
+  no longer leaves just a shop's name where the link should be.
+
 ## 0.25.0 — 2026-11-28
 
 - Fixed: a long name of the bought or chosen product made the page wider than a phone; the

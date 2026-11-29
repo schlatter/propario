@@ -73,7 +73,7 @@ export function BackupPage() {
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const n = await restoreMerge(legacy)
+                  const n = (await restoreMerge(legacy)).length
                   toast(m.backup.legacyMoved(n))
                   await forgetLegacyData()
                   setLegacy(null)
@@ -143,7 +143,7 @@ export function BackupPage() {
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
-                      const n = await restoreMerge(file)
+                      const n = (await restoreMerge(file)).length
                       setFile(null)
                       toast(m.backup.restored(n))
                     })
