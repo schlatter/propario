@@ -555,7 +555,7 @@ export const de: Messages = {
     room: 'Platz 180 cm',
     s6Title: 'Gemeinsam entscheiden',
     s6Text:
-      'Aus euren Ranglisten wird eine gemeinsame, und ihr Erster kann eure Entscheidung werden. Danach behaltet ihr Kauf, Rückgabe und Garantie im Blick.',
+      'Aus euren Ranglisten wird eine gemeinsame, und ihr Erster kann eure Entscheidung werden. Danach steht alles Gekaufte in einer Liste, mit Rückgabe und Garantie, bereit für Homebox, wenn ihr ein Inventar führt.',
     returnLine: 'Gekauft · Rückgabe bis 19.12. · Garantie bis 2028',
     aiTitle: 'Mehr finden, mit deiner KI, wenn du willst.',
     aiText:

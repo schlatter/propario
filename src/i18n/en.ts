@@ -551,7 +551,7 @@ export const en = {
     room: 'Space 180 cm',
     s6Title: 'Decide together',
     s6Text:
-      'Your rankings become one joint ranking, and its first place can become your decision. After that, the purchase, returns and warranty stay in view.',
+      'Your rankings become one joint ranking, and its first place can become your decision. After that, everything you bought stays in one list, with returns and warranty, ready for Homebox if you keep an inventory.',
     returnLine: 'Bought · return until 19 Dec · warranty until 2028',
     aiTitle: 'Find more, with your AI if you like.',
     aiText:
