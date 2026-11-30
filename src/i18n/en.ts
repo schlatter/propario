@@ -215,6 +215,15 @@ export const en = {
     added: (n: number) => `${n} added as ${n === 1 ? 'reference' : 'references'}.`,
     tag: 'Yours',
   },
+  move: {
+    menu: 'Move to another comparison',
+    title: (n: number) => (n === 1 ? 'Move to which comparison?' : `Move ${n} products to which comparison?`),
+    hint: 'Pictures, offers, reviews, comments and the purchase come along. Fields with the same name and unit keep their values; other values are kept under “Imported extras”. Verdicts, stars, duel places and requirement checks stay behind, as they belong to this comparison.',
+    none: 'There is no other comparison you can change. Create one first.',
+    moved: (n: number, name: string) => `${n} ${n === 1 ? 'product' : 'products'} moved to “${name}”.`,
+    pictures: 'Not moved: a picture could not be copied. Try again in a moment.',
+    failed: 'The move did not finish. Nothing is lost; look in both comparisons.',
+  },
   bought: {
     title: 'Bought',
     info: 'Everything bought or ordered in your comparisons: when, for how much, where, and until when it can go back or is under warranty.',

@@ -1432,6 +1432,25 @@ test('several products bought in one comparison, one retired, all in the list of
   await page.getByRole('button', { name: /^Show retired/ }).click()
   await expect(page.locator('table.bought-table tbody tr')).toHaveCount(1)
 
+  // Moved, not copied: Evo leaves Tripods for Travel, with its purchase.
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Tripods' }).click()
+  await page.getByRole('checkbox', { name: /^Select for comparison: .*Evo$/ }).check()
+  const bar = page.getByRole('region', { name: 'Side by side' })
+  await bar.getByRole('button', { name: 'More', exact: true }).click()
+  await bar.getByRole('button', { name: 'Move to another comparison' }).click()
+  const move = page.getByRole('dialog', { name: 'Move to which comparison?' })
+  await expect(move.getByRole('button', { name: /^Tripods/ })).toHaveCount(0)
+  await accessible(page, 'move')
+  await move.getByRole('button', { name: /^Travel/ }).click()
+  await expect(move).toBeHidden()
+  await expect(page.getByText('1 product moved to “Travel”.')).toBeVisible()
+  await expect(page.locator('table.grid tbody tr')).toHaveCount(2)
+  await expect(page.locator('table.grid tbody')).not.toContainText('Evo')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Travel' }).click()
+  await expect(page.locator('table.grid tbody tr.is-bought')).toContainText('Evo')
+
   for (const name of ['Travel', 'Tripods']) {
     await page.goto('/')
     await page.getByRole('link', { name }).click()

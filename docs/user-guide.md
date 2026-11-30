@@ -104,6 +104,13 @@ seen – older than a week is marked), dimensions and every field, and the secti
 
 Step through the products with the arrows at the top of the details.
 
+**Move to another comparison:** select products in the table and choose _Move to another
+comparison_ in the ⋯ of the selection bar, or in the ⋮ of a product's details, then the
+comparison. Pictures, offers, reviews, comments and the purchase come along; values go into
+fields of the same name and unit, the others are kept under _Imported extras_. Verdicts, stars,
+duel places and requirement checks stay behind, as they belong to the old comparison. You can
+move into every comparison you can change.
+
 ## Fields
 
 Fields are the columns of a comparison; each comparison has its own. A field has a type – text,

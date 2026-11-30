@@ -10,15 +10,30 @@ import type { Product, PropertyDef } from '../db/types'
 
 const key = (p: PropertyDef) => `${p.name.trim().toLowerCase()}\u0000${p.type}\u0000${p.unit.trim().toLowerCase()}`
 
-export function asReference(source: Product, sourceFields: PropertyDef[], targetFields: PropertyDef[]): Partial<Product> {
-  // A value comes along when the comparison has a field of the same name, type and unit.
+/**
+ * A product's values for another comparison: a value comes along when that comparison has a field
+ * of the same name, type and unit (any case). The rest is returned apart, by the field it was in.
+ */
+export function carryValues(
+  source: Product,
+  sourceFields: PropertyDef[],
+  targetFields: PropertyDef[],
+): { values: Product['values']; left: { field: PropertyDef; value: NonNullable<Product['values'][string]> }[] } {
   const target = new Map(targetFields.map((f) => [key(f), f.id]))
   const values: Product['values'] = {}
+  const left: { field: PropertyDef; value: NonNullable<Product['values'][string]> }[] = []
   for (const f of sourceFields) {
     const to = target.get(key(f))
     const v = source.values?.[f.id]
-    if (to && v !== undefined && v !== null && v !== '') values[to] = v
+    if (v === undefined || v === null || v === '') continue
+    if (to) values[to] = v
+    else left.push({ field: f, value: v })
   }
+  return { values, left }
+}
+
+export function asReference(source: Product, sourceFields: PropertyDef[], targetFields: PropertyDef[]): Partial<Product> {
+  const { values } = carryValues(source, sourceFields, targetFields)
   return {
     brand: source.brand,
     model: source.model,

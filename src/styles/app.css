@@ -6382,13 +6382,15 @@ table.list-table {
   margin-left: auto;
 }
 
-/* An ⓘ in a page's head or a panel's head explains below it: above is the top bar or the edge. */
+/* An ⓘ in a page's, panel's or dialog's head explains below it: above is the top bar or the edge. */
 .page-head,
-.find-ask-head {
+.find-ask-head,
+.dialog-head {
   position: relative;
 }
 .page-head .tip-text,
-.find-ask-head .tip-text {
+.find-ask-head .tip-text,
+.dialog-head .tip-text {
   bottom: auto;
   top: calc(100% + 6px);
 }
@@ -6421,6 +6423,22 @@ table.list-table {
 .owned-dialog .search {
   flex: none;
   max-width: none;
+}
+/* A dialog's title with its ⓘ right after it. */
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Moving products: the comparisons to choose from, scrolling inside the dialog. */
+.move-list {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+}
+.share-pick:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 .owned-list {
   display: flex;
