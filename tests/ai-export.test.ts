@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/db/factories'
-import { answerLinks, comparisonForAi, splitAnswer } from '../src/domain/ai-export'
+import { answerLinks, comparisonForAi, productTable, splitAnswer } from '../src/domain/ai-export'
 import { summarize, withBudget } from '../src/domain/requirements'
 import type { Formatters } from '../src/i18n'
 import { en } from '../src/i18n/en'
+import { textToGrids } from '../src/import/table-text'
 
 const fmt = { money: (n) => `€${n}`, date: (s) => s, number: (n) => String(n), dateTime: (s) => s, relative: (s) => s, bytes: (n) => `${n}` } as Formatters
 
@@ -54,6 +55,31 @@ describe('copy for my AI', () => {
     // Links as full addresses: a shop's name or a Markdown link loses its address when copied.
     expect(own).toContain(en.ai.linkRule)
     expect(comparisonForAi(d, en, fmt, '  ')).toContain(en.ai.prompt)
+  })
+})
+
+describe('the products as a table, there and back', () => {
+  it('keeps backslashes and pipes in a cell, also at the end of a row', () => {
+    const tricky = ['Nordhaus \\ Söhne', 'Arvika a\\|b', 'Linea | Pro', 'C:\\']
+    const products = tricky.map((brand, i) => makeProduct('p', { brand, model: `M${i}`, url: `https://shop.example/${i}` }))
+    // The last column (here: Retailer, filled for one) ends the row with the backslash.
+    products[0].retailer = 'Depot\\'
+    const [head, ...grid] = textToGrids(productTable({ products, properties: [] }, en).join('\n'))[0]
+    const header = head.map((c) => c?.w)
+    const col = (name: string) => header.indexOf(name)
+    expect(grid.map((row) => row[col(en.field.brand)]?.w)).toEqual(tricky)
+    expect(grid[0][col(en.field.retailer)]?.w).toBe('Depot\\')
+    expect(grid.every((row) => row.length === header.length)).toBe(true)
+  })
+
+  it('leaves a lone backslash in an AI’s answer as it is', () => {
+    const [[, row]] = textToGrids('| Model | Path |\n| --- | --- |\n| Arvika | C:\\Temp\\new |')
+    expect(row.map((c) => c?.w)).toEqual(['Arvika', 'C:\\Temp\\new'])
+  })
+
+  it('closes a row whose last cell ends in an escaped backslash, written without a space', () => {
+    const [[, row]] = textToGrids('| Model | Path |\n| --- | --- |\n| Arvika |C:\\\\|')
+    expect(row.map((c) => c?.w)).toEqual(['Arvika', 'C:\\'])
   })
 })
 

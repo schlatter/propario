@@ -65,22 +65,27 @@ function jsonGrid(src: string): Grid | null {
 
 const SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
 
+/**
+ * One row's cells. `\|` is a pipe and `\\` a backslash inside a cell (as ai-export.ts writes them);
+ * any other backslash stays. A pipe at the end closes the row only when it is not escaped.
+ */
 function splitRow(line: string): string[] {
   let s = line.trim()
   if (s.startsWith('|')) s = s.slice(1)
-  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1)
   const out: string[] = []
   let cur = ''
+  /** The row ended right after an unescaped pipe: its closing one, no empty cell after it. */
+  let closed = false
   for (let i = 0; i < s.length; i++) {
-    if (s[i] === '\\' && s[i + 1] === '|') {
-      cur += '|'
-      i++
-    } else if (s[i] === '|') {
+    closed = false
+    if (s[i] === '\\' && (s[i + 1] === '|' || s[i + 1] === '\\')) cur += s[++i]
+    else if (s[i] === '|') {
       out.push(cur)
       cur = ''
+      closed = true
     } else cur += s[i]
   }
-  out.push(cur)
+  if (!closed) out.push(cur)
   return out.map((c) =>
     c
       .trim()
