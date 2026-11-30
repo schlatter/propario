@@ -48,6 +48,18 @@ describe('the list of what was bought', () => {
     expect(lines.filter((l) => l.startsWith('| '))).toHaveLength(2 + items.length) // header, line, rows
     expect(boughtForAi(items, en, ' ')).toContain(en.bought.askPrompt)
   })
+
+  it('keeps its columns when a cell holds a backslash: it cannot turn an escaped pipe into a column', () => {
+    const odd = makeProduct(project.id, { brand: 'Nordhaus', model: 'Box', purchase: { ...purchase, status: 'purchased', retailer: 'C:\\', note: 'a\\|b' } })
+    const row = boughtForAi([{ product: odd, project }], en, 'Q')
+      .split('\n')
+      .at(-2)!
+    expect(row).toContain('| C:\\\\ |')
+    expect(row).toContain('| a\\\\\\|b |')
+    // As Markdown reads it: escape pairs first, then every pipe left splits; as many as the header.
+    const cells = (line: string) => line.replace(/\\./g, '').split('|').length
+    expect(cells(row)).toBe(cells(boughtForAi([], en, 'Q').split('\n')[4]))
+  })
 })
 
 describe('the order of the comparisons', () => {

@@ -46,9 +46,10 @@ export function boughtTable(items: BoughtItem[], m: Messages): Cell[][] {
   return [header, ...rows]
 }
 
-/** Cells as Markdown keeps them: no pipes, no line breaks. */
+/** Cells as Markdown keeps them: backslashes and pipes escaped (backslashes first), no line breaks. */
 const md = (c: Cell) =>
   String(c ?? '')
+    .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
     .replace(/\s*\n\s*/g, ' / ')
     .trim()
