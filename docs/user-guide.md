@@ -36,7 +36,9 @@ key** on the sign-in page; the used key is replaced by a new one.
 
 A **comparison** is one purchase: the sideboard, the laptop, the bike. _Comparisons_ lists yours
 and the ones shared with you; search across comparisons and products, filter by category, and
-show archived ones.
+show archived ones. The arrows sort them: last changed, the open ones first, the decided ones
+first, or by name. The table symbol next to them shows one row per comparison instead of cards.
+Both stay as you left them on this device.
 
 - **New comparison:** opens at once. Give it a name and say in your own words what you are
   looking for and why, as you would tell a friend: what it is for, what you have now and what
@@ -169,9 +171,11 @@ them, newest first, and each one's row is marked _Bought_ with a green edge befo
 
 ## What you bought
 
-**Bought** in the menu lists everything bought or ordered, from all comparisons you can see: the
-day, the price, the shop, when it arrived, and until when it can go back or is under warranty. An
-open return deadline is pointed out. Ordered things count their return deadline from the day you
+**Bought** in the menu lists everything bought or ordered, from all comparisons you can see, as a
+table: the day, the price, the shop, and until when it can go back or is under warranty. An open
+return deadline is pointed out with an amber dot; the day it arrived shows when you point at the
+date. **⋯ → Export** saves the table as you see it (.xlsx, .ods, .csv). **Ask AI** at the bottom
+right hands your AI the table with your question, such as which warranties end soon. Ordered things count their return deadline from the day you
 switch them to _Bought_, which fills in _Arrived on_ with today.
 
 When something is replaced, broken or sold, set **No longer in use since** in its details and
@@ -189,7 +193,7 @@ what the last tripod cost. It is a copy, marked _Yours_: fields with the same na
 unit keep their values, its pictures come along, and it is not counted as bought a second time.
 Everyone the comparison is shared with sees it.
 
-**For Homebox (.csv)** saves everything bought (not what is only ordered) as a file for the import of
+**⋯ → For Homebox (.csv)** saves everything bought (not what is only ordered) as a file for the import of
 [Homebox](https://github.com/sysadminsmedia/homebox), the self-hosted home inventory: name,
 maker, model, purchase date, price, shop, warranty, the shop link, the EAN and a link back to
 the comparison; retired things arrive archived. Importing a newer file updates the same items

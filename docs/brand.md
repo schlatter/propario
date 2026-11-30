@@ -110,6 +110,34 @@ Rules:
 
 Where things go, so a new screen looks like the others without deciding it again.
 
+**A page**
+
+Every page has the same frame; a new page fills it instead of inventing its own.
+
+- Top left the title (with its count where there is one); top right the one main action, then ⋯
+  with the rest (export included). Nothing above the title, no intro paragraph below it.
+- Then the toolbar in one row: search, filter, sort, view. Then the data.
+- Bottom right, floating, the AI button where one's own AI can help with this page's data
+  (`find-ask`). It is optional: the page works without it.
+- Many things of one kind are a **table**: one row each, dense, so a phone shows a dozen. Cards
+  only where the picture decides, and then compact, two side by side on a phone. Where both make
+  sense, a view switch next to the sort, cards first.
+
+**Text on screen**
+
+People scan, they do not read. The interface shows facts; the help explains them on request.
+
+- **Symbols, marks and numbers before sentences.** A state is a dot, a tag or a coloured edge;
+  a date is a column; a count is a number. Never a sentence that a column could hold.
+- **At most one short sentence in the flow** (120 characters, in every language), and only when
+  the page cannot be understood without it. An empty state says what to do in one sentence.
+- **Everything longer goes behind ⓘ** ([`src/ui/InfoTip.tsx`](../src/ui/InfoTip.tsx)) next to the
+  title or the field, or into the `title` of the action it explains. Its key ends in `Hint`
+  (or `info`). The full story belongs in `docs/user-guide.md`, not on the screen.
+- `tests/text-length.test.ts` holds every text to this: a longer one fails unless its key ends
+  in `Hint`/`info`/`Prompt`. Texts that were longer before the rule are listed there to be
+  shortened; the list only shrinks.
+
 **Actions**
 
 - **One main action in sight.** A bar, a card or a row shows the one action most people come for
@@ -178,7 +206,10 @@ Where things go, so a new screen looks like the others without deciding it again
 
 - [ ] Solves a real problem; nothing added that is not needed.
 - [ ] Uses tokens; petrol acts, amber points out; check colours only for checks.
-- [ ] Follows the patterns: one main action in sight, the rest in ⋯, symbols keep their meaning.
+- [ ] Follows the patterns: the page's frame, one main action in sight, the rest in ⋯, symbols
+      keep their meaning.
+- [ ] Short: lists of many are tables, states are symbols, at most one sentence in the flow,
+      the rest behind ⓘ.
 - [ ] Light and dark, 390 px and desktop, English and German looked at.
 - [ ] Keyboard, screen reader labels and contrast fine (`npm run verify` runs axe).
 - [ ] Texts plain and in both languages; an action that exists elsewhere uses its label and key.

@@ -49,6 +49,10 @@ const paths = {
   undecided:
     'M13.71 9.01A5.8 5.8 0 0 1 12.75 11.33M11.33 12.75A5.8 5.8 0 0 1 9.01 13.71M6.99 13.71A5.8 5.8 0 0 1 4.67 12.75M3.25 11.33A5.8 5.8 0 0 1 2.29 9.01M2.29 6.99A5.8 5.8 0 0 1 3.25 4.67M4.67 3.25A5.8 5.8 0 0 1 6.99 2.29M9.01 2.29A5.8 5.8 0 0 1 11.33 3.25M12.75 4.67A5.8 5.8 0 0 1 13.71 6.99M6.5 6.6a1.5 1.5 0 1 1 2.1 1.4c-.4.2-.6.5-.6.9v.3M8 10.8h.01',
   info: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 7.3V11M8 5h.01',
+  // Changing the order: an arrow up beside an arrow down.
+  sort: 'M5 13V3M2.5 5.5L5 3l2.5 2.5M11 3v10M8.5 10.5L11 13l2.5-2.5',
+  // Seen as a table: a header row above rows.
+  table: 'M2.5 3h11v10h-11zM2.5 6.3h11M2.5 9.6h11M6 6.3V13',
 }
 
 export type GlyphName = keyof typeof paths | 'star'

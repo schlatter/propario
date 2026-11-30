@@ -2,20 +2,30 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db } from '../db/db'
-import { downloadBlob, fileStamp } from '../db/backup'
+import { downloadBlob, fileStamp, safeFileName } from '../db/backup'
 import type { Product, Project } from '../db/types'
 import { displayName } from '../domain/display'
 import { daysSince } from '../domain/values'
+import { boughtForAi, boughtTable } from '../export/bought'
 import { homeboxCsv } from '../export/homebox'
+import type { ExportFormat } from '../hooks'
 import { useI18n } from '../i18n'
 import { productImage } from '../images'
+import { AskAi } from '../ui/AskAi'
+import { ExportChoice } from '../ui/ExportChoice'
 import { Glyph } from '../ui/Glyph'
+import { InfoTip } from '../ui/InfoTip'
+import { Menu } from '../ui/Menu'
 import { Thumb } from '../ui/Thumb'
+
+/** A list of purchases is no comparison to import again: spreadsheets only. */
+const FORMATS: ExportFormat[] = ['xlsx', 'ods', 'csv']
 
 /**
  * Everything bought or ordered, across the comparisons this person may see: what, when, for how
- * much, where, and until when it can go back or is covered. Retired things leave the list unless
- * asked for; in their comparisons they stay as a reference. Nothing new is stored for this page.
+ * much, where, and until when it can go back or is covered. One row each, so a phone shows a
+ * dozen. Retired things leave the list unless asked for; in their comparisons they stay as a
+ * reference. Nothing new is stored for this page.
  */
 export function BoughtPage() {
   const { m } = useI18n()
@@ -42,22 +52,47 @@ export function BoughtPage() {
         (b.product.purchase.date || '').localeCompare(a.product.purchase.date || ''),
     )
   const retiredCount = data.filter(({ product: p }) => p.purchase.retiredOn).length
-  const exportable = data.filter(({ product: p }) => p.purchase.status === 'purchased')
+  const homebox = data.filter(({ product: p }) => p.purchase.status === 'purchased')
 
   const exportHomebox = () =>
-    downloadBlob(new Blob([homeboxCsv(exportable, m, location.origin)], { type: 'text/csv;charset=utf-8' }), `propario-homebox-${fileStamp()}.csv`)
+    downloadBlob(new Blob([homeboxCsv(homebox, m, location.origin)], { type: 'text/csv;charset=utf-8' }), `propario-homebox-${fileStamp()}.csv`)
+  // The table as it is shown: searched, with or without the retired ones.
+  const exportTable = async (format: ExportFormat) => {
+    const { rowsToWorkbook, workbookToBlob } = await import('../export/xlsx')
+    const wb = rowsToWorkbook(boughtTable(items, m), m.bought.title)
+    downloadBlob(workbookToBlob(wb, format as 'xlsx' | 'ods' | 'csv'), `propario-${safeFileName(m.bought.title)}-${fileStamp()}.${format}`)
+  }
 
   return (
-    <main style={{ maxWidth: 980 }}>
+    <main style={{ maxWidth: 1100 }}>
       <div className="page-head">
         <h1>{m.bought.title}</h1>
+        <span className="count">{items.length}</span>
+        <InfoTip text={m.bought.info} />
+        <span className="spacer" />
+        {data.length > 0 && (
+          <Menu label={m.common.more} trigger={<Glyph name="more" />}>
+            {(close) => (
+              <>
+                <ExportChoice close={close} formats={FORMATS} run={(f) => void exportTable(f)} />
+                <button
+                  title={m.bought.homeboxHint}
+                  disabled={!homebox.length}
+                  onClick={() => {
+                    close()
+                    exportHomebox()
+                  }}
+                >
+                  <Glyph name="download" /> {m.bought.homebox}
+                </button>
+              </>
+            )}
+          </Menu>
+        )}
       </div>
-      <p className="muted" style={{ marginBottom: 20 }}>
-        {m.bought.intro}
-      </p>
 
       {data.length === 0 ? (
-        <p className="panel">{m.bought.empty}</p>
+        <p className="empty">{m.bought.empty}</p>
       ) : (
         <>
           <div className="toolbar">
@@ -76,68 +111,77 @@ export function BoughtPage() {
           {items.length === 0 ? (
             <p className="muted">{m.project.noMatch}</p>
           ) : (
-            <ul className="bought-page">
-              {items.map(({ product, project }) => (
-                <BoughtItem key={product.id} product={product} project={project} />
-              ))}
-            </ul>
-          )}
-
-          <section className="panel stack">
-            <h2>{m.bought.homeboxTitle}</h2>
-            <p className="muted small">{m.bought.homeboxText}</p>
-            <div>
-              <button type="button" className="btn" disabled={!exportable.length} onClick={exportHomebox}>
-                <Glyph name="download" /> {m.bought.homeboxButton}
-              </button>
+            <div className="list-wrap">
+              <table className="list-table bought-table">
+                <thead>
+                  <tr>
+                    <th className="col-name">{m.field.product}</th>
+                    <th>{m.field.purchaseDate}</th>
+                    <th className="num">{m.field.price}</th>
+                    <th>{m.field.purchaseRetailer}</th>
+                    <th>{m.field.returnUntil}</th>
+                    <th>{m.field.warrantyUntil}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map(({ product, project }) => (
+                    <BoughtRow key={product.id} product={product} project={project} />
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </section>
+          )}
         </>
       )}
+      {data.length > 0 && <AskAi hint={m.bought.askHint} handover={(question) => boughtForAi(items, m, question)} />}
     </main>
   )
 }
 
-function BoughtItem({ product: p, project }: { product: Product; project: Project }) {
+function BoughtRow({ product: p, project }: { product: Product; project: Project }) {
   const { m, fmt } = useI18n()
   const navigate = useNavigate()
   const href = `/p/${project.id}?product=${p.id}`
-  const back = p.purchase.returnUntil && (daysSince(p.purchase.returnUntil) ?? 1) <= 0 ? p.purchase.returnUntil : ''
+  const name = displayName(p, m)
+  /** Still running: today or later. */
+  const runs = (day?: string) => !!day && (daysSince(day) ?? 1) <= 0
+  const day = (d?: string) => (d ? fmt.date(d) : m.common.none)
   const state = p.purchase.retiredOn ? m.purchase.retired : p.purchase.status === 'ordered' ? m.purchase.ordered : ''
+  const warranty = p.purchase.warrantyUntil
   return (
-    <li className={p.purchase.retiredOn ? 'is-retired' : p.purchase.status === 'ordered' ? 'is-ordered' : undefined}>
-      <Thumb src={productImage(p)} alt={displayName(p, m)} onClick={() => navigate(href)} label={`${m.project.details}: ${displayName(p, m)}`} />
-      <div className="bought-main">
-        <Link to={href} className="bought-name">
-          {displayName(p, m)}
-        </Link>
-        <span className="muted small">
-          {state && <span className="bought-tag">{state}</span>}
-          <Link to={`/p/${project.id}`}>{project.name}</Link>
-        </span>
-      </div>
-      <div className="bought-facts small">
-        <span>
-          {[p.purchase.date && fmt.date(p.purchase.date), p.purchase.price !== null && fmt.money(p.purchase.price), p.purchase.retailer]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-        <span className="muted">
-          {[
-            p.purchase.receivedOn && `${m.field.receivedOn} ${fmt.date(p.purchase.receivedOn)}`,
-            p.purchase.retiredOn && `${m.purchase.retired} ${fmt.date(p.purchase.retiredOn)}`,
-            p.purchase.warrantyUntil && `${m.field.warrantyUntil} ${fmt.date(p.purchase.warrantyUntil)}`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-        {back && (
+    <tr className={p.purchase.retiredOn ? 'is-retired' : p.purchase.status === 'ordered' ? 'is-ordered' : undefined}>
+      <td className="col-name">
+        <div className="list-cell">
+          <Thumb src={productImage(p)} alt={name} onClick={() => navigate(href)} label={`${m.project.details}: ${name}`} />
+          <span className="list-main">
+            <Link to={href} className="list-name">
+              {name}
+            </Link>
+            <span className="muted small">
+              {state && (
+                <span className="bought-tag" title={p.purchase.retiredOn ? `${m.purchase.retired} ${fmt.date(p.purchase.retiredOn)}` : undefined}>
+                  {state}
+                </span>
+              )}
+              <Link to={`/p/${project.id}`}>{project.name}</Link>
+            </span>
+          </span>
+        </div>
+      </td>
+      <td title={p.purchase.receivedOn ? `${m.field.receivedOn} ${fmt.date(p.purchase.receivedOn)}` : undefined}>{day(p.purchase.date)}</td>
+      <td className="num">{p.purchase.price !== null ? fmt.money(p.purchase.price) : m.common.none}</td>
+      <td>{p.purchase.retailer || m.common.none}</td>
+      <td>
+        {runs(p.purchase.returnUntil) ? (
           <span className="card-return">
             <span className="warn-dot" aria-hidden="true" />
-            {m.home.returnUntil(fmt.date(back))}
+            {fmt.date(p.purchase.returnUntil!)}
           </span>
+        ) : (
+          <span className="muted">{day(p.purchase.returnUntil)}</span>
         )}
-      </div>
-    </li>
+      </td>
+      <td className={warranty && !runs(warranty) ? 'muted' : undefined}>{day(warranty)}</td>
+    </tr>
   )
 }
