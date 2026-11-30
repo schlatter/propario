@@ -87,3 +87,10 @@ one in [AGENTS.md](../AGENTS.md): Propario works without it, and AI only propose
 - **Exploring with an agent before a release**, writing what it finds as ordinary Playwright
   tests that then run without any AI (the idea behind
   [explore-compile-replay](https://github.com/pierridotite/explore-compile-replay)).
+- **Labels and a shorter CI for some pull requests**, once there is a reason: CI takes about three
+  minutes today, and docs are tested too (`tests/docs-consistency.test.ts`, Prettier). Worth a
+  look when CI takes over ten minutes (then skip only the end-to-end story for changes that
+  cannot affect it, inside a job that always runs, since all three checks are required), when
+  outside contributors need triage (`area:server`, `area:docs`), or when release notes should come
+  from pull requests instead of CHANGELOG.md. Not with labels as a switch for CI, and not with a
+  labeler that needs write access.
