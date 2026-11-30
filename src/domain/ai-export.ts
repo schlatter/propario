@@ -130,9 +130,14 @@ export function startForAi(d: Pick<Input, 'project' | 'products' | 'rules' | 'pr
   return lines.join('\n')
 }
 
-/** Cells as Markdown keeps them: no pipes, no line breaks. */
+/**
+ * Cells as Markdown keeps them: backslashes and pipes escaped (backslashes first, so `a\|b` cannot
+ * turn into an escaped backslash and a real pipe), no line breaks. src/import/table-text.ts reads
+ * them back.
+ */
 const mdCell = (s: string) =>
   s
+    .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
     .replace(/\s*\n\s*/g, ' / ')
     .trim()
