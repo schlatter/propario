@@ -138,7 +138,10 @@ PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files
 
 ## Pull requests
 
-- Branch from `main`, keep a pull request to one change, and describe the problem it solves.
+- Fetch first and branch from `origin/main`, not from a local `main` that may be behind:
+  `git fetch origin && git switch -c <name> origin/main`. Before pushing, rebase if
+  `git log HEAD..origin/main` lists anything. Keep a pull request to one change, and describe
+  the problem it solves.
 - `main` is protected: changes arrive only through pull requests, which are squash-merged once
   the checks pass (format, types, tests, end-to-end, secret scan, container) and conversations
   are resolved.
