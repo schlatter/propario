@@ -214,6 +214,15 @@ export const de: Messages = {
     added: (n) => `${n} als Referenz hinzugefügt.`,
     tag: 'Vorhanden',
   },
+  move: {
+    menu: 'In anderen Vergleich verschieben',
+    title: (n) => (n === 1 ? 'In welchen Vergleich verschieben?' : `${n} Produkte in welchen Vergleich verschieben?`),
+    hint: 'Bilder, Angebote, Bewertungen, Kommentare und der Kauf ziehen mit um. Felder mit gleichem Namen und gleicher Einheit behalten ihre Werte, alle anderen Werte landen unter „Importierte Zusatzangaben“. Daumen, Sterne, Plätze aus Duellen und Anforderungs-Checks bleiben hier, weil sie zu diesem Vergleich gehören.',
+    none: 'Es gibt keinen anderen Vergleich, den du ändern kannst. Leg zuerst einen an.',
+    moved: (n, name) => `${n} ${n === 1 ? 'Produkt' : 'Produkte'} nach „${name}“ verschoben.`,
+    pictures: 'Nicht verschoben, weil sich ein Bild nicht kopieren ließ. Versuch es gleich noch einmal.',
+    failed: 'Das Verschieben wurde nicht fertig. Es geht nichts verloren, schau in beiden Vergleichen nach.',
+  },
   bought: {
     title: 'Gekauft',
     info: 'Alles Gekaufte und Bestellte aus deinen Vergleichen: wann, wie teuer, wo, und wie lange Rückgabe und Gewährleistung laufen.',

@@ -12,6 +12,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Comparisons:** compact cards, two side by side on a phone, a table view, and sorting: last
   changed, open ones first, decided ones first, or by name.
 - Shorter texts: explanations moved behind ⓘ.
+- **Move to another comparison:** one or several products move with their pictures, offers,
+  comments and purchase; values go into fields of the same name and unit, the rest is kept under
+  _Imported extras_. From the selection bar's ⋯ or a product's ⋮.
 
 ## 0.26.0 — 2026-11-29
 

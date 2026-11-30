@@ -15,6 +15,7 @@ const paths = {
   columns: 'M2.5 3h11v10h-11zM6.2 3v10M9.8 3v10',
   trash: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5',
   copy: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7',
+  move: 'M2.5 8h8M7.5 4.5L11 8l-3.5 3.5M13.5 3v10',
   download: 'M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10',
   upload: 'M8 10.5v-8M4.5 6L8 2.5 11.5 6M3 13.5h10',
   check: 'M3 8.5l3.2 3L13 4.5',

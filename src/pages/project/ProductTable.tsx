@@ -29,6 +29,7 @@ import { QuickAdd } from './QuickAdd'
 import type { ProjectData } from './useProjectData'
 import { isFavorite, statusOf, statusPatch, tally } from '../../domain/verdict'
 import { FavoriteToggle, VerdictCell } from './Verdict'
+import { MoveDialog } from './MoveDialog'
 
 interface Col {
   id: string
@@ -143,6 +144,7 @@ export function ProductTable({
   // ---- acting on the selected products ----
   const confirm = useConfirm()
   const [bulk, setBulk] = useState<{ done: number; total: number } | null>(null)
+  const [moving, setMoving] = useState(false)
   const selected = products.filter((p) => selection.has(p.id))
   const selectionImages = useLoadImages(selected)
   /** One shop page after the other – no burst of requests to a shop. */
@@ -1025,6 +1027,17 @@ export function ProductTable({
                     <Glyph name="image" /> {m.image.loadAll(selectionImages.missing)}
                   </button>
                 )}
+                {canEdit && (
+                  <button
+                    disabled={!!bulk}
+                    onClick={() => {
+                      close()
+                      setMoving(true)
+                    }}
+                  >
+                    <Glyph name="move" /> {m.move.menu}
+                  </button>
+                )}
                 <ExportChoice close={close} run={(f) => void exportComparison(project.id, f, m, selection)} />
                 {canEdit && (
                   <>
@@ -1054,6 +1067,7 @@ export function ProductTable({
           </button>
         </div>
       )}
+      <MoveDialog products={selected} open={moving} onClose={() => setMoving(false)} onMoved={() => setSelection(new Set())} />
     </>
   )
 }

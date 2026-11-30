@@ -13,6 +13,7 @@ import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
 import { planRule } from '../domain/start'
 import { asReference } from '../domain/owned'
+import { asMoved } from '../domain/move'
 import type { DraftCondition } from '../import/excel'
 import { DIMENSION_UNIT, planFacts } from '../domain/page-import'
 import { activeMessages } from '../i18n/active'
@@ -280,6 +281,45 @@ export async function addOwned(projectId: string, sources: Product[]): Promise<P
   }
   const products = await rehostImages(made, projectId)
   await commit(products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })))
+  return products
+}
+
+/** A move that would lose pictures does not happen. */
+export class MoveError extends Error {}
+
+/**
+ * Moves products into another comparison (src/domain/move.ts): created there first, with their
+ * pictures copied over, and only then deleted here – a move that fails halfway leaves a copy,
+ * never nothing. The server checks that the person may change both comparisons.
+ */
+export async function moveProducts(sources: Product[], targetId: string): Promise<Product[]> {
+  if (!sources.length) return []
+  const targetFields = await db.properties.where('projectId').equals(targetId).toArray()
+  let order = await nextOrder('products', targetId)
+  const made: Product[] = []
+  for (const src of sources) {
+    const fields = await db.properties.where('projectId').equals(src.projectId).toArray()
+    made.push(makeProduct(targetId, { ...asMoved(src, fields, targetFields), order: order++ }))
+  }
+  const products = await rehostImages(made, targetId)
+  const pictures = (p: Product) => (p.image ? 1 : 0) + (p.images?.length ?? 0)
+  if (products.some((p, i) => pictures(p) < pictures(made[i]))) throw new MoveError('pictures')
+  await commit(products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })))
+  const changes: Change[] = []
+  const projects = new Map<string, Project | undefined>()
+  for (const src of sources) {
+    if (!projects.has(src.projectId)) projects.set(src.projectId, await db.projects.get(src.projectId))
+    changes.push({ op: 'delete', kind: 'products', id: src.id, projectId: src.projectId })
+  }
+  for (const project of projects.values()) {
+    const gone = (id: string | null | undefined) => !!id && sources.some((s) => s.id === id)
+    if (!project) continue
+    const fields: Partial<Project> = {}
+    if (gone(project.decisionProductId)) fields.decisionProductId = null
+    if (gone(project.priceReference)) fields.priceReference = ''
+    if (Object.keys(fields).length) changes.push(patch('projects', project, fields))
+  }
+  await commit(changes)
   return products
 }
 

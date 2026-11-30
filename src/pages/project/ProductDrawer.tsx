@@ -25,6 +25,9 @@ import { FavoriteToggle, VerdictCell } from './Verdict'
 import { Menu } from '../../ui/Menu'
 import { meaning } from '../../domain/page-import'
 import { statusOf, statusPatch } from '../../domain/verdict'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { rolesOf } from '../../sync'
+import { MoveDialog } from './MoveDialog'
 
 export function ProductDrawer({
   data,
@@ -151,6 +154,8 @@ function DrawerContent({
   // Right after marking it bought: does it replace one already in use here? (Several Lego sets do not.)
   const [boughtNow, setBoughtNow] = useState<string | null>(null)
   const [retiredNow, setRetiredNow] = useState<string[]>([])
+  const [moving, setMoving] = useState(false)
+  const canEdit = useLiveQuery(async () => ((await rolesOf())[p.projectId] ?? 'viewer') !== 'viewer', [p.projectId], false)
   const replaceable = data.products.filter((o) => o.id !== p.id && inUse(o))
   const lookups = lookupLinks(p)
   const priceAge = p.price !== null ? daysSince(p.priceDate) : null
@@ -237,6 +242,11 @@ function DrawerContent({
                   <button type="button" onClick={act(() => duplicateProduct(p))}>
                     <Glyph name="copy" /> {m.common.duplicate}
                   </button>
+                  {canEdit && (
+                    <button type="button" onClick={act(() => setMoving(true))}>
+                      <Glyph name="move" /> {m.move.menu}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="danger"
@@ -257,6 +267,7 @@ function DrawerContent({
           <button className="icon-btn" onClick={onClose} aria-label={m.common.close} title={m.common.close}>
             <Glyph name="close" />
           </button>
+          <MoveDialog products={[p]} open={moving} onClose={() => setMoving(false)} onMoved={onClose} />
         </div>
         <div className="drawer-controls">
           <div className="seg" role="group" aria-label={m.field.candidate}>

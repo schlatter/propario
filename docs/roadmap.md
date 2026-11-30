@@ -50,6 +50,10 @@ one in [AGENTS.md](../AGENTS.md): Propario works without it, and AI only propose
   Open: whether a variant can be judged, excluded or chosen on its own (one colour fits the room,
   the other does not), or whether that needs real copies after all; and how the table, swipe
   and duel show a product with variants.
+- **Copy products into another comparison**, several at once, when one candidate belongs to two
+  decisions (the same shelf for the living room and the study). Moving does most of it already;
+  a copy would leave the purchase behind, so it is not bought twice. Until then: _Duplicate_,
+  then move the copy. Only when the case comes up for real, since copies drift apart.
 - **More for what you bought:**
   - **The receipt as a file** (PDF or photo), since a warranty claim needs it: a new file type
     beside pictures, encrypted like them, served only as a download; needs a short security
