@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.27.0 — 2026-11-30
+
 - **Bought** is a table now, one row per purchase, so a phone shows many at once. Its ⋯ exports
   the table (.xlsx, .ods, .csv) and holds the file for Homebox; **Ask AI** at the bottom right
   asks your AI about what you bought.

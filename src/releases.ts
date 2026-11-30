@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.27.0',
+    notes: {
+      en: [
+        'Bought is a table now, ready to export as .xlsx, .ods or .csv, and you can ask your AI about it.',
+        'Comparisons as compact cards or a table, sorted the way you like.',
+        'Move one or several products into another comparison, with pictures, offers and comments.',
+        'Shorter texts: explanations wait behind ⓘ.',
+      ],
+      de: [
+        'Gekauft ist jetzt eine Tabelle, als .xlsx, .ods oder .csv exportierbar, und deine KI kann dazu gefragt werden.',
+        'Vergleiche als kompakte Karten oder Tabelle, sortiert, wie du magst.',
+        'Ein oder mehrere Produkte ziehen in einen anderen Vergleich um, mit Bildern, Angeboten und Kommentaren.',
+        'Kürzere Texte: Erklärungen warten hinter ⓘ.',
+      ],
+    },
+  },
+  {
     version: '0.26.0',
     notes: {
       en: [
