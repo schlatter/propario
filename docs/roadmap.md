@@ -63,7 +63,12 @@ one in [AGENTS.md](../AGENTS.md): Propario works without it, and AI only propose
 - **Units in the profile:** metric or inches and pounds, chosen once per person; fields, checks,
   the size comparison and the shop-page reader convert to it.
 - **Polish the app's texts**, in the voice of the start page: shorter, plainer, more like a
-  person talks ([docs/brand.md](brand.md), Voice).
+  person talks ([docs/brand.md](brand.md), Voice and "Text on screen"). First the 22 texts that
+  were longer than 120 characters before the rule: `KNOWN_LONG` in
+  [tests/text-length.test.ts](../tests/text-length.test.ts) lists them (import, merge, backup,
+  filter help, AI errors, sign-in, picture view, debug). Each one: a sentence in the flow, the
+  rest behind ⓘ as a `…Hint` or into the user guide, then off the list; English and German.
+  Page by page, when the page is touched anyway.
 - **A compact card view on phones**: small product cards one below the other, far smaller than
   in the swipe view. Either the phone's only view of the products or an extra one next to the
   table; first see whether the table that folds to its pictures is enough.

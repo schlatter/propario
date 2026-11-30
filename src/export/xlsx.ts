@@ -115,6 +115,13 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
   return wb
 }
 
+/** One table as a workbook of one sheet (the list of what was bought). */
+export function rowsToWorkbook(rows: (string | number | null)[][], sheet: string): XLSX.WorkBook {
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), sheet.slice(0, 31))
+  return wb
+}
+
 const SPREADSHEET_TYPES = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   ods: 'application/vnd.oasis.opendocument.spreadsheet',

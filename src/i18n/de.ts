@@ -216,14 +216,16 @@ export const de: Messages = {
   },
   bought: {
     title: 'Gekauft',
-    intro: 'Alles Gekaufte und Bestellte aus allen deinen Vergleichen: wann, wie teuer, wo, und wie lange Rückgabe und Gewährleistung laufen.',
+    info: 'Alles Gekaufte und Bestellte aus deinen Vergleichen: wann, wie teuer, wo, und wie lange Rückgabe und Gewährleistung laufen.',
     empty: 'Noch nichts gekauft. Markiere ein Produkt in seinen Details als gekauft.',
     search: 'Gekauftes durchsuchen…',
     showRetired: (n) => `Ausgemusterte zeigen (${n})`,
-    homeboxTitle: 'Nach Homebox',
-    homeboxText:
+    comparison: 'Vergleich',
+    homebox: 'Für Homebox (.csv)',
+    homeboxHint:
       'Eine CSV-Datei für den Import von Homebox, dem selbst gehosteten Haushaltsinventar: alles Gekaufte, Ausgemustertes archiviert. Eine neuere Datei aktualisiert dieselben Einträge. Bilder kommen nicht mit; Homebox nimmt sie nur einzeln an.',
-    homeboxButton: 'Für Homebox (.csv)',
+    askPrompt: 'Das haben wir gekauft. Welche Rückgaben und Gewährleistungen enden bald, und worum sollten wir uns kümmern? Antworte kurz.',
+    askHint: 'Gibt deiner KI diese Tabelle mit deiner Frage: kopiert für die KI, die du nutzt, oder gesendet, wenn deine KI verbunden ist.',
   },
   home: {
     moreBought: (n: number) => `${n} weitere gekauft`,
@@ -249,6 +251,12 @@ export const de: Messages = {
     namePlaceholder: 'z. B. Küchenschrank',
     categoryPlaceholder: 'z. B. Möbel',
     renameTitle: 'Vergleich bearbeiten',
+    sort: 'Sortieren',
+    sorts: { changed: 'Zuletzt geändert', open: 'Offene zuerst', done: 'Entschiedene zuerst', name: 'Name' },
+    tableView: 'Als Tabelle zeigen',
+    products: 'Produkte',
+    pick: 'Wahl',
+    changed: 'Geändert',
   },
   firstSteps: {
     title: 'Los geht’s',

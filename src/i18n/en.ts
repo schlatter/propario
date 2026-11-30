@@ -217,14 +217,16 @@ export const en = {
   },
   bought: {
     title: 'Bought',
-    intro: 'Everything bought or ordered, from all your comparisons: when, for how much, where, and how long it can go back or is under warranty.',
+    info: 'Everything bought or ordered in your comparisons: when, for how much, where, and until when it can go back or is under warranty.',
     empty: 'Nothing bought yet. Mark a product as bought in its details.',
     search: 'Search bought things…',
     showRetired: (n: number) => `Show retired (${n})`,
-    homeboxTitle: 'To Homebox',
-    homeboxText:
+    comparison: 'Comparison',
+    homebox: 'For Homebox (.csv)',
+    homeboxHint:
       'A CSV file for the import of Homebox, the self-hosted home inventory: everything bought, retired things archived. Importing a newer file updates the same items. Pictures do not come along; Homebox takes them only one by one.',
-    homeboxButton: 'For Homebox (.csv)',
+    askPrompt: 'Here is what we bought. Which returns and warranties end soon, and what should we look after? Answer briefly.',
+    askHint: 'Hands your AI this table with your question: copied for the AI you use, or sent when your AI is connected.',
   },
   home: {
     moreBought: (n: number) => `${n} more bought`,
@@ -249,6 +251,12 @@ export const en = {
     namePlaceholder: 'e.g. Kitchen cabinet',
     categoryPlaceholder: 'e.g. Furniture',
     renameTitle: 'Edit comparison',
+    sort: 'Sort',
+    sorts: { changed: 'Last changed', open: 'Still open first', done: 'Decided first', name: 'Name' },
+    tableView: 'Show as table',
+    products: 'Products',
+    pick: 'Choice',
+    changed: 'Changed',
   },
   firstSteps: {
     title: 'Get started',

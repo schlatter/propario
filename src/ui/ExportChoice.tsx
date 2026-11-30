@@ -8,7 +8,16 @@ import { Glyph } from './Glyph'
  * .json), so the menu stays short. Each is named by its extension; its tooltip, which screen
  * readers announce as its description, says what it holds.
  */
-export function ExportChoice({ close, run }: { close: () => void; run: (format: ExportFormat) => void }) {
+export function ExportChoice({
+  close,
+  run,
+  formats = EXPORT_FORMATS,
+}: {
+  close: () => void
+  run: (format: ExportFormat) => void
+  /** Fewer where a format has nothing to hold (a list of purchases is no comparison to import). */
+  formats?: readonly ExportFormat[]
+}) {
   const { m } = useI18n()
   const [open, setOpen] = useState(false)
   return (
@@ -19,7 +28,7 @@ export function ExportChoice({ close, run }: { close: () => void; run: (format: 
       </button>
       {open && (
         <div className="export-formats" role="group" aria-label={m.common.export}>
-          {EXPORT_FORMATS.map((f) => (
+          {formats.map((f) => (
             <button
               key={f}
               type="button"
