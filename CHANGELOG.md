@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.28.0 — 2026-12-04
+
 - **An easier start:** a new comparison asks for its name, what you are looking for and the
   candidates; budget and requirements are marked optional. With a candidate in, **Swipe** is one
   click away. The AI is offered once you have written what you are looking for.
