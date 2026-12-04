@@ -35,6 +35,13 @@ one in [AGENTS.md](../AGENTS.md): Propario works without it, and AI only propose
 - **Tests and best lists** – Stiftung Warentest and similar – as a source in "Find and ask".
 - **From a question to a filter:** the AI turns "less than 40 cm deep" into the Advanced filter's
   query; only the field names go to it, the filtering stays Propario's.
+- **Checks over several fields:** an automatic check looks at one field today, so "none of .de,
+  .com and .app is free" needs a helper column or a hand-set _Excluded_ (seen when choosing an
+  app's name). Next step: several conditions in one rule, joined by _and_ or _or_, such as
+  `.de free = no and .com free = no and .app free = no` with the priority _Exclusion_. One way
+  to write it – the requirement editor, the table import and an AI's answer go through the same
+  parser. A rule only marks (_not eligible_, overridable); excluding stays a person's choice.
+  Not planned: brackets, nesting, or rules that calculate values.
 
 ## Later
 
