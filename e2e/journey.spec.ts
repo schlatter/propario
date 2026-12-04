@@ -969,7 +969,7 @@ test('Ada moves rows and decides by swiping', async () => {
   }
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('status', { name: '1 of 2 decided' })).toBeVisible()
-  await page.getByRole('button', { name: 'Dislike', exact: true }).click()
+  await page.getByRole('button', { name: 'I don’t like it', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'All decided' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Arvika' })).toBeVisible()
   await page.getByRole('link', { name: 'Back to the table' }).click()
@@ -1587,7 +1587,7 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   // Who may swipe is said behind ⓘ, below the title and whole inside the dialog; Escape closes
   // only the explanation, a second one the dialog.
   const dialog = page.getByRole('dialog', { name: 'Share comparison' })
-  const tip = dialog.locator('button.info-tip')
+  const tip = dialog.locator('button.info-tip').first()
   await tip.click()
   await expect(tip.locator('.tip-text')).toBeVisible()
   const [box, text] = await Promise.all([dialog.boundingBox(), tip.locator('.tip-text').boundingBox()])
@@ -1614,6 +1614,31 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await expect(g.getByText(/read only|could not be saved/i)).toHaveCount(0)
   await g.reload()
   await expect(g.locator('.swipe-count')).toHaveText(/^1\//)
+})
+
+test('Ada invites Flo from the comparison, who joins and has it right away', async ({ browser }) => {
+  const { page } = ada
+  await go(page, 'Comparisons')
+  await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
+  await page.getByRole('button', { name: 'Share comparison' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share comparison' })
+  await dialog.getByLabel('For whom (optional)').fill('Flo')
+  await dialog.getByRole('button', { name: 'Create invitation' }).click()
+  const link = (await dialog.locator('.recovery-key.small-key').textContent())!.trim()
+  await expect(dialog.getByRole('button', { name: 'Revoke' })).toBeVisible()
+  await accessible(page, 'share dialog with an invitation')
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+
+  const context = await browser.newContext()
+  const flo = await context.newPage()
+  await passkeyDevice(context, flo)
+  await flo.goto(link)
+  await flo.getByLabel('Your name').fill('Flo')
+  await flo.getByRole('button', { name: 'Create passkey and join' }).click()
+  await flo.getByRole('button', { name: /saved it/ }).click()
+  await expect(flo).toHaveURL(/\/p\//)
+  await expect(flo.getByText('View only')).toBeVisible()
+  await context.close()
 })
 
 test('troubleshooting: a detailed log on one device and a support package without contents', async () => {

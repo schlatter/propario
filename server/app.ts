@@ -7,7 +7,7 @@ import * as ai from './ai.ts'
 import { newToken } from './crypto.ts'
 import { allow } from './ratelimit.ts'
 import { encodeFacts, fetchProductImage, ImageFetchError } from './product-image.ts'
-import { AccessError, applyChanges, listMembers, readImage, saveImage, setMember, sync, MAX_IMAGE_BYTES } from './store.ts'
+import { AccessError, applyChanges, listMembers, readImage, saveImage, requireOwner, setMember, sync, MAX_IMAGE_BYTES } from './store.ts'
 import * as users from './users.ts'
 import * as webauthn from './webauthn.ts'
 
@@ -228,7 +228,8 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       if (!done) throw new HttpError(400, 'passkey-failed')
       if (done.isAdmin) setupToken = null
       users.audit('account-created', done.userId, done.isAdmin ? 'admin' : 'invited')
-      return send(res, 200, { recoveryKey: done.recoveryKey }, signIn(done.userId))
+      if (done.projectId) users.audit('shared', done.userId, 'invited')
+      return send(res, 200, { recoveryKey: done.recoveryKey, projectId: done.projectId }, signIn(done.userId))
     }
     if (path === '/api/auth/login/begin' && method === 'POST') {
       limit(`login:${ip}`, 30, 600_000)
@@ -396,7 +397,14 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       const admin = needAdmin()
       const body = await readJson(req)
       const label = typeof body.label === 'string' ? body.label.trim().slice(0, 60) : ''
-      const { id, token: invite } = users.createInvite(db, admin.id, label)
+      let share: users.InviteShare | undefined
+      if (body.projectId !== undefined) {
+        const role = body.role
+        if (typeof body.projectId !== 'string' || (role !== 'viewer' && role !== 'editor')) throw new HttpError(400, 'invalid')
+        requireOwner(db, body.projectId, admin.id)
+        share = { projectId: body.projectId, role }
+      }
+      const { id, token: invite } = users.createInvite(db, admin.id, label, Date.now(), share)
       users.audit('invite-created', admin.id)
       return send(res, 200, { id, link: `${config.origin}/join?invite=${invite}` })
     }

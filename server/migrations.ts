@@ -90,4 +90,7 @@ export const migrations: string[] = [
   `,
   // One's own AI (server/ai.ts): provider, model and API key, sealed; gone with the account.
   `ALTER TABLE users ADD COLUMN ai TEXT NOT NULL DEFAULT '';`,
+  // An invitation may take a comparison along; deleting the comparison takes the invitation.
+  `ALTER TABLE invites ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE CASCADE;
+  ALTER TABLE invites ADD COLUMN role TEXT CHECK (role IN ('viewer', 'editor'));`,
 ]

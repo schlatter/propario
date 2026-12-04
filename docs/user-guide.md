@@ -228,7 +228,10 @@ Comparisons are private. To share one, select **Share comparison** at the top of
 and choose for each person **Can view** or **Can edit**; **No access** takes it back. **Can view**
 looks, swipes and duels: their verdicts, stars and rankings are their own, and they count in the
 joint ranking. **Can edit** also changes products, requirements and the decision. Only people with an account on your instance can be chosen – the person
-who looks after the instance invites them under _Settings → People on this instance_. A
+who looks after the instance invites them under _Settings → People on this instance_. If that is
+you, you can do both at once: under **Invite someone new** in _Share comparison_, choose the
+access and create a link. Whoever opens it first creates an account and has the comparison right
+away; the link works once, for 14 days, and can be revoked there until then. A
 comparison shared for viewing shows _View only_.
 
 ## Importing tables and working with your AI

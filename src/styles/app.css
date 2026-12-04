@@ -2633,6 +2633,17 @@ table.map {
   margin: 12px 0 0;
   font-size: 16px;
 }
+.share-invite {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.share-invite :is(.btn, .input, .select),
+.invite-box .btn {
+  min-height: 44px;
+}
+.share-invite :is(h3, h4) {
+  margin: 0;
+}
 .invite-box {
   padding: 16px 16px;
   border: 1px solid var(--line);
@@ -2872,25 +2883,27 @@ table.map {
 }
 .swipe-stamp {
   position: absolute;
-  top: 18px;
+  top: 16px;
   z-index: 2;
-  padding: 6px 12px;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
   border: 3px solid currentColor;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   background: var(--surface);
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+}
+.swipe-stamp .glyph {
+  width: 48px;
+  height: 48px;
 }
 .swipe-stamp.like {
-  left: 18px;
-  color: var(--pass);
+  left: 16px;
+  color: var(--brand-text);
   transform: rotate(-10deg);
 }
 .swipe-stamp.dislike {
-  right: 18px;
+  right: 16px;
   color: var(--fail);
   transform: rotate(10deg);
 }
@@ -2901,30 +2914,24 @@ table.map {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 24px;
   margin-top: 8px;
   padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
   background: linear-gradient(to bottom, transparent, var(--bg) 30%);
 }
 .swipe-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 6px 10px;
-  font-size: 13px;
-  white-space: nowrap;
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
   border: 2px solid currentColor;
-  border-radius: 999px;
+  border-radius: 50%;
   background: var(--surface);
-  font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 .swipe-btn .glyph {
-  width: 18px;
-  height: 18px;
+  width: 28px;
+  height: 28px;
 }
 .swipe-btn.no {
   color: var(--fail);

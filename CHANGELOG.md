@@ -6,6 +6,12 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Invite from a comparison:** the person who looks after the instance can create an invitation
+  link in _Share comparison_ for someone without an account; they join and have the comparison
+  right away, to view or to edit.
+- **Swipe shows symbols:** thumbs and the neutral circle instead of words, on the buttons and on
+  the card while you drag it.
+
 ## 0.28.0 — 2026-12-04
 
 - **An easier start:** a new comparison asks for its name, what you are looking for and the

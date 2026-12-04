@@ -2,8 +2,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type DB } from './db.ts'
 import { useKey } from './crypto.ts'
-import { accessibleProjects, applyChanges, collectGarbage, listMembers, projectRole, readImage, saveImage, setMember, sync } from './store.ts'
-import { createUser, deleteUser } from './users.ts'
+import { accessibleProjects, applyChanges, collectGarbage, listMembers, projectRole, readImage, requireOwner, saveImage, setMember, sync } from './store.ts'
+import { createInvite, createUser, deleteUser, inviteValid } from './users.ts'
+import { joinShared } from './webauthn.ts'
+import { hashToken } from './crypto.ts'
 import { makeProduct, makeProject, makeProperty } from '../src/db/factories.ts'
 import { newId } from '../src/shared/ids.ts'
 import type { Change } from '../src/shared/records.ts'
@@ -34,6 +36,46 @@ beforeEach(() => {
   createUser(db, { id: ada, name: 'Ada', isAdmin: true })
   createUser(db, { id: grace, name: 'Grace', isAdmin: false })
   createUser(db, { id: mallory, name: 'Mallory', isAdmin: false })
+})
+
+describe('an invitation that takes a comparison along', () => {
+  const redeem = (token: string) => {
+    const id = newId()
+    createUser(db, { id, name: 'Flo', isAdmin: false })
+    return { id, projectId: joinShared(db, hashToken(token), id) }
+  }
+
+  it('gives the new account that comparison with its role, and nothing else', () => {
+    const { project } = seedProject(ada)
+    seedProject(ada, 'Other')
+    const { token } = createInvite(db, ada, 'Flo', Date.now(), { projectId: project.id, role: 'viewer' })
+    const flo = redeem(token)
+    expect(flo.projectId).toBe(project.id)
+    expect(accessibleProjects(db, flo.id)).toEqual([{ id: project.id, role: 'viewer' }])
+    expect(sync(db, flo.id, 0).records).toHaveLength(2)
+  })
+
+  it('gives nothing when the inviter does not own the comparison', () => {
+    const { project } = seedProject(grace)
+    const { token } = createInvite(db, ada, 'Flo', Date.now(), { projectId: project.id, role: 'editor' })
+    const flo = redeem(token)
+    expect(flo.projectId).toBeNull()
+    expect(accessibleProjects(db, flo.id)).toEqual([])
+  })
+
+  it('only the owner may create one ("not found" for strangers)', () => {
+    const { project } = seedProject(ada)
+    expect(() => requireOwner(db, project.id, mallory)).toThrow('not found')
+    setMember(db, ada, project.id, grace, 'editor')
+    expect(() => requireOwner(db, project.id, grace)).toThrow('only the owner')
+  })
+
+  it('goes with the comparison when that is deleted', () => {
+    const { project } = seedProject(ada)
+    const { token } = createInvite(db, ada, 'Flo', Date.now(), { projectId: project.id, role: 'viewer' })
+    applyChanges(db, ada, [{ op: 'delete', kind: 'projects', id: project.id, projectId: project.id }])
+    expect(inviteValid(db, token)).toBe(false)
+  })
 })
 
 describe('private by default', () => {

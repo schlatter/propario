@@ -75,7 +75,9 @@ switch turns a protection off, development included.
 
 - Passkeys only, with user verification (biometrics or device PIN). One-time recovery key.
 - New accounts only through the one-time setup link (first account, printed to the server log)
-  or an administrator's single-use invitation.
+  or an administrator's single-use invitation. An invitation may take one comparison along (to
+  view or edit): only its owner can create such a link, whoever redeems it first gets that access,
+  and deleting the comparison deletes the invitation.
 - Every function that crosses user boundaries checks the acting person's role itself; "not
   found" also means "not yours" (`server/access.test.ts`).
 - Rate limits on sign-in, recovery, registration, picture fetching, uploads and writes (3000

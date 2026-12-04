@@ -117,17 +117,35 @@ function Deck({ data }: { data: ProjectData }) {
         <>
           <Card key={current.id} product={current} data={data} leaving={leaving} onVote={decide} />
           <div className="swipe-actions">
-            <button type="button" className="swipe-btn no" title={m.swipe.dislike} onClick={() => void decide('dislike')} aria-keyshortcuts="ArrowLeft">
+            <button
+              type="button"
+              className="swipe-btn no"
+              title={m.swipe.dislike}
+              aria-label={m.swipe.dislike}
+              onClick={() => void decide('dislike')}
+              aria-keyshortcuts="ArrowLeft"
+            >
               <Glyph name="thumbDown" />
-              <span>{m.verdict.short.dislike}</span>
             </button>
-            <button type="button" className="swipe-btn neutral" title={m.swipe.neutral} onClick={() => void decide('neutral')} aria-keyshortcuts="ArrowDown">
+            <button
+              type="button"
+              className="swipe-btn neutral"
+              title={m.swipe.neutral}
+              aria-label={m.swipe.neutral}
+              onClick={() => void decide('neutral')}
+              aria-keyshortcuts="ArrowDown"
+            >
               <Glyph name="neutral" />
-              <span>{m.verdict.short.neutral}</span>
             </button>
-            <button type="button" className="swipe-btn yes" title={m.swipe.like} onClick={() => void decide('like')} aria-keyshortcuts="ArrowRight">
+            <button
+              type="button"
+              className="swipe-btn yes"
+              title={m.swipe.like}
+              aria-label={m.swipe.like}
+              onClick={() => void decide('like')}
+              aria-keyshortcuts="ArrowRight"
+            >
               <Glyph name="thumbUp" />
-              <span>{m.verdict.short.like}</span>
             </button>
           </div>
           <p className="muted small swipe-hint">
@@ -199,7 +217,7 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
     >
       {hint && (
         <span className={`swipe-stamp ${hint}`} aria-hidden="true">
-          {hint === 'like' ? m.swipe.like : m.swipe.dislike}
+          <Glyph name={hint === 'like' ? 'thumbUp' : 'thumbDown'} />
         </span>
       )}
       <div className="swipe-media">
