@@ -140,6 +140,20 @@ export async function duplicateProject(projectId: string, name: string): Promise
   return copy.project.id
 }
 
+/**
+ * A new comparison set up like an old one, for the next purchase of the same kind: its fields,
+ * requirements, budget and category, but none of its products, notes, goal or decisions.
+ */
+export async function startLike(projectId: string, name: string): Promise<string | null> {
+  const bundle = await loadBundle(projectId)
+  if (!bundle) return null
+  // Cleared before the copy: remapBundle rewires decision, reference and rankings from the source.
+  const project = { ...bundle.project, decisionProductId: null, priceReference: '', rankings: {} }
+  const copy = remapBundle({ ...bundle, project, products: [] }, { name, status: 'research', description: '', notes: '', imageUrl: '' })
+  await insertBundle(copy)
+  return copy.project.id
+}
+
 /** Only the owner may delete a comparison; the server enforces it. */
 export async function deleteProject(projectId: string) {
   await commit([{ op: 'delete', kind: 'projects', id: projectId, projectId }])

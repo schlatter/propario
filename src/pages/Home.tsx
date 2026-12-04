@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db } from '../db/db'
-import { createProject, deleteProject, duplicateProject, updateProject, uniqueProjectName } from '../db/repo'
+import { createProject, deleteProject, duplicateProject, startLike, updateProject, uniqueProjectName } from '../db/repo'
 import { PROJECT_STATUSES, type Product, type Project, type ProjectStatus } from '../db/types'
 import { exportComparison } from '../hooks'
 import { ExportChoice } from '../ui/ExportChoice'
@@ -22,6 +22,20 @@ import { COMPARISON_ORDERS, orderComparisons, type ComparisonOrder } from '../do
 import { useStored } from '../ui/useStored'
 
 const VIEWS = ['cards', 'table'] as const
+
+/**
+ * "New comparison like this": the next purchase of the same kind starts with the fields,
+ * requirements and budget already set, and opens on its start card for the name and the goal.
+ */
+export function useStartLike() {
+  const { m } = useI18n()
+  const navigate = useNavigate()
+  return async (project: Project) => {
+    const name = await uniqueProjectName(m.home.newTitle)
+    const id = await startLike(project.id, name)
+    if (id) navigate(`/p/${id}`, { state: { firstName: name } })
+  }
+}
 
 export function HomePage() {
   const { m, locale } = useI18n()
@@ -371,6 +385,7 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
   const confirm = useConfirm()
   const toast = useToast()
   const navigate = useNavigate()
+  const like = useStartLike()
   const archived = project.status === 'archived'
   return (
     // Floating: a card clips what leaves it (its picture has round corners), a table scrolls.
@@ -395,6 +410,15 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
             }}
           >
             <Glyph name="copy" /> {m.common.duplicate}
+          </button>
+          <button
+            title={m.common.startLikeHint}
+            onClick={() => {
+              close()
+              void like(project)
+            }}
+          >
+            <Glyph name="plus" /> {m.common.startLike}
           </button>
           <button
             onClick={async () => {

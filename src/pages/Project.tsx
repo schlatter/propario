@@ -23,7 +23,7 @@ import { useLoadImages } from './project/useLoadImages'
 import { FindAndAsk } from './project/FindAndAsk'
 import { StartCard, useDropIfUntouched, useStartCard } from './project/StartCard'
 import { ShareDialog } from './project/ShareDialog'
-import { ProjectDialog } from './Home'
+import { ProjectDialog, useStartLike } from './Home'
 import { InTopbar } from '../ui/Topbar'
 import { rolesOf } from '../sync'
 import { isDemo } from '../demo'
@@ -50,6 +50,7 @@ export function ProjectPage() {
   const [editing, setEditing] = useState(false)
   const role = useLiveQuery(async () => (await rolesOf())[id ?? ''], [id])
   const images = useLoadImages(data?.products ?? [])
+  const like = useStartLike()
 
   const start = useStartCard(data, role !== 'viewer')
   /** Set when this comparison was just made by "New comparison": its first name. */
@@ -206,6 +207,15 @@ export function ProjectPage() {
                   <Glyph name="copy" /> {m.common.duplicate}
                 </button>
                 <button
+                  title={m.common.startLikeHint}
+                  onClick={() => {
+                    close()
+                    void like(project)
+                  }}
+                >
+                  <Glyph name="plus" /> {m.common.startLike}
+                </button>
+                <button
                   onClick={() => {
                     close()
                     void updateProject(project.id, { status: project.status === 'archived' ? 'comparing' : 'archived' })
@@ -274,19 +284,23 @@ export function ProjectPage() {
 
       <div className="tabbar">
         <div className="tabs" role="tablist">
-          {(['products', 'requirements', 'fields', 'notes'] as Tab[]).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setParam('tab', t === 'products' ? null : t)}>
-              {m.project.tabs[t]}
-              {t === 'products' && (
-                // Filtered: how many are shown of all ("14/66"); otherwise just how many there are.
-                <span className="badge">
-                  {tab === 'products' && order && order.length !== products.length ? `${order.length}/${products.length}` : products.length}
-                </span>
-              )}
-              {t === 'requirements' && <span className="badge">{data.requirements.length}</span>}
-              {t === 'fields' && <span className="badge">{data.properties.length}</span>}
-            </button>
-          ))}
+          {/* Fields appear by themselves (from requirements, shop pages, imports) or from Columns;
+              their tab shows once there are some, so a new comparison starts with fewer words. */}
+          {(['products', 'requirements', 'fields', 'notes'] as Tab[])
+            .filter((t) => t !== 'fields' || data.properties.length > 0 || tab === 'fields')
+            .map((t) => (
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setParam('tab', t === 'products' ? null : t)}>
+                {m.project.tabs[t]}
+                {t === 'products' && (
+                  // Filtered: how many are shown of all ("14/66"); otherwise just how many there are.
+                  <span className="badge">
+                    {tab === 'products' && order && order.length !== products.length ? `${order.length}/${products.length}` : products.length}
+                  </span>
+                )}
+                {t === 'requirements' && <span className="badge">{data.requirements.length}</span>}
+                {t === 'fields' && <span className="badge">{data.properties.length}</span>}
+              </button>
+            ))}
         </div>
       </div>
 
@@ -313,6 +327,7 @@ export function ProjectPage() {
             onOpen={(pid) => setParam('product', pid)}
             canEdit={role !== 'viewer'}
             onOrder={setOrder}
+            onFields={() => setParam('tab', 'fields')}
           />
         )}
         {tab === 'requirements' && <RequirementsTab data={data} onOpen={(pid) => setParam('product', pid)} />}

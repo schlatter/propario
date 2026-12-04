@@ -74,6 +74,7 @@ export function ProductTable({
   onOpen,
   canEdit = true,
   onOrder,
+  onFields,
 }: {
   data: ProjectData
   selection: Set<string>
@@ -83,6 +84,8 @@ export function ProductTable({
   canEdit?: boolean
   /** The rows as shown (filtered and sorted), so the details can step through them in this order. */
   onOrder?: (ids: string[]) => void
+  /** Opens the comparison's fields, where columns are added and changed. */
+  onFields?: () => void
 }) {
   const { m, fmt } = useI18n()
   const navigate = useNavigate()
@@ -676,8 +679,23 @@ export function ProductTable({
         </div>
         <span className="spacer" />
         <Menu label={m.project.columns} trigger={<Glyph name="columns" />} className="btn sm icon-only" scroll>
-          {() =>
-            hideableCols.map((c, i) => (
+          {(close) => [
+            // A column of one's own is a field: added and changed where the fields are. First, as the
+            // list of columns below is long.
+            canEdit && onFields && (
+              <button
+                key="fields"
+                type="button"
+                onClick={() => {
+                  close()
+                  onFields()
+                }}
+              >
+                <Glyph name="edit" /> {m.fields.edit}
+              </button>
+            ),
+            canEdit && onFields && <hr key="fields-line" />,
+            ...hideableCols.map((c, i) => (
               <div className="col-row" key={c.id}>
                 <label>
                   <input
@@ -712,8 +730,8 @@ export function ProductTable({
                   <Glyph name="down" />
                 </button>
               </div>
-            ))
-          }
+            )),
+          ]}
         </Menu>
       </div>
 

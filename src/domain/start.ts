@@ -1,7 +1,8 @@
 /**
- * The start of a comparison: a new one opens at once, and four steps say what is still missing:
- * its name and what one is looking for, a budget, requirements and a first candidate. The start card
- * (src/pages/project/StartCard.tsx) shows them until it is closed or, on opening, all are done.
+ * The start of a comparison: a new one opens at once, and four steps lead to it: its name and
+ * what one is looking for, the candidates, and, optionally, a budget and what a product must be.
+ * The start card (src/pages/project/StartCard.tsx) shows them until it is closed or, on opening,
+ * a candidate is in.
  */
 import type { ConditionOp, Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { DraftCondition } from '../import/excel'
@@ -12,23 +13,23 @@ export interface StartSteps {
   goal: boolean
   /** A budget is set. */
   budget: boolean
-  /** A requirement or a budget is set. */
-  criteria: boolean
   /** A first candidate is in. */
   product: boolean
 }
 
-export function startSteps(project: Project, products: Product[], requirements: Requirement[]): StartSteps {
+export function startSteps(project: Project, products: Product[]): StartSteps {
   return {
     goal: project.description.trim() !== '',
     budget: project.budget != null || project.budgetMin != null,
-    criteria: requirements.length > 0 || project.budget != null || project.budgetMin != null,
     product: products.length > 0,
   }
 }
 
-/** The card is offered on opening a comparison while a candidate or a criterion is missing. */
-export const startNeeded = (s: StartSteps) => !s.product || !s.criteria
+/**
+ * The card is offered on opening a comparison while no candidate is in. Budget and requirements
+ * are optional: a name, a few links and swiping is a whole comparison already.
+ */
+export const startNeeded = (s: StartSteps) => !s.product
 
 /**
  * A requirement typed with a limit ("Breite max. 60 cm", "Traglast mindestens 2 kg"): the number

@@ -6,6 +6,15 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **An easier start:** a new comparison asks for its name, what you are looking for and the
+  candidates; budget and requirements are marked optional. With a candidate in, **Swipe** is one
+  click away. The AI is offered once you have written what you are looking for.
+- **New comparison like this** (in a comparison's ⋯): the next purchase of the same kind starts
+  with the fields, requirements and budget already set, without the products.
+- **Fewer words to learn:** requirements show Must, Important and Wish first, the rarer priorities
+  under _More_; the Weight column is gone (the ⓘ on _Priority_ explains the fit). The _Fields_ tab
+  shows once a comparison has fields; _Columns_ above the table leads to them.
+
 ## 0.27.0 — 2026-11-30
 
 - **Bought** is a table now, one row per purchase, so a phone shows many at once. Its ⋯ exports

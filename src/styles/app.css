@@ -1278,8 +1278,12 @@ dialog.drawer {
   outline-offset: -1px;
   border-color: transparent;
 }
+.quick-add {
+  /* Narrow, the text takes its own line and the choices and button follow, never squeezed. */
+  flex-wrap: wrap;
+}
 .quick-add input {
-  flex: 1;
+  flex: 1 1 160px;
   border: 0;
   background: transparent;
   min-height: 36px;
@@ -5995,7 +5999,9 @@ dialog.model3d-modal {
 }
 .start-finish {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 24px;
 }
 .start-head {
@@ -6058,10 +6064,6 @@ dialog.model3d-modal {
 }
 .start-body .quick-add {
   margin-bottom: 0;
-  flex-wrap: wrap;
-}
-.start-body .quick-add input {
-  flex: 1 1 160px;
 }
 .start-links,
 .start-row {
@@ -6152,6 +6154,14 @@ dialog.model3d-modal {
 }
 .start-inline .start-more {
   margin-left: auto;
+}
+/* Budget and requirements can wait: said by a quiet word beside their question. */
+.start-optional {
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1px 6px;
 }
 .start-field {
   display: grid;
