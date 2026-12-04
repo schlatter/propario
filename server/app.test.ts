@@ -2,7 +2,7 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createApp } from './app.ts'
+import { CHANGES_PER_10_MIN, createApp } from './app.ts'
 import { useTransport } from './ai.ts'
 import { openDatabase, type DB } from './db.ts'
 import { loadConfig } from './env.ts'
@@ -106,6 +106,17 @@ describe('requests', () => {
     const text = await res.text()
     expect(text).not.toMatch(/at \w+ \(|node_modules|sqlite/i)
   })
+
+  it('limit the writes of one account, not of the others', async () => {
+    const [ada, grace] = [newId(), newId()]
+    createUser(db, { id: ada, name: 'Ada', isAdmin: true })
+    createUser(db, { id: grace, name: 'Grace', isAdmin: false })
+    const cookie = `propario=${createSession(db, ada)}`
+    const change = { changes: [{ op: 'patch', kind: 'products', id: 'x', projectId: 'y', patch: {} }] }
+    for (let i = 0; i < CHANGES_PER_10_MIN; i++) expect((await post('/api/changes', change, { cookie })).status).toBe(400)
+    expect((await post('/api/changes', change, { cookie })).status).toBe(429)
+    expect((await post('/api/changes', change, { cookie: `propario=${createSession(db, grace)}` })).status).toBe(400)
+  }, 60_000)
 
   it('with a request target no URL parser accepts get 400, and the server keeps running', async () => {
     // `//`, `//:99999` and `//[` start with "/", so Node accepts them, but `new URL` throws on them.

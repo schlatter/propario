@@ -7,13 +7,14 @@ import { db, newId, nowIso, type AppDB } from './db'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from './factories'
 import type { Condition, Offer, Priority, Product, Project, PropertyDef, Requirement, Review, Vote } from './types'
 import { sanitize, type Change } from '../shared/records.ts'
-import { commit, setLocalRole } from '../sync'
+import { commit, rolesOf, setLocalRole } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
 import { planRule } from '../domain/start'
 import { asReference } from '../domain/owned'
 import { asMoved } from '../domain/move'
+import { favoritePatch } from '../domain/verdict'
 import type { DraftCondition } from '../import/excel'
 import { DIMENSION_UNIT, planFacts } from '../domain/page-import'
 import { activeMessages } from '../i18n/active'
@@ -136,6 +137,20 @@ export async function duplicateProject(projectId: string, name: string): Promise
   const bundle = await loadBundle(projectId)
   if (!bundle) return null
   const copy = remapBundle(bundle, { name })
+  await insertBundle(copy)
+  return copy.project.id
+}
+
+/**
+ * A new comparison set up like an old one, for the next purchase of the same kind: its fields,
+ * requirements, budget and category, but none of its products, notes, goal or decisions.
+ */
+export async function startLike(projectId: string, name: string): Promise<string | null> {
+  const bundle = await loadBundle(projectId)
+  if (!bundle) return null
+  // Cleared before the copy: remapBundle rewires decision, reference and rankings from the source.
+  const project = { ...bundle.project, decisionProductId: null, priceReference: '', rankings: {} }
+  const copy = remapBundle({ ...bundle, project, products: [] }, { name, status: 'research', description: '', notes: '', imageUrl: '' })
   await insertBundle(copy)
   return copy.project.id
 }
@@ -431,10 +446,21 @@ export async function uniqueProjectName(name: string, database: AppDB = db): Pro
   return `${name} (${i})`
 }
 
-/** Swipe mode: the signed-in person's verdict on a product (null takes it back). Only one's own vote merges. */
-/** One person's verdict; giving one marks a product not looked at yet as checked. */
+/** Whether one only views this comparison: then one judges for oneself and changes nothing shared. */
+const viewing = async (projectId: string) => (await rolesOf())[projectId] === 'viewer'
+
+/**
+ * One person's verdict (null takes it back); only one's own vote merges. Giving one marks a
+ * product not looked at yet as checked, unless one only views the comparison.
+ */
 export async function setVote(product: Product, userId: string, vote: Vote | null) {
   const fields: Partial<Product> = { votes: { [userId]: vote } as Product['votes'] }
-  if (vote && product.candidate === 'open') fields.candidate = 'checked'
+  if (vote && product.candidate === 'open' && !(await viewing(product.projectId))) fields.candidate = 'checked'
+  await commit([patch('products', product, fields)])
+}
+
+/** One person's star; a viewer sets only that, never the shared status that may come with it. */
+export async function setFavorite(product: Product, userId: string, on: boolean) {
+  const fields = (await viewing(product.projectId)) ? { favorites: { [userId]: on } } : favoritePatch(product, userId, on)
   await commit([patch('products', product, fields)])
 }

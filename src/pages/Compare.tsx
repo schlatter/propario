@@ -20,6 +20,8 @@ import { Glyph } from '../ui/Glyph'
 import { Menu } from '../ui/Menu'
 import { CheckMark, PriorityTag, Stars, Verdict } from '../ui/Marks'
 import { useProjectData } from './project/useProjectData'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { rolesOf } from '../sync'
 
 interface Row {
   key: string
@@ -541,6 +543,8 @@ function RankingList({
   users: Map<string, string>
 }) {
   const { m } = useI18n()
+  /** The decision is shared: a viewer ranks for themselves but does not make it. */
+  const canDecide = useLiveQuery(async () => (await rolesOf())[data.project.id] !== 'viewer', [data.project.id], false)
   // Each person ranks their own preselection; the joint ranking covers what is in anyone's.
   const { states, all } = everyone({ ...data.project.rankings, [meId]: mine }, data.products)
   const others = states
@@ -561,7 +565,7 @@ function RankingList({
       <div className="row">
         <h2 id="ranking-title">{together ? m.duel.jointTitle : m.duel.yourTitle}</h2>
         <span className="spacer" />
-        {top && decided !== top.id && (mine.settled > 0 || finished(mine)) && (
+        {canDecide && top && decided !== top.id && (mine.settled > 0 || finished(mine)) && (
           <button type="button" className="btn sm" onClick={() => void setDecision(data.project, top.id)}>
             <Glyph name="flag" /> {m.duel.makeDecision(top.model || displayName(top, m))}
           </button>

@@ -104,7 +104,9 @@ function SaveErrors() {
               ? m.errors.forbidden
               : err.status === 404
                 ? m.errors.notFound
-                : m.errors.generic,
+                : err.status === 429
+                  ? m.errors.tooMany
+                  : m.errors.generic,
       )
     }
     window.addEventListener('unhandledrejection', onError)

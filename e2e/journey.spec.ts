@@ -340,8 +340,10 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await start.getByLabel('What are you looking for, and why?').blur()
   await expect(page.locator('input.title-input')).toHaveValue('Travel tripod')
 
-  // Instead of an empty table, four steps: name and goal, a budget, requirements, a candidate.
+  // Instead of an empty table, four steps: name and goal, candidates, and, optionally, a budget and requirements.
   await accessible(page, 'start card')
+  // A new comparison has no fields yet, so it shows no tab for them.
+  await expect(page.getByRole('tab', { name: /Fields/ })).toHaveCount(0)
   await expect(start.getByRole('button', { name: /Add as product/ })).toHaveCount(1)
   await start.getByRole('button', { name: 'Add as product: shop.example' }).click()
   await expect(start.getByRole('button', { name: /Add as product/ })).toHaveCount(0)
@@ -359,15 +361,37 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(start.getByText('Load at least 2 kg')).toBeVisible()
   await expect(page.getByRole('tab', { name: /Requirements/ })).toContainText('2')
   await expect(page.getByRole('tab', { name: /Fields/ })).toContainText('2')
-  await start.getByRole('button', { name: 'Done' }).click()
+  // With a candidate in, the start leads to swiping; ✕ keeps the table. The card has its own field
+  // for candidates, so the table's add button does not float over it.
+  await expect(start.getByRole('link', { name: 'Swipe' })).toBeVisible()
+  await expect(page.locator('.quick-add-btn')).toHaveCount(0)
+  await start.getByRole('button', { name: 'Close the start' }).click()
   await expect(start).toBeHidden()
+  // One main action at the top: Swipe, as the product waits for a verdict; no duel with one product.
+  await expect(page.locator('.topbar-actions').getByRole('link', { name: 'Swipe' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Duel' })).toHaveCount(0)
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await expect(page.getByRole('combobox', { name: 'Field: Weight at most 1' })).toHaveValue(/.+/)
   await expect(page.getByLabel('Value: Weight at most 1')).toHaveValue('1')
   await expect(page.getByLabel('Value: Load at least 2 kg')).toHaveValue('2')
+  // Columns of one's own are fields, reached from the table's Columns.
+  await page.getByRole('tab', { name: /^Products/ }).click()
+  await page.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('button', { name: 'Add or change fields' }).click()
+  await expect(page.getByRole('tab', { name: /^Fields/ })).toHaveAttribute('aria-selected', 'true')
+  // The next purchase of the same kind starts with these fields and requirements, without the products.
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'New comparison like this' }).click()
+  await expect(start.getByLabel('Comparison name')).toBeFocused()
+  await expect(page.getByRole('tab', { name: /Requirements/ })).toContainText('2')
+  await expect(page.getByRole('tab', { name: /^Products/ })).toContainText('0')
+  for (const name of ['New comparison', 'Travel tripod']) {
+    if (name === 'Travel tripod') await page.getByRole('link', { name: /Travel tripod/ }).click()
+    await expect(page.locator('input.title-input')).toHaveValue(name)
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  }
   await expect(page.getByRole('heading', { name: 'No comparisons yet' })).toBeVisible()
 
   // With one's own AI, not connected: the request is copied, the answer pasted back, and its two
@@ -377,10 +401,12 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(start.getByLabel('Comparison name')).toBeFocused()
   // Typing straight away is checked above; here the name is set as a whole.
   await start.getByLabel('Comparison name').fill('Tripod with AI')
+  // The AI works from what was written: it is offered once there is something.
   const ai = start.getByRole('region', { name: 'Optional with AI' })
-  await expect(ai.getByRole('button', { name: 'Copy the request' })).toBeDisabled()
+  await expect(ai).toHaveCount(0)
   await start.getByLabel('What are you looking for, and why?').fill('A light tripod for travelling that carries a camera.')
   await start.getByLabel('What are you looking for, and why?').blur()
+  await expect(ai.getByRole('button', { name: 'Copy the request' })).toBeEnabled()
   // Writing keeps the hint closed, and the answer field waits until the request is copied.
   await start.getByLabel('What are you looking for, and why?').focus()
   await expect(start.locator('.tip-text').first()).toBeHidden()
@@ -389,9 +415,17 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await goalTip.hover()
   await expect(goalTip.locator('.tip-text')).toBeVisible()
   await expect(goalTip.locator('.tip-text')).toBeInViewport()
+  // A tap opens and closes it (a phone has no hover), and Escape closes it.
+  await goalTip.focus()
+  await page.keyboard.press('Escape')
+  await expect(goalTip.locator('.tip-text')).toBeHidden()
+  await page.mouse.move(0, 0)
+  await goalTip.click()
+  await expect(goalTip.locator('.tip-text')).toBeVisible()
+  await goalTip.click()
+  await expect(goalTip.locator('.tip-text')).toBeHidden()
   await start.getByLabel('At most (€)').click()
   await expect(ai.getByLabel('Your AI’s answer')).toHaveCount(0)
-  await ai.getByLabel('Open in').selectOption('')
   await ai.getByRole('button', { name: 'Copy the request' }).click()
   const request = await page.evaluate(() => navigator.clipboard.readText())
   expect(request).toContain('# Tripod with AI')
@@ -622,6 +656,9 @@ test('Ada keeps a comparison with a product and its picture', async () => {
 
   // Whoever adds a product found it.
   await expect(page.getByRole('combobox', { name: 'Found by' })).toHaveValue('Ada')
+  // The rarer basics wait folded under More details.
+  await expect(page.getByLabel('GTIN / EAN')).toBeHidden()
+  await page.locator('dialog.drawer summary', { hasText: 'More details' }).click()
 
   // Price with its date, the GTIN, and links to look the product up elsewhere (no tracking codes).
   await page.getByLabel('Price', { exact: true }).fill('249')
@@ -1217,15 +1254,18 @@ test('Ada moves rows and decides by swiping', async () => {
   await accessible(page, 'stepping through products')
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close' }).click()
 
-  // Requirements: a missing field is created from the requirement's words, weights are shown,
-  // and a row moves into another group with the keyboard on its handle.
+  // Requirements: a missing field is created from the requirement's words, the common priorities
+  // come first, and a row moves into another group with the keyboard on its handle.
   await page.goto(page.url().replace(/\?.*$/, '') + '?tab=requirements')
   const addReq = async (label: string, category: string) => {
     await page.locator('form.quick-add input[aria-label="Requirement"]').fill(label)
-    await page.locator('form.quick-add input[aria-label="Category"]').fill(category)
     await page.locator('form.quick-add select[aria-label="Priority"]').selectOption('wish')
     await page.getByRole('button', { name: 'Add requirement' }).click()
     await expect(page.getByRole('textbox', { name: 'Requirement', exact: true }).last()).toHaveValue(label)
+    // The add bar stays short; a category is given in the row.
+    await page.getByLabel(`Category: ${label}`).fill(category)
+    await page.getByLabel(`Category: ${label}`).press('Enter')
+    await expect(page.locator('table.req-table tr.group th', { hasText: category })).toBeVisible()
   }
   await addReq('Maximale Tiefe 40 cm', 'Size')
   await page.getByRole('button', { name: '+ New field “Tiefe” (cm)' }).click()
@@ -1255,7 +1295,7 @@ test('Ada moves rows and decides by swiping', async () => {
   expect(
     await page
       .locator('table.req-table:not(.fields-table) col')
-      .nth(6)
+      .nth(5)
       .evaluate((c) => c.getBoundingClientRect().width),
   ).toBeGreaterThan(150)
   await accessible(page, 'requirements on a phone')
@@ -1266,7 +1306,10 @@ test('Ada moves rows and decides by swiping', async () => {
   await accessible(page, 'fields table')
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await addReq('Soft close', 'Comfort')
-  await expect(page.locator('tr:has(input[value="Soft close"]) .weight-cell')).toHaveText('2 · 50 %')
+  // Must, Important and Wish first; the rarer priorities wait under More.
+  const prio = page.getByLabel('Priority: Soft close')
+  await expect(prio.locator('> option')).toHaveText(['Must', 'Important', 'Wish'])
+  await expect(prio.locator('optgroup[label="More"] option')).toHaveCount(4)
   await page.getByRole('button', { name: 'Move Soft close' }).focus()
   await page.keyboard.press('ArrowUp')
   await expect(page.getByLabel('Category: Soft close')).toHaveValue('Size')
@@ -1535,12 +1578,24 @@ test('Ada invites Grace, who joins and sees nothing that is not hers', async ({ 
   await other.close()
 })
 
-test('shared read-only, Grace sees the comparison and its picture, but may not change it', async () => {
+test('shared for viewing, Grace sees the comparison and its picture and swipes for herself, but changes nothing shared', async () => {
   const { page } = ada
   await go(page, 'Comparisons')
   await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
   await page.getByRole('button', { name: 'Share comparison' }).click()
   await accessible(page, 'share dialog')
+  // Who may swipe is said behind ⓘ, below the title and whole inside the dialog; Escape closes
+  // only the explanation, a second one the dialog.
+  const dialog = page.getByRole('dialog', { name: 'Share comparison' })
+  const tip = dialog.locator('button.info-tip')
+  await tip.click()
+  await expect(tip.locator('.tip-text')).toBeVisible()
+  const [box, text] = await Promise.all([dialog.boundingBox(), tip.locator('.tip-text').boundingBox()])
+  expect(text!.y).toBeGreaterThanOrEqual(box!.y)
+  if (process.env.SHARE_SHOT) await page.screenshot({ path: process.env.SHARE_SHOT })
+  await page.keyboard.press('Escape')
+  await expect(tip.locator('.tip-text')).toBeHidden()
+  await expect(dialog).toBeVisible()
   await page.getByLabel('Grace').selectOption('viewer')
   await page.getByRole('button', { name: 'Close' }).click()
 
@@ -1551,6 +1606,14 @@ test('shared read-only, Grace sees the comparison and its picture, but may not c
   const thumb = g.locator('.thumb img').first()
   await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await expect(g.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
+  // Viewing includes judging for oneself: Grace swipes, and her verdict is kept by the server.
+  await g.locator('.topbar-actions').getByRole('link', { name: 'Swipe' }).click()
+  await expect(g.locator('.swipe-count')).toHaveText(/^0\//)
+  await g.keyboard.press('ArrowRight')
+  await expect(g.locator('.swipe-count')).toHaveText(/^1\//)
+  await expect(g.getByText(/read only|could not be saved/i)).toHaveCount(0)
+  await g.reload()
+  await expect(g.locator('.swipe-count')).toHaveText(/^1\//)
 })
 
 test('troubleshooting: a detailed log on one device and a support package without contents', async () => {

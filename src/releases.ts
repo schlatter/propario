@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.28.0',
+    notes: {
+      en: [
+        'An easier start: a new comparison asks for its name, what you are looking for and the candidates.',
+        'One main action at the top: Swipe while products wait for you, then Duel.',
+        'Shared for viewing? You can swipe and duel too, and count in the joint ranking.',
+        'New comparison like this: the next purchase of the same kind starts with fields and requirements.',
+      ],
+      de: [
+        'Leichterer Start: Ein neuer Vergleich fragt nach Namen, Gesuchtem und Kandidaten.',
+        'Eine Hauptaktion oben: Swipen, solange Produkte auf dich warten, dann Duell.',
+        'Nur zum Ansehen geteilt? Du swipst und duellierst trotzdem mit und zählst in der gemeinsamen Rangliste.',
+        'Neuer Vergleich wie dieser: Der nächste Kauf derselben Art startet mit Feldern und Anforderungen.',
+      ],
+    },
+  },
+  {
     version: '0.27.0',
     notes: {
       en: [

@@ -364,50 +364,57 @@ function DrawerContent({
                 }}
               />
             </Field>
-            <div className="field-stack">
-              <Field label={m.field.gtin}>
-                <CommitInput
-                  className="input"
-                  inputMode="numeric"
-                  value={p.gtin ?? ''}
-                  aria-invalid={gtinInvalid || undefined}
-                  aria-describedby={gtinInvalid ? 'gtin-note' : undefined}
-                  onCommit={(v) => set({ gtin: normalizeGtin(v) })}
-                />
-              </Field>
-              {gtinInvalid && (
-                <small id="gtin-note" className="field-note stale">
-                  <span className="warn-dot" aria-hidden="true" />
-                  {m.product.gtinInvalid}
-                </small>
-              )}
-            </div>
-            <Field label={m.field.mpn}>
-              <CommitInput className="input" value={p.mpn ?? ''} maxLength={64} onCommit={(v) => set({ mpn: v.trim() })} />
-            </Field>
-            <Field label={m.field.productType}>
-              <CommitInput className="input" value={p.productType} onCommit={(v) => set({ productType: v })} />
-            </Field>
-            <Field label={m.field.variant}>
-              <CommitInput className="input" value={p.variant} onCommit={(v) => set({ variant: v })} />
-            </Field>
             <Field label={m.field.foundBy}>
               <CommitInput className="input" list="people-list" value={p.foundBy} onCommit={(v) => set({ foundBy: v.trim() })} />
             </Field>
-            <Field label={m.field.imageUrl}>
-              <CommitInput
-                className="input"
-                type="url"
-                value={p.imageUrl}
-                onCommit={(v) => {
-                  const imageUrl = normalizeUrl(v)
-                  void set({ imageUrl })
-                  // Keep a local copy when possible; otherwise the link is shown as is.
-                  if (safeHref(imageUrl)) void loadProductImage({ ...p, imageUrl }, imageUrl).catch(() => {})
-                }}
-              />
-            </Field>
           </div>
+          {/* The rarer basics wait folded, so a product just added shows itself, not a form; they open
+              by themselves once one of them is filled. */}
+          <details key={p.id} className="more-basics" open={!!(p.gtin || p.mpn || p.productType || p.variant || p.imageUrl) || undefined}>
+            <summary>{m.product.moreBasics}</summary>
+            <div className="grid-2">
+              <div className="field-stack">
+                <Field label={m.field.gtin}>
+                  <CommitInput
+                    className="input"
+                    inputMode="numeric"
+                    value={p.gtin ?? ''}
+                    aria-invalid={gtinInvalid || undefined}
+                    aria-describedby={gtinInvalid ? 'gtin-note' : undefined}
+                    onCommit={(v) => set({ gtin: normalizeGtin(v) })}
+                  />
+                </Field>
+                {gtinInvalid && (
+                  <small id="gtin-note" className="field-note stale">
+                    <span className="warn-dot" aria-hidden="true" />
+                    {m.product.gtinInvalid}
+                  </small>
+                )}
+              </div>
+              <Field label={m.field.mpn}>
+                <CommitInput className="input" value={p.mpn ?? ''} maxLength={64} onCommit={(v) => set({ mpn: v.trim() })} />
+              </Field>
+              <Field label={m.field.productType}>
+                <CommitInput className="input" value={p.productType} onCommit={(v) => set({ productType: v })} />
+              </Field>
+              <Field label={m.field.variant}>
+                <CommitInput className="input" value={p.variant} onCommit={(v) => set({ variant: v })} />
+              </Field>
+              <Field label={m.field.imageUrl}>
+                <CommitInput
+                  className="input"
+                  type="url"
+                  value={p.imageUrl}
+                  onCommit={(v) => {
+                    const imageUrl = normalizeUrl(v)
+                    void set({ imageUrl })
+                    // Keep a local copy when possible; otherwise the link is shown as is.
+                    if (safeHref(imageUrl)) void loadProductImage({ ...p, imageUrl }, imageUrl).catch(() => {})
+                  }}
+                />
+              </Field>
+            </div>
+          </details>
           <datalist id="people-list">
             {settings.people.map((x) => (
               <option key={x} value={x} />

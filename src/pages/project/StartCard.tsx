@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { addRequirementsWithRules, deleteProject, loadBundle, updateProject } from '../../db/repo'
-import { PRIORITIES, type Priority } from '../../db/types'
 import { linksIn, sameLink } from '../../domain/links'
 import { startNeeded, startSteps, untouched } from '../../domain/start'
 import { factsFromUrl } from '../../domain/url-facts'
@@ -33,7 +33,7 @@ export function useStartCard(data: ProjectData | null | undefined, canEdit: bool
   const [shown, setShown] = useState<{ id: string; open: boolean } | null>(null)
   const id = data?.project.id ?? ''
   if (data && canEdit && shown?.id !== id) {
-    setShown({ id, open: !readClosed(id) && startNeeded(startSteps(data.project, data.products, data.requirements)) })
+    setShown({ id, open: !readClosed(id) && startNeeded(startSteps(data.project, data.products)) })
   }
   const close = () => {
     try {
@@ -78,35 +78,25 @@ export function useDropIfUntouched(data: ProjectData | null | undefined, firstNa
 const LEAVE_DELAY = 300
 
 /**
- * Instead of an empty table: four steps to a comparison worth looking at. Its name and what one
- * is looking for, in one's own words (the comparison's goal; its links can become products), how much it
- * may cost, what a product must be, and a first candidate. Each is the same input as in its own
- * tab. A requirement with a limit and a number ("Width at most 60 cm") gets its number field and
- * an automatic check, as the requirements tab would offer.
+ * Instead of an empty table: the shortest way to something to swipe. Its name and what one is
+ * looking for, in one's own words (the comparison's goal; its links can become products), the
+ * candidates, and, optionally, how much it may cost and what a product must be. Each is the same
+ * input as in its own tab. A requirement typed here is a must; with a limit and a number ("Width
+ * at most 60 cm") it gets its number field and an automatic check, as the requirements tab would
+ * offer. Its other priorities wait in the requirements tab, for whoever needs them.
  */
-export function StartCard({
-  data,
-  onOpen,
-  onClose,
-  onRequirements,
-}: {
-  data: ProjectData
-  onOpen: (id: string) => void
-  onClose: () => void
-  onRequirements: () => void
-}) {
+export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen: (id: string) => void; onClose: () => void }) {
   const { m } = useI18n()
   const toast = useToast()
   const { project, products, requirements } = data
-  const steps = startSteps(project, products, requirements)
+  const steps = startSteps(project, products)
   const links = linksIn(project.description).filter((url) => !products.some((p) => sameLink(p.url, url)))
   const [label, setLabel] = useState('')
-  const [priority, setPriority] = useState<Priority>('must')
   /** The unit of the common criterion chosen last, for a number typed without one. */
   const [unit, setUnit] = useState('')
   const input = useRef<HTMLInputElement>(null)
-  /** Nothing in it yet: the name is the first thing to type. */
-  const fresh = !project.description && !products.length && !requirements.length
+  /** Nothing written or added yet: the name is the first thing to type (also when started like another). */
+  const fresh = !project.description && !products.length
 
   const addCriterion = async () => {
     const text = label.trim()
@@ -114,7 +104,7 @@ export function StartCard({
     // Cleared at once, so what is typed next while this one is saved is kept.
     setLabel('')
     setUnit('')
-    await addRequirementsWithRules(project.id, [{ label: text, priority, unit }])
+    await addRequirementsWithRules(project.id, [{ label: text, priority: 'must', unit }])
   }
 
   const mark = (n: number, done: boolean) => (
@@ -164,7 +154,7 @@ export function StartCard({
               <CommitTextarea
                 id="start-goal"
                 className="textarea"
-                rows={3}
+                rows={4}
                 value={project.description}
                 placeholder={m.firstSteps.goalPlaceholder}
                 onCommit={(v) => updateProject(project.id, { description: v })}
@@ -180,14 +170,26 @@ export function StartCard({
                 ))}
               </div>
             )}
-            <StartWithAi data={data} />
+            {/* The AI works from what was written, so it is offered once there is something. */}
+            {steps.goal && <StartWithAi data={data} />}
           </div>
         </li>
         <li>
-          {mark(2, steps.budget)}
+          {mark(2, steps.product)}
+          <div className="start-body">
+            <div className="start-inline">
+              <h3>{m.firstSteps.product}</h3>
+              <InfoTip text={m.firstSteps.productHint} />
+            </div>
+            <QuickAdd data={data} onOpen={onOpen} inline />
+          </div>
+        </li>
+        <li>
+          {mark(3, steps.budget)}
           <div className="start-body">
             <div className="start-inline">
               <h3>{m.firstSteps.budgetTitle}</h3>
+              <span className="start-optional">{m.firstSteps.optional}</span>
               <label className="start-budget">
                 <span className="muted">{m.firstSteps.budget}</span>
                 <CommitInput
@@ -204,14 +206,12 @@ export function StartCard({
           </div>
         </li>
         <li>
-          {mark(3, requirements.length > 0)}
+          {mark(4, requirements.length > 0)}
           <div className="start-body">
             <div className="start-inline">
               <h3>{m.firstSteps.criteria}</h3>
               <InfoTip text={m.firstSteps.criteriaHint} />
-              <button type="button" className="btn ghost sm start-more" onClick={onRequirements}>
-                {m.firstSteps.allRequirements}
-              </button>
+              <span className="start-optional">{m.firstSteps.optional}</span>
             </div>
             {requirements.length > 0 && (
               <ul className="start-reqs">
@@ -260,41 +260,19 @@ export function StartCard({
                 placeholder={m.requirements.labelPlaceholder}
                 aria-label={m.field.requirement}
               />
-              <select
-                className="select"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as Priority)}
-                aria-label={m.field.priority}
-                style={{ width: 'auto', minHeight: 32 }}
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {m.priority[p]}
-                  </option>
-                ))}
-              </select>
               <button className="btn primary sm" type="submit" disabled={!label.trim()}>
                 {m.requirements.add}
               </button>
             </form>
           </div>
         </li>
-        <li>
-          {mark(4, steps.product)}
-          <div className="start-body">
-            <div className="start-inline">
-              <h3>{m.firstSteps.product}</h3>
-              <InfoTip text={m.firstSteps.productHint} />
-            </div>
-            <QuickAdd data={data} onOpen={onOpen} inline />
-          </div>
-        </li>
       </ol>
       {!startNeeded(steps) && (
         <div className="start-finish">
-          <button type="button" className="btn primary" onClick={onClose}>
-            <Glyph name="check" /> {m.firstSteps.finish}
-          </button>
+          {/* What the start leads to: going through the candidates. The card is done then; ✕ closes it without. */}
+          <Link className="btn primary" to={`/p/${project.id}/swipe`} title={m.swipe.openHint} onClick={onClose}>
+            <Glyph name="swipe" /> {m.swipe.open}
+          </Link>
         </div>
       )}
     </section>

@@ -16,6 +16,10 @@ switch turns a protection off, development included.
 
 - No e-mail addresses, no passwords, no phone numbers. A display name and a passkey are enough.
 - Comparisons are private by default; the owner shares each one explicitly, to view or to edit.
+  Viewing includes judging for oneself: a viewer may write only their own verdict, star and
+  duel ranking (`PERSONAL` in `src/shared/records.ts`), nothing shared, at the server's time, which
+  marks the comparison as changed for its members. A personal field is always a map of entries, so
+  nobody can replace it as a whole.
 - Pictures are re-encoded in the browser before upload (which drops EXIF/XMP metadata such as
   GPS position) and checked by their bytes on the server.
 - Sessions end after 30 days unused and after 90 days in any case; invitations after 14 days or
@@ -37,7 +41,8 @@ switch turns a protection off, development included.
   message and stack – no contents of comparisons. One sanitised line per report, at most 20 per
   address in 10 minutes, same origin only.
 - People can download everything they can see and delete their account themselves; deletion
-  takes the comparisons they own along. The file for Homebox (`src/export/homebox.ts`) is such a
+  takes the comparisons they own along, and their verdicts, stars and rankings out of the
+  comparisons of others (`forgetPerson` in `server/store.ts`). The file for Homebox (`src/export/homebox.ts`) is such a
   download too: it holds what was bought, and cells that a spreadsheet would run as a formula
   are kept as text.
 - _Add what you have_ copies a bought product into another comparison the person can edit
@@ -73,7 +78,8 @@ switch turns a protection off, development included.
   or an administrator's single-use invitation.
 - Every function that crosses user boundaries checks the acting person's role itself; "not
   found" also means "not yours" (`server/access.test.ts`).
-- Rate limits on sign-in, recovery, registration, picture fetching and uploads.
+- Rate limits on sign-in, recovery, registration, picture fetching, uploads and writes (3000
+  write requests per account in 10 minutes).
 
 ### The web application (OWASP ASVS level 1)
 

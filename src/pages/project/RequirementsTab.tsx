@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { addProperty, addRequirement, deleteRequirement, reorder, updateProduct, updateProject, updateRequirement } from '../../db/repo'
 import { PRIORITIES, type Condition, type ConditionOp, type Priority, type Requirement } from '../../db/types'
 import { productName } from '../../domain/display'
-import { BLOCKING, evaluate, WEIGHT } from '../../domain/requirements'
+import { evaluate } from '../../domain/requirements'
 import { fieldFromRequirement } from '../../import/normalize'
 import { parseNumber } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
+import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput, CommitTextarea } from '../../ui/inputs'
 import { CheckMark } from '../../ui/Marks'
 import type { ProjectData } from './useProjectData'
@@ -25,7 +26,6 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
   const { project, requirements } = data
   const [label, setLabel] = useState('')
   const [priority, setPriority] = useState<Priority>('must')
-  const [category, setCategory] = useState('')
 
   const groups = new Map<string, Requirement[]>()
   for (const r of requirements) {
@@ -55,9 +55,6 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
     (id, target, after) => void moveTo(id, target, after),
   )
 
-  /** Sum of the soft weights, to show each requirement's share of the fit. */
-  const totalWeight = data.rules.reduce((n, r) => n + (WEIGHT[r.priority] ?? 0), 0)
-
   /** An own price rule becomes the budget's maximum (≤) or minimum (≥), with its priority. */
   const takeIntoBudget = async (r: Requirement) => {
     const c = r.condition!
@@ -86,25 +83,13 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
         onSubmit={async (e) => {
           e.preventDefault()
           if (!label.trim()) return
-          await addRequirement(project.id, { label: label.trim(), priority, category: category.trim() })
+          // A category is given in its row, or by dragging the row into a group: the bar stays short.
+          await addRequirement(project.id, { label: label.trim(), priority })
           setLabel('')
         }}
       >
         <Glyph name="plus" />
         <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={m.requirements.labelPlaceholder} aria-label={m.field.requirement} />
-        <input
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          placeholder={m.requirements.categoryPlaceholder}
-          aria-label={m.field.category}
-          list="req-categories"
-          style={{ maxWidth: 160, borderLeft: '1px solid var(--line)', paddingLeft: 10 }}
-        />
-        <datalist id="req-categories">
-          {categories.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
         <select
           className="select"
           value={priority}
@@ -112,17 +97,18 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
           aria-label={m.field.priority}
           style={{ width: 'auto', minHeight: 32 }}
         >
-          {PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {m.priority[p]}
-            </option>
-          ))}
+          <PriorityOptions />
         </select>
         <button className="btn primary sm" type="submit" disabled={!label.trim()}>
           {m.requirements.add}
         </button>
       </form>
 
+      <datalist id="req-categories">
+        {categories.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
       <div className="table-wrap">
         <table className="grid req-table">
           <colgroup>
@@ -130,8 +116,7 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
             <col style={{ width: 36 }} />
             <col style={{ width: 112 }} />
             <col style={{ width: 240 }} />
-            <col style={{ width: 84 }} />
-            <col style={{ width: 330 }} />
+            <col style={{ width: 414 }} />
             <col style={{ width: 130 }} />
             {/* Details take the rest of the width. */}
             <col />
@@ -142,11 +127,10 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
               <th scope="col">
                 <span className="sr-only">{m.reorder.handleColumn}</span>
               </th>
-              <th scope="col">{m.field.priority}</th>
-              <th scope="col">{m.field.requirement}</th>
               <th scope="col" title={m.check.fitHint}>
-                {m.requirements.weight}
+                {m.field.priority}
               </th>
+              <th scope="col">{m.field.requirement}</th>
               <th scope="col">{m.requirements.ruleColumn}</th>
               <th scope="col">{m.field.category}</th>
               <th scope="col">{m.field.description}</th>
@@ -157,7 +141,7 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
           </thead>
           <tbody ref={drag.body}>
             <tr className="group">
-              <th colSpan={8} scope="colgroup">
+              <th colSpan={7} scope="colgroup">
                 {m.budget.title}
               </th>
             </tr>
@@ -167,27 +151,28 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
               hint={m.budget.maxHint}
               value={project.budget ?? null}
               priority={project.budgetPriority ?? 'must'}
-              totalWeight={totalWeight}
               onValue={(n) => updateProject(project.id, { budget: n })}
               onPriority={(p) => updateProject(project.id, { budgetPriority: p })}
             />
-            <BudgetRow
-              label={m.budget.min}
-              sign="≥"
-              hint={m.budget.minHint}
-              value={project.budgetMin ?? null}
-              priority={project.budgetMinPriority ?? 'important'}
-              totalWeight={totalWeight}
-              onValue={(n) => updateProject(project.id, { budgetMin: n })}
-              onPriority={(p) => updateProject(project.id, { budgetMinPriority: p })}
-            />
+            {/* A minimum is rarely the first thing: it shows once there is a budget (or a minimum). */}
+            {(project.budget != null || project.budgetMin != null) && (
+              <BudgetRow
+                label={m.budget.min}
+                sign="≥"
+                hint={m.budget.minHint}
+                value={project.budgetMin ?? null}
+                priority={project.budgetMinPriority ?? 'important'}
+                onValue={(n) => updateProject(project.id, { budgetMin: n })}
+                onPriority={(p) => updateProject(project.id, { budgetMinPriority: p })}
+              />
+            )}
             {[...groups.entries()].map(([cat, list]) => [
               <tr className="group" key={`g-${cat}`}>
-                <th colSpan={8} scope="colgroup">
+                <th colSpan={7} scope="colgroup">
                   {cat || m.requirements.general}
                 </th>
               </tr>,
-              ...list.map((r) => <RequirementRow key={r.id} req={r} data={data} totalWeight={totalWeight} drag={drag} />),
+              ...list.map((r) => <RequirementRow key={r.id} req={r} data={data} drag={drag} />),
             ])}
           </tbody>
         </table>
@@ -222,7 +207,6 @@ function BudgetRow({
   hint,
   value,
   priority,
-  totalWeight,
   onValue,
   onPriority,
 }: {
@@ -231,7 +215,6 @@ function BudgetRow({
   hint: string
   value: number | null
   priority: Priority
-  totalWeight: number
   onValue: (n: number | null) => void
   onPriority: (p: Priority) => void
 }) {
@@ -245,7 +228,6 @@ function BudgetRow({
       <th scope="row" className="req-static">
         {label}
       </th>
-      <WeightCell priority={priority} total={totalWeight} />
       <td>
         <span className="rule-cell">
           <span className="muted">
@@ -282,28 +264,31 @@ function PrioritySelect({ value, onChange, label }: { value: Priority; onChange:
       aria-label={label}
       title={m.priorityHint[value]}
     >
-      {PRIORITIES.map((p) => (
-        <option key={p} value={p}>
-          {m.priority[p]}
-        </option>
-      ))}
+      <PriorityOptions />
     </select>
   )
 }
 
-/** How much a requirement counts: must and exclusion filter; the others carry a share of the fit. */
-function WeightCell({ priority, total }: { priority: Priority; total: number }) {
+/** The priorities most people need first; the rarer ones wait under "More". */
+const COMMON: Priority[] = ['must', 'important', 'wish']
+
+/** A priority select's options: the common three, then the rest under "More". */
+function PriorityOptions() {
   const { m } = useI18n()
-  const w = WEIGHT[priority]
-  const text = BLOCKING.includes(priority) ? m.requirements.weightFilter : !w ? '–' : total ? `${w} · ${Math.round((100 * w) / total)} %` : String(w)
+  const option = (p: Priority) => (
+    <option key={p} value={p}>
+      {m.priority[p]}
+    </option>
+  )
   return (
-    <td className="weight-cell" title={m.check.fitHint}>
-      {text}
-    </td>
+    <>
+      {COMMON.map(option)}
+      <optgroup label={m.common.more}>{PRIORITIES.filter((p) => !COMMON.includes(p)).map(option)}</optgroup>
+    </>
   )
 }
 
-function RequirementRow({ req, data, totalWeight, drag }: { req: Requirement; data: ProjectData; totalWeight: number; drag: RowDrag }) {
+function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectData; drag: RowDrag }) {
   const { m } = useI18n()
   const confirm = useConfirm()
   const set = (patch: Partial<Requirement>) => updateRequirement(req, patch)
@@ -349,7 +334,6 @@ function RequirementRow({ req, data, totalWeight, drag }: { req: Requirement; da
       <td>
         <CommitInput className="cell-input strong" value={req.label} onCommit={(v) => v.trim() && set({ label: v.trim() })} aria-label={m.field.requirement} />
       </td>
-      <WeightCell priority={req.priority} total={totalWeight} />
       <td>
         {req.priority === 'info' ? null : c ? (
           <span className="rule-cell">
@@ -459,8 +443,10 @@ function Matrix({ data, onOpen }: { data: ProjectData; onOpen: (id: string) => v
   const products = data.products.filter((p) => p.candidate !== 'excluded')
   return (
     <section className="stack" style={{ gap: 8 }}>
-      <h2>{m.requirements.matrix}</h2>
-      <p className="muted small">{m.requirements.matrixHint}</p>
+      <div className="title-row">
+        <h2>{m.requirements.matrix}</h2>
+        <InfoTip text={m.requirements.matrixHint} />
+      </div>
       <div className="matrix-wrap">
         <table className="matrix">
           <thead>

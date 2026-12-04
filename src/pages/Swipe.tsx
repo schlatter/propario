@@ -10,6 +10,7 @@ import { meaning } from '../domain/page-import'
 import { Gallery } from './project/Gallery'
 import { FavoriteToggle } from './project/Verdict'
 import { useMe } from '../session'
+import { startOrder } from '../domain/duel'
 import { Glyph } from '../ui/Glyph'
 import { CheckStrip, Verdict } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
@@ -267,6 +268,8 @@ const DIMS = ['width', 'height', 'depth'] as const
 /** All voted: what everyone liked, and the way back. */
 function Done({ data }: { data: ProjectData }) {
   const { m } = useI18n()
+  const me = useMe()
+  const duelReady = startOrder(data.products, me.id).length >= 2
   const voters = new Set(data.products.flatMap((p) => Object.keys(p.votes ?? {})))
   const shared = data.products.filter((p) => {
     const v = Object.values(p.votes ?? {})
@@ -290,10 +293,13 @@ function Done({ data }: { data: ProjectData }) {
         <p className="muted">{m.swipe.noneShared}</p>
       )}
       <div className="row" style={{ justifyContent: 'center' }}>
-        <Link to={`/p/${data.project.id}/compare?mode=duel`} className="btn primary">
-          <Glyph name="duel" /> {m.swipe.toDuel}
-        </Link>
-        <Link to={`/p/${data.project.id}`} className="btn">
+        {/* Duels need two products someone starred or everyone likes; without them the table is next. */}
+        {duelReady && (
+          <Link to={`/p/${data.project.id}/compare?mode=duel`} className="btn primary">
+            <Glyph name="duel" /> {m.swipe.toDuel}
+          </Link>
+        )}
+        <Link to={`/p/${data.project.id}`} className={duelReady ? 'btn' : 'btn primary'}>
           {m.compare.backToTable}
         </Link>
       </div>

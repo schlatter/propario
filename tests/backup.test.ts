@@ -13,6 +13,7 @@ import {
   setDecision,
   changeOffers,
   setProductValue,
+  startLike,
   updateProduct,
 } from '../src/db/repo'
 import { newId } from '../src/shared/ids'
@@ -129,6 +130,36 @@ describe('backup', () => {
     // The price reference and the duel rankings point at the copy's own product.
     expect(b!.project.priceReference).toBe(b!.products[0].id)
     expect(b!.project.rankings).toEqual({ [who]: { order: [b!.products[0].id, gone], settled: 1, next: 1 } })
+  })
+
+  it('starts a new comparison like an old one: its fields, requirements and budget, none of its products or decisions', async () => {
+    const { project, product } = await seed()
+    await db.projects.update(project.id, {
+      budget: 600,
+      notes: 'Unser alter Schrank',
+      status: 'purchased',
+      priceReference: product.id,
+      rankings: { [newId()]: { order: [product.id], settled: 1, next: 1 } },
+    })
+    const id = (await startLike(project.id, 'Badschrank'))!
+    const b = (await loadBundle(id))!
+    expect(b.project).toMatchObject({
+      name: 'Badschrank',
+      category: 'Möbel',
+      budget: 600,
+      status: 'research',
+      description: '',
+      notes: '',
+      decisionProductId: null,
+      priceReference: '',
+    })
+    expect(b.project.rankings).toEqual({})
+    expect(b.products).toEqual([])
+    expect(b.properties.map((p) => p.name)).toEqual(['Tiefe'])
+    // The check points at the new comparison's own field.
+    expect(b.requirements[0]).toMatchObject({ label: 'Max. Tiefe', condition: { target: { kind: 'property', propertyId: b.properties[0].id } } })
+    // The old one stays as it was.
+    expect((await loadBundle(project.id))!.products).toHaveLength(1)
   })
 
   it('keeps offers, outside ratings and purchase dates through the server and a backup', async () => {

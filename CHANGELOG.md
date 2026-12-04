@@ -6,6 +6,30 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.28.0 — 2026-12-04
+
+- **An easier start:** a new comparison asks for its name, what you are looking for and the
+  candidates; budget and requirements are marked optional. With a candidate in, **Swipe** is one
+  click away. The AI is offered once you have written what you are looking for.
+- **New comparison like this** (in a comparison's ⋯): the next purchase of the same kind starts
+  with the fields, requirements and budget already set, without the products.
+- **Fewer words to learn:** requirements show Must, Important and Wish first, the rarer priorities
+  under _More_; the Weight column is gone (the ⓘ on _Priority_ explains the fit). The _Fields_ tab
+  shows once a comparison has fields; _Columns_ above the table leads to them.
+- **One main action:** the top shows **Swipe** while products wait for your verdict, then
+  **Duel**; Duel appears once two products are starred or liked by everyone.
+- **Nothing vanishes without a way back:** when a filter hides every product, **Show all** brings
+  them back; the filter count only counts what really hides something.
+- **Calmer details:** the rarer basics of a product wait under _More details_.
+- **ⓘ works on a phone:** a tap opens and closes it, Escape closes it, and it is big enough to hit.
+- **Can view swipes and duels too:** a person a comparison is shared with for viewing gives their
+  own verdicts, stars and rankings, and counts in the joint ranking; products, requirements and the
+  decision stay with those who can edit.
+- **Deleting your account** also takes your verdicts, stars and rankings out of comparisons others
+  shared with you.
+- Writes are limited per account (generous: about five a second over ten minutes); past it, a
+  change is not saved and the app says to wait a few minutes.
+
 ## 0.27.0 — 2026-11-30
 
 - **Bought** is a table now, one row per purchase, so a phone shows many at once. Its ⋯ exports

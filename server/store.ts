@@ -137,14 +137,21 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
           touched.add(r.projectId!)
         }
       } else if (c.op === 'patch') {
-        requireRole(db, c.projectId, userId, 'edit')
+        // A viewer judges for themselves (own verdict, star and ranking) but changes nothing shared.
+        const role = requireRole(db, c.projectId, userId, 'view')
+        const personal = (k: string) => (PERSONAL as readonly string[]).includes(k)
+        const keys = Object.keys(c.patch)
+        const judging = keys.some(personal) && keys.every((k) => k === 'updatedAt' || personal(k))
+        if (!canEdit(role) && !judging) throw new AccessError('read only', 403)
         // Each person casts only their own vote, sets only their own star and ranking.
         for (const key of PERSONAL)
-          if (c.patch[key] && Object.keys(c.patch[key] as object).some((k) => k !== userId))
+          if (key in c.patch && Object.keys(c.patch[key] as object).some((k) => k !== userId))
             throw new AccessError(key === 'votes' ? 'own vote only' : `own ${key} only`, 403)
         const current = readRecord(db, c.kind, c.id)
         if (!current || current.projectId !== c.projectId) throw new AccessError('not found')
-        writeRecord(db, c.kind, applyPatch(current.record, c.patch), c.projectId, seq)
+        // A viewer's change carries the server's time, not one they name.
+        const fields = canEdit(role) ? c.patch : { ...c.patch, updatedAt: at }
+        writeRecord(db, c.kind, applyPatch(current.record, fields), c.projectId, seq)
         if (c.kind !== 'projects') touched.add(c.projectId)
       } else {
         if (c.kind === 'projects') {
@@ -165,6 +172,39 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
     for (const projectId of touched) touchProject(db, projectId, seq, at)
     return seq
   })
+}
+
+/**
+ * Takes a person's own entries (verdicts, stars, rankings) out of every comparison they do not
+ * own, when their account is deleted: what was theirs goes with them. Comparisons they own go
+ * as a whole. Changed records get a new change number, so the others' devices learn it.
+ */
+export function forgetPerson(db: DB, userId: string): void {
+  const rows = db
+    .prepare(
+      `SELECT r.kind, r.id, r.project_id, r.data FROM records r JOIN projects p ON p.id = r.project_id
+       WHERE p.owner_id != ? AND r.kind IN ('projects', 'products')`,
+    )
+    .all(userId) as { kind: Kind; id: string; project_id: string; data: string }[]
+  let seq = 0
+  const touched = new Set<string>()
+  for (const row of rows) {
+    const record = JSON.parse(open(aad(row.kind, row.id), row.data)) as Record<string, unknown>
+    let changed = false
+    for (const key of PERSONAL) {
+      const entries = record[key] as Record<string, unknown> | undefined
+      if (entries && typeof entries === 'object' && Object.hasOwn(entries, userId)) {
+        const { [userId]: _gone, ...rest } = entries
+        record[key] = rest
+        changed = true
+      }
+    }
+    if (!changed) continue
+    seq ||= nextSeq(db)
+    writeRecord(db, row.kind, record as unknown as AnyRecord, row.project_id, seq)
+    touched.add(row.project_id)
+  }
+  for (const projectId of touched) touchProject(db, projectId, seq, nowIso())
 }
 
 export interface SyncResult {

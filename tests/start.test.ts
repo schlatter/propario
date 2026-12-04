@@ -24,20 +24,16 @@ describe('the steps of the start', () => {
   const project = makeProject({ id: 'c', description: '' })
 
   it('are all open in a new comparison, and the card is needed', () => {
-    const s = startSteps(project, [], [])
-    expect(s).toEqual({ goal: false, budget: false, criteria: false, product: false })
+    const s = startSteps(project, [])
+    expect(s).toEqual({ goal: false, budget: false, product: false })
     expect(startNeeded(s)).toBe(true)
   })
 
-  it('count a budget or a requirement as a criterion', () => {
-    expect(startSteps({ ...project, budget: 80 }, [], []).criteria).toBe(true)
-    expect(startSteps(project, [], [makeRequirement('c')]).criteria).toBe(true)
-  })
-
-  it('are no longer needed once a candidate and a criterion are there, even without a goal', () => {
-    const s = startSteps({ ...project, budget: 80 }, [makeProduct('c')], [])
-    expect(s.goal).toBe(false)
+  it('are no longer needed once a candidate is there: goal, budget and requirements are optional', () => {
+    const s = startSteps(project, [makeProduct('c')])
+    expect(s).toMatchObject({ goal: false, budget: false })
     expect(startNeeded(s)).toBe(false)
+    expect(startNeeded(startSteps({ ...project, budget: 80 }, []))).toBe(true)
   })
 })
 

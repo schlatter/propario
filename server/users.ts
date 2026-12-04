@@ -1,6 +1,7 @@
 import { tx, type DB } from './db.ts'
 import { hashToken, newRecoveryKey, newToken, normalizeRecoveryKey, open, seal, safeEqual } from './crypto.ts'
 import { newId } from '../src/shared/ids.ts'
+import { forgetPerson } from './store.ts'
 
 /**
  * Accounts, sessions, invitations and WebAuthn challenges.
@@ -67,9 +68,15 @@ export function renameUser(db: DB, id: string, name: string): void {
   db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id)
 }
 
-/** Deletes the account; its own comparisons (and their images) go with it, shares are removed. */
+/**
+ * Deletes the account; its own comparisons (and their images) go with it, shares are removed,
+ * and its verdicts, stars and rankings leave the comparisons of others.
+ */
 export function deleteUser(db: DB, id: string): void {
-  db.prepare('DELETE FROM users WHERE id = ?').run(id)
+  tx(db, () => {
+    forgetPerson(db, id)
+    db.prepare('DELETE FROM users WHERE id = ?').run(id)
+  })
 }
 
 /** Settings are personal (names of people who rate): encrypted at rest. */

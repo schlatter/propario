@@ -16,6 +16,9 @@ import * as webauthn from './webauthn.ts'
  * the JSON API. Static files are served by main.ts (production) or Vite (development).
  */
 
+/** Writes one account may send in ten minutes (`/api/changes`). */
+export const CHANGES_PER_10_MIN = 3000
+
 export type Next = () => void
 
 export const CSP = [
@@ -410,6 +413,9 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       return send(res, 200, { ...sync(db, me.id, Number(url.searchParams.get('since') || 0)), version })
     }
     if (path === '/api/changes' && method === 'POST') {
+      // Generous for typing, swiping and duels (about five a second over ten minutes), but no
+      // endless loop of writes that every member would download again.
+      limit(`changes:${me.id}`, CHANGES_PER_10_MIN, 600_000)
       const body = await readJson(req, 16 * 1024 * 1024)
       return send(res, 200, { seq: applyChanges(db, me.id, body.changes) })
     }

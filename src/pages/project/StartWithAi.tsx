@@ -8,7 +8,7 @@ import { useToast } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { aiMessage, type AiSettings } from '../AiSettings'
-import { AI_CHATS, copyForChat, readChat, saveChat, type Chat } from './ai-chat'
+import { copyForChat, readChat } from './ai-chat'
 import { TakeAnswer } from './TakeAnswer'
 import type { ProjectData } from './useProjectData'
 
@@ -25,7 +25,8 @@ export function StartWithAi({ data }: { data: ProjectData }) {
   const useAi = useSettings().useAi === true
   /** One's own AI, if connected (undefined: not asked yet). */
   const [ai, setAi] = useState<AiSettings | undefined>(useAi && !isDemo() ? undefined : null)
-  const [chat, setChat] = useState<Chat>(readChat)
+  /** The chat chosen in Find and ask opens after copying; none is the default. */
+  const chat = readChat()
   const [asking, setAsking] = useState(false)
   const [answer, setAnswer] = useState<{ text: string } | { problem: string } | null>(null)
   const [pasted, setPasted] = useState('')
@@ -90,24 +91,6 @@ export function StartWithAi({ data }: { data: ProjectData }) {
             >
               <Glyph name="copy" /> {m.firstSteps.aiCopy}
             </button>
-            <label className="start-chat">
-              <span className="small muted">{m.ai.openIn}</span>
-              <select
-                className="select"
-                value={chat}
-                onChange={(e) => {
-                  setChat(e.target.value as Chat)
-                  saveChat(e.target.value as Chat)
-                }}
-              >
-                {AI_CHATS.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.name}
-                  </option>
-                ))}
-                <option value="">{m.ai.openNothing}</option>
-              </select>
-            </label>
           </>
         )}
       </div>

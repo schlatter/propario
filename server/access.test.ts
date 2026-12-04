@@ -81,13 +81,77 @@ describe('private by default', () => {
 })
 
 describe('shared on purpose', () => {
-  it('a viewer reads but cannot change anything', () => {
+  it('a viewer reads but cannot change the contents', () => {
     const { project, product } = seedProject(ada)
     setMember(db, ada, project.id, grace, 'viewer')
     expect(projectRole(db, project.id, grace)).toBe('viewer')
     expect(sync(db, grace, 0).records.find((r) => r.kind === 'products')?.data).toMatchObject({ notes: 'secret note' })
     expect(() => applyChanges(db, grace, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { price: 1 } }])).toThrow('read only')
     expect(() => saveImage(db, grace, project.id, PNG)).toThrow('read only')
+  })
+
+  it('a viewer judges for themselves: own verdict, star and ranking, nothing else', () => {
+    const { project, product } = seedProject(ada)
+    setMember(db, ada, project.id, grace, 'viewer')
+    const change = (kind: 'products' | 'projects', id: string, patch: Record<string, unknown>) =>
+      applyChanges(db, grace, [{ op: 'patch', kind, id, projectId: project.id, patch }])
+    const at = '2001-01-01T00:00:00.000Z'
+    change('products', product.id, { votes: { [grace]: 'like' }, updatedAt: at })
+    change('products', product.id, { favorites: { [grace]: true }, updatedAt: at })
+    change('projects', project.id, { rankings: { [grace]: { order: [product.id], settled: 1, next: 1 } }, updatedAt: at })
+    const data = (kind: string) => sync(db, ada, 0).records.find((r) => r.kind === kind)!.data as unknown as Record<string, unknown>
+    expect(data('products')).toMatchObject({ votes: { [grace]: 'like' }, favorites: { [grace]: true }, notes: 'secret note' })
+    expect(data('projects')).toMatchObject({ rankings: { [grace]: { order: [product.id], settled: 1, next: 1 } } })
+    // The time of the change is the server's, not one the viewer names.
+    expect(data('products').updatedAt).not.toBe(at)
+    // Only their own entry, and never together with anything shared.
+    expect(() => change('products', product.id, { votes: { [ada]: 'dislike' } })).toThrow('own vote only')
+    expect(() => change('products', product.id, { votes: { [grace]: 'like' }, candidate: 'checked' })).toThrow('read only')
+    expect(() => change('projects', project.id, { rankings: { [grace]: { order: [], settled: 0, next: 0 } }, name: 'Mine now' })).toThrow('read only')
+    expect(() => applyChanges(db, grace, [{ op: 'delete', kind: 'products', id: product.id, projectId: project.id }])).toThrow('read only')
+    // Nothing that would wipe everyone's entries, and no patch that judges nothing.
+    for (const [kind, id, patch] of [
+      ['products', product.id, { votes: null }],
+      ['products', product.id, { votes: [] }],
+      ['products', product.id, { favorites: false }],
+      ['products', product.id, { favorites: 0 }],
+      ['projects', project.id, { rankings: null }],
+      ['projects', project.id, { rankings: '' }],
+    ] as const)
+      expect(() => change(kind, id, patch)).toThrow(/must be an object/)
+    expect(() => change('products', product.id, {})).toThrow('read only')
+    expect(() => change('products', product.id, { updatedAt: at })).toThrow('read only')
+    expect(data('products')).toMatchObject({ votes: { [grace]: 'like' }, favorites: { [grace]: true } })
+    expect(data('projects')).toMatchObject({ rankings: { [grace]: { order: [product.id] } } })
+    // A stranger still gets nothing, not even a verdict.
+    expect(() =>
+      applyChanges(db, mallory, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { votes: { [mallory]: 'like' } } }]),
+    ).toThrow('not found')
+  })
+
+  it("a deleted account takes its verdicts, stars and rankings out of others' comparisons", () => {
+    const { project, product } = seedProject(ada)
+    setMember(db, ada, project.id, grace, 'viewer')
+    const judge = (who: string) =>
+      applyChanges(db, who, [
+        { op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { votes: { [who]: 'like' }, favorites: { [who]: true } } },
+        { op: 'patch', kind: 'projects', id: project.id, projectId: project.id, patch: { rankings: { [who]: { order: [product.id], settled: 1, next: 1 } } } },
+      ])
+    judge(ada)
+    judge(grace)
+    const before = sync(db, ada, 0).seq
+    deleteUser(db, grace)
+    const after = sync(db, ada, 0)
+    const data = (kind: string) => after.records.find((r) => r.kind === kind)!.data as unknown as Record<string, Record<string, unknown>>
+    expect(data('products').votes).toEqual({ [ada]: 'like' })
+    expect(data('products').favorites).toEqual({ [ada]: true })
+    expect(Object.keys(data('projects').rankings)).toEqual([ada])
+    // The others' devices learn it with their next sync.
+    expect(
+      sync(db, ada, before)
+        .records.map((r) => r.kind)
+        .sort(),
+    ).toEqual(['products', 'projects'])
   })
 
   it('an editor changes contents but cannot delete the comparison or share it on', () => {
@@ -205,6 +269,10 @@ describe('changes and sync', () => {
     vote(ada, { [ada]: 'like' })
     vote(grace, { [grace]: 'dislike' })
     expect(() => vote(grace, { [ada]: 'dislike' })).toThrow('own vote only')
+    // Not even an editor wipes everyone's votes by sending no map at all.
+    expect(() => applyChanges(db, grace, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { votes: null } }])).toThrow(
+      'votes must be an object',
+    )
     expect(() => vote(ada, { [ada]: 'maybe' })).toThrow('like, neutral or dislike')
     vote(ada, { [ada]: 'neutral' })
     vote(ada, { [ada]: 'like' })
