@@ -3,6 +3,7 @@
  * from the cache, describes the change (create / patch / delete, see src/shared/records.ts) and
  * commits it (src/sync.ts): shown at once, taken back if the server does not accept it.
  */
+import { isTournament } from '../domain/duel'
 import { db, newId, nowIso, type AppDB } from './db'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from './factories'
 import type { Condition, Offer, Priority, Product, Project, PropertyDef, Requirement, Review, Vote } from './types'
@@ -110,9 +111,16 @@ export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {
     id: projectId,
     decisionProductId: b.project.decisionProductId ? (prodMap.get(b.project.decisionProductId) ?? null) : null,
     priceReference: b.project.priceReference ? (prodMap.get(b.project.priceReference) ?? '') : b.project.priceReference,
-    // A product missing from the bundle keeps its old id: normalize (domain/duel) skips it like a deleted one.
+    // A product missing from the bundle keeps its old id: domain/duel treats it like a deleted one.
     rankings: b.project.rankings
-      ? Object.fromEntries(Object.entries(b.project.rankings).map(([who, r]) => [who, { ...r, order: r.order.map((id) => prodMap.get(id) ?? id) }]))
+      ? Object.fromEntries(
+          Object.entries(b.project.rankings)
+            .filter(([, r]) => isTournament(r))
+            .map(([who, r]) => {
+              const own = (id: string) => prodMap.get(id) ?? id
+              return [who, { seeds: r.seeds.map(own), results: r.results.map(([w, l]): [string, string] => [own(w), own(l)]) }]
+            }),
+        )
       : b.project.rankings,
     createdAt: now,
     updatedAt: now,

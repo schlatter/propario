@@ -57,7 +57,7 @@ function Gate() {
     if (location.pathname === '/join') return <JoinPage />
     return <SignInPage setupNeeded={state.setupNeeded} />
   }
-  if (location.pathname === '/join') return <Navigate to="/" replace />
+  if (location.pathname === '/join') return <Navigate to={(location.state as { then?: string } | null)?.then ?? '/'} replace />
   return <Shell />
 }
 

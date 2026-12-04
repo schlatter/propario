@@ -46,6 +46,11 @@ function requireRole(db: DB, projectId: string, userId: string, need: 'view' | '
   return role
 }
 
+/** For what only the owner may do, such as inviting someone to the comparison. */
+export function requireOwner(db: DB, projectId: string, userId: string): void {
+  requireRole(db, projectId, userId, 'own')
+}
+
 /** Projects the user may see, with their role. */
 export function accessibleProjects(db: DB, userId: string): { id: string; role: Role }[] {
   return db
@@ -254,21 +259,24 @@ export function listMembers(db: DB, userId: string, projectId: string): { userId
 
 /** The owner shares (viewer/editor) or stops sharing (null). */
 export function setMember(db: DB, userId: string, projectId: string, memberId: string, role: 'viewer' | 'editor' | null): void {
+  tx(db, () => changeMember(db, userId, projectId, memberId, role))
+}
+
+/** As setMember, inside a transaction that is already open (a new account from an invitation). */
+export function changeMember(db: DB, userId: string, projectId: string, memberId: string, role: 'viewer' | 'editor' | null): void {
   requireRole(db, projectId, userId, 'own')
   if (memberId === userId) throw new Error('the owner cannot change their own role')
   if (role !== null && role !== 'viewer' && role !== 'editor') throw new Error('invalid role')
-  tx(db, () => {
-    if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(memberId)) throw new AccessError('not found')
-    const before = db.prepare('SELECT role FROM members WHERE project_id = ? AND user_id = ?').get(projectId, memberId)
-    if (role === null) {
-      db.prepare('DELETE FROM members WHERE project_id = ? AND user_id = ?').run(projectId, memberId)
-      return
-    }
-    db.prepare('INSERT INTO members (project_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET role = excluded.role').run(projectId, memberId, role)
-    // A new member's browser only asks for changes after its last number: lift the whole
-    // comparison above it so it arrives in full.
-    if (!before) db.prepare('UPDATE records SET seq = ? WHERE project_id = ?').run(nextSeq(db), projectId)
-  })
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ?').get(memberId)) throw new AccessError('not found')
+  const before = db.prepare('SELECT role FROM members WHERE project_id = ? AND user_id = ?').get(projectId, memberId)
+  if (role === null) {
+    db.prepare('DELETE FROM members WHERE project_id = ? AND user_id = ?').run(projectId, memberId)
+    return
+  }
+  db.prepare('INSERT INTO members (project_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET role = excluded.role').run(projectId, memberId, role)
+  // A new member's browser only asks for changes after its last number: lift the whole
+  // comparison above it so it arrives in full.
+  if (!before) db.prepare('UPDATE records SET seq = ? WHERE project_id = ?').run(nextSeq(db), projectId)
 }
 
 // ---------- images ----------

@@ -75,7 +75,7 @@ export interface Project {
   budgetMinPriority?: Priority
   /** Product whose price the others are measured against ('' = budget or cheapest). Absent before 0.5. */
   priceReference?: string
-  /** Each person's ranking from duels, keyed by account (src/domain/duel.ts). Absent before 0.14. */
+  /** Each person's duel tournament, keyed by account (src/domain/duel.ts). Absent before 0.14. */
   rankings?: Record<string, Ranking>
   tableView: TableView
   createdAt: string
@@ -83,14 +83,13 @@ export interface Project {
 }
 
 /**
- * One person's ranking: products best first. The first `settled` places are decided; the
- * product at `settled` holds its place until `next` (and every product after it) was compared
- * with it. See src/domain/duel.ts.
+ * One person's duel tournament: who was drawn, in seeding order, and the duels decided so far
+ * as [winner, loser]. Tree and places follow from these (src/domain/duel.ts). Until 0.28 a
+ * ranking was an order without a draw; such entries stay stored but do not count.
  */
 export interface Ranking {
-  order: string[]
-  settled: number
-  next: number
+  seeds: string[]
+  results: [string, string][]
 }
 
 export interface PropertyDef {

@@ -157,6 +157,15 @@ describe('requests', () => {
     expect((await post('/api/invites', { label: 'x' }, { cookie: `propario=${createSession(db, id)}` })).status).toBe(403)
   })
 
+  it('an invitation to a comparison needs its owner and a known role', async () => {
+    const id = newId()
+    createUser(db, { id, name: 'Ada', isAdmin: true })
+    const cookie = `propario=${createSession(db, id)}`
+    expect((await post('/api/invites', { projectId: newId(), role: 'viewer' }, { cookie })).status).toBe(404)
+    expect((await post('/api/invites', { projectId: newId(), role: 'owner' }, { cookie })).status).toBe(400)
+    expect(db.prepare('SELECT count(*) AS n FROM invites').get()).toEqual({ n: 0 })
+  })
+
   it('reports the running version, so open pages notice an update', async () => {
     const app = createApp(db, loadConfig({ NODE_ENV: 'production', DATA_KEY: 'unused-in-tests', ORIGIN: base }), '0.2.0+abc1234')
     const res = await new Promise<string>((resolve) => {

@@ -166,7 +166,7 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
     if (key === 'favorites' && !Object.entries(value as object).every(([k, v]) => UUID.test(k) && typeof v === 'boolean'))
       return 'favorites must be true or false per account'
     if (key === 'rankings' && !Object.entries(value as object).every(([k, v]) => UUID.test(k) && isRanking(v)))
-      return 'rankings must be an order of products per account'
+      return 'rankings must be a duel tournament per account'
     if (key === 'candidate' && !['open', 'checked', 'excluded', 'favorite'].includes(String(value))) return 'field candidate is unknown'
     if (key === 'shape' && !((value as unknown[]).length <= MAX_PARTS && (value as unknown[]).every(isShapePart)))
       return `shape: at most ${MAX_PARTS} parts, each width, height and depth in cm`
@@ -244,18 +244,24 @@ export function isDrawing(v: unknown): boolean {
   )
 }
 
-/** A ranking as src/domain/duel.ts keeps it: product ids best first and two positions in it. */
+/**
+ * A tournament as src/domain/duel.ts keeps it: the drawn product ids and the duels as
+ * [winner, loser]. The order and two positions of a ranking from before 0.29 are still taken,
+ * so older records and exports stay whole.
+ */
 function isRanking(v: unknown): boolean {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false
   const r = v as Record<string, unknown>
+  const only = (...keys: string[]) => Object.keys(r).every((k) => keys.includes(k))
+  const ids = (list: unknown) => Array.isArray(list) && list.length <= MAX_RANKED && list.every((id) => typeof id === 'string' && UUID.test(id))
   const pos = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= MAX_RANKED
+  if ('order' in r) return only('order', 'settled', 'next') && ids(r.order) && pos(r.settled) && pos(r.next)
   return (
-    Object.keys(r).every((k) => ['order', 'settled', 'next'].includes(k)) &&
-    Array.isArray(r.order) &&
-    r.order.length <= MAX_RANKED &&
-    r.order.every((id) => typeof id === 'string' && UUID.test(id)) &&
-    pos(r.settled) &&
-    pos(r.next)
+    only('seeds', 'results') &&
+    ids(r.seeds) &&
+    Array.isArray(r.results) &&
+    r.results.length <= MAX_RANKED &&
+    r.results.every((x) => ids(x) && (x as string[]).length === 2 && (x as string[])[0] !== (x as string[])[1])
   )
 }
 

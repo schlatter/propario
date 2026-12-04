@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api'
 import { useI18n } from '../i18n'
 import { Field } from '../ui/inputs'
@@ -160,6 +160,7 @@ export function JoinPage() {
   const { m } = useI18n()
   const { refresh } = useSession()
   const navigate = useNavigate()
+  const location = useLocation()
   const toMessage = useAuthError()
   const [params] = useSearchParams()
   const setup = params.get('setup') ?? undefined
@@ -167,17 +168,18 @@ export function JoinPage() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [recoveryKey, setRecoveryKey] = useState<string | null>(null)
+  const [joined, setJoined] = useState<Awaited<ReturnType<typeof register>> | null>(null)
 
-  if (recoveryKey) {
+  if (joined) {
     return (
       <AuthFrame title={m.auth.recoveryTitle}>
         <RecoveryKeyNotice
-          recoveryKey={recoveryKey}
+          recoveryKey={joined.recoveryKey}
           text={m.auth.recoveryText}
           onDone={async () => {
+            // Invited to a comparison: the app opens it once signed in (src/App.tsx).
+            if (joined.projectId) navigate({ search: location.search }, { replace: true, state: { then: `/p/${joined.projectId}` } })
             await refresh()
-            navigate('/', { replace: true })
           }}
         />
       </AuthFrame>
@@ -196,7 +198,7 @@ export function JoinPage() {
             setBusy(true)
             setError('')
             try {
-              setRecoveryKey(await register(name.trim(), { setup, invite }))
+              setJoined(await register(name.trim(), { setup, invite }))
             } catch (err) {
               setError(toMessage(err))
             } finally {

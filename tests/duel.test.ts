@@ -1,102 +1,100 @@
 import { describe, expect, it } from 'vitest'
-import { current, decide, finished, joint, normalize, places, progress, remaining, skip, startOrder } from '../src/domain/duel'
+import { aliveIds, begin, decide, joint, path, places, startOrder, tournament, undo } from '../src/domain/duel'
 import { makeProduct } from '../src/db/factories'
+import type { Ranking } from '../src/db/types'
 
-const ids = ['a', 'b', 'c', 'd']
+const letters = (n: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i))
 
 /** Plays every duel with a fixed taste: the better product is the one earlier in `taste`. */
-function play(taste: string[], start = normalize(undefined, ids)) {
-  let r = start
-  let duels = 0
-  for (let pair = current(r); pair; pair = current(r)) {
-    r = decide(r, taste.indexOf(pair.left) < taste.indexOf(pair.right) ? 'left' : 'right')
-    duels++
+function play(seeds: string[], taste = seeds, alive = new Set(seeds)) {
+  let r: Ranking = { seeds, results: [] }
+  for (let t = tournament(r, alive); t.open.length; t = tournament(r, alive)) {
+    const [a, b] = [t.open[0].a!, t.open[0].b!]
+    r = taste.indexOf(a) < taste.indexOf(b) ? decide(r, a, b) : decide(r, b, a)
   }
-  return { r, duels }
+  return { r, t: tournament(r, alive) }
 }
 
-describe('ranking by duels', () => {
-  it('always puts the place holder left and the next challenger right', () => {
-    const r = normalize(undefined, ids)
-    expect(current(r)).toEqual({ left: 'a', right: 'b' })
-    expect(current(decide(r, 'left'))).toEqual({ left: 'a', right: 'c' })
-    // The challenger wins: it takes the place and stays on the left.
-    expect(current(decide(r, 'right'))).toEqual({ left: 'b', right: 'c' })
-  })
-
-  it('measures progress towards the first place, then towards the whole ranking', () => {
-    let r = normalize(undefined, ids)
-    expect(progress(r)).toEqual({ done: 0, total: 3 })
-    r = decide(r, 'left')
-    expect(progress(r)).toEqual({ done: 1, total: 3 })
-    r = decide(decide(r, 'left'), 'left')
-    // First place decided: 3 of all 6 duels are played.
-    expect(progress(r)).toEqual({ done: 3, total: 6 })
-    expect(progress(play(['a', 'b', 'c', 'd']).r)).toEqual({ done: 6, total: 6 })
-  })
-
-  it('decides the first place after n − 1 duels', () => {
-    let r = normalize(undefined, ids)
-    expect(remaining(r)).toEqual({ toFirst: 3, toAll: 6 })
-    for (const side of ['right', 'left', 'right'] as const) r = decide(r, side)
-    expect(r.settled).toBe(1)
-    expect(r.order[0]).toBe('d')
-    expect(remaining(r).toFirst).toBe(0)
-  })
-
-  it('ends with the order of taste, whatever the start', () => {
-    const taste = ['c', 'a', 'd', 'b']
-    const { r, duels } = play(taste)
-    expect(finished(r)).toBe(true)
-    expect(r.order).toEqual(taste)
-    expect(duels).toBe(6)
-    expect(current(r)).toBeNull()
-  })
-
-  it('takes in products added later, and starts a place over when a product of its duels left', () => {
-    let r = decide(normalize(undefined, ids), 'left') // a beat b; a vs c next
-    r = normalize(r, [...ids, 'e'])
-    expect(r.order).toEqual(['a', 'b', 'c', 'd', 'e'])
-    expect(current(r)).toEqual({ left: 'a', right: 'c' })
-    // b, already beaten, is excluded: the place is played again from the start.
-    r = normalize(r, ['a', 'c', 'd', 'e'])
-    expect(current(r)).toEqual({ left: 'a', right: 'c' })
-    expect(r.settled).toBe(0)
-    // A decided first place stays decided when someone further down leaves.
-    const done = play(['a', 'b', 'c', 'd']).r
-    expect(normalize(done, ['a', 'b', 'd']).settled).toBeGreaterThanOrEqual(2)
-    // … but not when the winner itself leaves.
-    expect(normalize({ order: ['a', 'b', 'c'], settled: 1, next: 2 }, ['b', 'c'])).toMatchObject({ order: ['b', 'c'], settled: 0, next: 1 })
-  })
-
-  it('has nothing to play with fewer than two products', () => {
-    expect(current(normalize(undefined, ['a']))).toBeNull()
-    expect(current(normalize(undefined, []))).toBeNull()
-  })
-
-  it('joins everyone’s rankings by the average place', () => {
-    const ada = { order: ['a', 'b', 'c'], settled: 2, next: 3 }
-    const grace = { order: ['b', 'a', 'c'], settled: 2, next: 3 }
-    expect(joint([ada, grace], ['a', 'b', 'c']).map((x) => x.id)).toEqual(['a', 'b', 'c'])
-    // Opposite tastes tie everything: the table's order decides.
-    expect(joint([ada, { order: ['c', 'b', 'a'], settled: 0, next: 1 }], ['a', 'b', 'c'])).toEqual([
-      { id: 'a', average: 2 },
-      { id: 'b', average: 2 },
-      { id: 'c', average: 2 },
+describe('duels as a knockout tournament', () => {
+  it('draws so that the first seeds get the byes and meet last', () => {
+    const t = tournament({ seeds: letters(7), results: [] }, new Set(letters(7)))
+    expect(t.rounds[0].map((x) => [x.a, x.b])).toEqual([
+      ['a', null],
+      ['d', 'e'],
+      ['b', 'g'],
+      ['c', 'f'],
     ])
-    // Someone who has not ranked a product counts it last.
-    expect(joint([ada, { order: ['b'], settled: 0, next: 1 }], ['a', 'b', 'c'])[0]).toEqual({ id: 'b', average: 1.5 })
+    expect(t.rounds.map((r) => r.length)).toEqual([4, 2, 1])
   })
 
-  it('puts a duel off: the challenger comes back last in this place', () => {
-    const r = normalize(undefined, ids)
-    const later = skip(r)!
-    expect(current(later)).toEqual({ left: 'a', right: 'c' })
-    expect(later.order).toEqual(['a', 'c', 'd', 'b'])
-    // Nothing to put off when it is the last challenger of the place.
-    expect(skip(decide(decide(r, 'left'), 'left'))).toBeNull()
-    // Putting off loses nothing: the order still ends as the taste says.
-    expect(play(['b', 'd', 'a', 'c'], later).r.order).toEqual(['b', 'd', 'a', 'c'])
+  it('needs n − 1 duels and one for third place', () => {
+    for (const [n, duels] of [
+      [2, 1],
+      [3, 2],
+      [4, 4],
+      [7, 7],
+      [8, 8],
+      [13, 13],
+    ]) {
+      const { r, t } = play(letters(n))
+      expect([n, r.results.length, t.total, t.finished]).toEqual([n, duels, duels, true])
+    }
+  })
+
+  it('gives first place only for a win in every round: one late win is not enough', () => {
+    // The last one drawn beats whoever it meets; everyone else follows the alphabet.
+    const { t } = play(letters(8), ['h', ...letters(7)])
+    expect(path(t, 'h').map((d) => d.won)).toEqual([true, true, true])
+    expect(t.places.get('h')).toBe(1)
+  })
+
+  it('places everyone by the round they left in; the same round shares a place', () => {
+    const { t } = play(letters(8))
+    expect(letters(8).map((id) => t.places.get(id))).toEqual([1, 2, 3, 4, 5, 5, 5, 5])
+    expect(path(t, 'c')).toEqual([
+      { opponent: 'f', won: true, round: 0 },
+      { opponent: 'b', won: false, round: 1 },
+      { opponent: 'd', won: true, round: 'third' },
+    ])
+  })
+
+  it('shows a place only once it was played', () => {
+    const alive = new Set(letters(8))
+    const r = decide({ seeds: letters(8), results: [] }, 'a', 'h')
+    expect([...tournament(r, alive).places]).toEqual([['h', 5]])
+  })
+
+  it('takes a duel back', () => {
+    const { r } = play(letters(4))
+    expect(tournament(undo(r), new Set(letters(4))).finished).toBe(false)
+  })
+
+  it('gives a walkover to the opponent of a product that left, keeping the draw', () => {
+    const { r } = play(letters(4))
+    const t = tournament(r, new Set(['b', 'c', 'd']))
+    expect(t.rounds[0][0]).toMatchObject({ a: null, b: 'd', winner: 'd' })
+    // d now meets b in the final, which was not played yet.
+    expect(t.finished).toBe(false)
+    expect(t.open.map((x) => [x.a, x.b])).toEqual([['d', 'b']])
+  })
+
+  it('draws anew as long as nothing was played, and not after', () => {
+    expect(begin(undefined, ['a', 'b']).seeds).toEqual(['a', 'b'])
+    expect(begin({ seeds: ['a'], results: [] }, ['a', 'b']).seeds).toEqual(['a', 'b'])
+    expect(begin({ seeds: ['a', 'b'], results: [['a', 'b']] }, ['a', 'b', 'c']).seeds).toEqual(['a', 'b'])
+    // A ranking from before tournaments has no draw.
+    expect(begin({ order: ['b', 'a'], settled: 1, next: 2 }, ['a', 'b']).results).toEqual([])
+  })
+
+  it('joins finished tournaments by the average place; equal results share a place', () => {
+    const ada = play(letters(4)).t
+    const grace = play(letters(4), ['b', 'a', 'c', 'd']).t
+    expect(joint([ada, grace], letters(4)).map((x) => [x.id, x.average, x.place])).toEqual([
+      ['a', 1.5, 1],
+      ['b', 1.5, 1],
+      ['c', 3, 3],
+      ['d', 4, 4],
+    ])
   })
 
   it('duels only the narrow choice: starred by someone, or liked by everyone who judged; nothing excluded', () => {
@@ -117,24 +115,17 @@ describe('ranking by duels', () => {
     expect(startOrder([makeProduct(pid, { votes: { ada: 'like' } })], 'ada')).toHaveLength(1)
   })
 
-  it('gives the table a place per product: joint, or from the one ranking there is', () => {
+  it('gives the table places from finished tournaments only', () => {
     const pid = '00000000-0000-4000-8000-000000000000'
-    const [a, b, c] = [0, 1, 2].map(() => makeProduct(pid, { votes: { grace: 'like', ada: 'like' } }))
-    const x = makeProduct(pid, { candidate: 'excluded', votes: { grace: 'like' } })
+    const [a, b] = [0, 1].map(() => makeProduct(pid))
     const other = makeProduct(pid)
-    const list = [a, b, c, x, other]
+    const list = [a, b, other]
+    expect(aliveIds(list).size).toBe(3)
     expect(places(undefined, list).size).toBe(0)
-    const grace = { order: [c.id, a.id, b.id], settled: 2, next: 3 }
-    expect([...places({ grace }, list)]).toEqual([
-      [c.id, 1],
+    expect(places({ ada: { seeds: [a.id, b.id], results: [] } }, list).size).toBe(0)
+    expect([...places({ ada: { seeds: [a.id, b.id], results: [[b.id, a.id]] } }, list)]).toEqual([
+      [b.id, 1],
       [a.id, 2],
-      [b.id, 3],
     ])
-    // Excluded or in nobody's preselection: no place.
-    expect(places({ grace }, list).has(x.id)).toBe(false)
-    expect(places({ grace }, list).has(other.id)).toBe(false)
-    // Two people: by the average place; Ada has not ranked yet – her order is her preselection.
-    const ada = { order: [a.id, b.id, c.id], settled: 0, next: 1 }
-    expect(places({ grace, ada }, list).get(a.id)).toBe(1)
   })
 })

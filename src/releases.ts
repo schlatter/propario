@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.29.0',
+    notes: {
+      en: [
+        'Duels are a knockout tournament: a tree shows how every place came about. Earlier duels no longer count.',
+        'Gold, silver and bronze for the first three, and confetti for your winner.',
+        'Comparing names? They fill the card, with more fields below, and a tap chooses in duels.',
+        'Invite someone without an account right from a comparison.',
+      ],
+      de: [
+        'Duelle sind ein K.-o.-Turnier: Ein Baum zeigt, wie jeder Platz entstand. Frühere Duelle zählen nicht mehr.',
+        'Gold, Silber und Bronze für die ersten drei, und Konfetti für deinen Sieger.',
+        'Namen vergleichen? Sie füllen die Karte, mit mehr Feldern darunter, und im Duell reicht ein Tipp.',
+        'Lade jemanden ohne Konto direkt aus dem Vergleich ein.',
+      ],
+    },
+  },
+  {
     version: '0.28.0',
     notes: {
       en: [

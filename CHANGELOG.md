@@ -6,6 +6,26 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.29.0 — 2026-12-05
+
+- **Duels are a knockout tournament**, like a World Cup, with a match for third place. A tree
+  shows every duel, and each place says how it came about. Duels from earlier versions stored no
+  history and no longer count.
+- **Only played places:** the table and the joint ranking use finished tournaments only; equal
+  results share a place.
+- **Names large:** without a picture, swiping and duels show the name as the card, with more
+  fields below.
+- **Swipe and Duel keep their word** on the main button on a phone.
+- **More fun to decide:** gold, silver and bronze for the first three, a podium and confetti for
+  the winner. A tap on a name chooses it, and swiping says when you are half way and how few
+  duels are left to the winner.
+- **Tied for first?** Each of the tied can be made the decision right there.
+- **Invite from a comparison:** the person who looks after the instance can create an invitation
+  link in _Share comparison_ for someone without an account; they join and have the comparison
+  right away, to view or to edit.
+- **Swipe shows symbols:** thumbs and the neutral circle instead of words, on the buttons and on
+  the card while you drag it.
+
 ## 0.28.0 — 2026-12-04
 
 - **An easier start:** a new comparison asks for its name, what you are looking for and the

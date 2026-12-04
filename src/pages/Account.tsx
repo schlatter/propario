@@ -1,10 +1,13 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
+import { db } from '../db/db'
 import { useI18n } from '../i18n'
 import { addPasskey, useMe, useSession } from '../session'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { CommitInput, Field } from '../ui/inputs'
+import { InviteLink } from '../ui/InviteLink'
 import { RecoveryKeyNotice } from './Auth'
 
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -174,6 +177,7 @@ interface Invite {
   id: string
   label: string
   expiresAt: number
+  projectId: string | null
 }
 
 /** Administrators invite people and remove accounts. */
@@ -186,6 +190,8 @@ export function MembersSection() {
   const [invites, setInvites] = useState<Invite[]>([])
   const [label, setLabel] = useState('')
   const [link, setLink] = useState<string | null>(null)
+  // Names of the comparisons invitations take along, as far as this person has them.
+  const comparisons = useLiveQuery(async () => Object.fromEntries((await db.projects.toArray()).map((p) => [p.id, p.name])), [])
 
   const load = () =>
     Promise.all([api<Member[]>('/api/users'), api<Invite[]>('/api/invites')]).then(([u, i]) => {
@@ -247,24 +253,7 @@ export function MembersSection() {
           <Glyph name="plus" /> {m.members.invite}
         </button>
       </form>
-      {link && (
-        <div className="invite-box stack" role="status">
-          <p>{m.members.inviteCreated}</p>
-          <output className="recovery-key small-key">{link}</output>
-          <div>
-            <button
-              type="button"
-              className="btn sm"
-              onClick={async () => {
-                await navigator.clipboard?.writeText(link)
-                toast(m.members.copied)
-              }}
-            >
-              <Glyph name="copy" /> {m.members.copy}
-            </button>
-          </div>
-        </div>
-      )}
+      {link && <InviteLink link={link} />}
       {invites.length > 0 && (
         <>
           <h3>{m.members.openInvites}</h3>
@@ -272,7 +261,10 @@ export function MembersSection() {
             {invites.map((i) => (
               <li key={i.id} className="row">
                 <span>
-                  {i.label || '—'} <span className="muted">· {m.members.expires(fmt.date(iso(i.expiresAt)))}</span>
+                  {i.label || '—'}{' '}
+                  <span className="muted">
+                    {i.projectId && comparisons?.[i.projectId] && `· ${comparisons[i.projectId]} `}· {m.members.expires(fmt.date(iso(i.expiresAt)))}
+                  </span>
                 </span>
                 <span className="spacer" />
                 <button

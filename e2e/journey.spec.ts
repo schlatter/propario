@@ -969,7 +969,7 @@ test('Ada moves rows and decides by swiping', async () => {
   }
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('status', { name: '1 of 2 decided' })).toBeVisible()
-  await page.getByRole('button', { name: 'Dislike', exact: true }).click()
+  await page.getByRole('button', { name: 'I don’t like it', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'All decided' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Arvika' })).toBeVisible()
   await page.getByRole('link', { name: 'Back to the table' }).click()
@@ -1028,12 +1028,11 @@ test('Ada moves rows and decides by swiping', async () => {
     .click()
   await expect(trigger).toHaveAccessibleName('Your verdict: I like it')
 
-  // Duels: the product holding first place on the left, the challenger on the right; the
-  // winner takes the place. Two products: one duel decides – and can become the decision.
+  // Duels are a knockout tournament. Two products: the final decides – and can become the decision.
   const tableUrl = page.url()
   await page.goto(tableUrl.replace(/\?.*$/, '') + '/compare?mode=duel')
   await expect(page.getByText('Which is better?')).toBeVisible()
-  await expect(page.getByText('1 duel to first place')).toBeVisible()
+  await expect(page.getByText('Final · Duel 1 of 1')).toBeVisible()
   const [leftName, rightName] = await page.locator('.duel-choices .duel-name').allTextContents()
   await accessible(page, 'duel')
   // The two products come first: the drawing to scale waits folded, and stays as one leaves it.
@@ -1044,7 +1043,11 @@ test('Ada moves rows and decides by swiping', async () => {
   // With two products there is no other duel to play first: nothing to skip.
   await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Your ranking is complete.')).toBeVisible()
+  await expect(page.getByText('Your tournament is over.')).toBeVisible()
+  await expect(page.locator('.podium .podium-1')).toContainText(rightName)
+  await expect(page.locator('.confetti')).toBeAttached()
+  await expect(page.locator('.ranking-table.why tbody tr').first()).toContainText(`Final: beat ${leftName}`)
+  await accessible(page, 'tournament result')
   await expect(page.locator('.ranking-table tbody tr').first()).toContainText(rightName)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('.duel-choices .duel-name')).toHaveText([leftName, rightName])
@@ -1587,7 +1590,7 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   // Who may swipe is said behind ⓘ, below the title and whole inside the dialog; Escape closes
   // only the explanation, a second one the dialog.
   const dialog = page.getByRole('dialog', { name: 'Share comparison' })
-  const tip = dialog.locator('button.info-tip')
+  const tip = dialog.locator('button.info-tip').first()
   await tip.click()
   await expect(tip.locator('.tip-text')).toBeVisible()
   const [box, text] = await Promise.all([dialog.boundingBox(), tip.locator('.tip-text').boundingBox()])
@@ -1614,6 +1617,31 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await expect(g.getByText(/read only|could not be saved/i)).toHaveCount(0)
   await g.reload()
   await expect(g.locator('.swipe-count')).toHaveText(/^1\//)
+})
+
+test('Ada invites Flo from the comparison, who joins and has it right away', async ({ browser }) => {
+  const { page } = ada
+  await go(page, 'Comparisons')
+  await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
+  await page.getByRole('button', { name: 'Share comparison' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share comparison' })
+  await dialog.getByLabel('For whom (optional)').fill('Flo')
+  await dialog.getByRole('button', { name: 'Create invitation' }).click()
+  const link = (await dialog.locator('.recovery-key.small-key').textContent())!.trim()
+  await expect(dialog.getByRole('button', { name: 'Revoke' })).toBeVisible()
+  await accessible(page, 'share dialog with an invitation')
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+
+  const context = await browser.newContext()
+  const flo = await context.newPage()
+  await passkeyDevice(context, flo)
+  await flo.goto(link)
+  await flo.getByLabel('Your name').fill('Flo')
+  await flo.getByRole('button', { name: 'Create passkey and join' }).click()
+  await flo.getByRole('button', { name: /saved it/ }).click()
+  await expect(flo).toHaveURL(/\/p\//)
+  await expect(flo.getByText('View only')).toBeVisible()
+  await context.close()
 })
 
 test('troubleshooting: a detailed log on one device and a support package without contents', async () => {

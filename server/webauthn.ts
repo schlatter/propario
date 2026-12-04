@@ -11,6 +11,7 @@ import {
 } from '@simplewebauthn/server'
 import { tx, type DB } from './db.ts'
 import { hashToken, safeEqual } from './crypto.ts'
+import { changeMember, projectRole } from './store.ts'
 import { newId } from '../src/shared/ids.ts'
 import {
   consumeInviteHash,
@@ -19,6 +20,7 @@ import {
   getPasskey,
   insertPasskey,
   inviteHashValid,
+  inviteShare,
   listPasskeys,
   saveChallenge,
   takeChallenge,
@@ -98,7 +100,7 @@ export async function finishRegistration(
   setupToken: string | null,
   challengeId: unknown,
   response: RegistrationResponseJSON,
-): Promise<{ userId: string; recoveryKey: string; isAdmin: boolean } | null> {
+): Promise<{ userId: string; recoveryKey: string; isAdmin: boolean; projectId: string | null } | null> {
   const pending = takeChallenge(db, challengeId, 'register')
   if (!pending) return null
   const { userId, name, grant } = pending.payload as { userId: string; name: string; grant: Grant }
@@ -120,8 +122,16 @@ export async function finishRegistration(
     if (getPasskey(db, credential.id)) return null
     const { recoveryKey } = createUser(db, { id: userId, name, isAdmin })
     insertPasskey(db, { id: credential.id, userId, publicKey: credential.publicKey, counter: credential.counter, transports: credential.transports ?? [] })
-    return { userId, recoveryKey, isAdmin }
+    return { userId, recoveryKey, isAdmin, projectId: isAdmin ? null : joinShared(db, grant.invite!, userId) }
   })
+}
+
+/** Gives a new account the comparison its invitation takes along, if the inviter still owns it. */
+export function joinShared(db: DB, inviteHash: string, userId: string): string | null {
+  const share = inviteShare(db, inviteHash)
+  if (!share || projectRole(db, share.projectId, share.createdBy) !== 'owner') return null
+  changeMember(db, share.createdBy, share.projectId, userId, share.role)
+  return share.projectId
 }
 
 /** No user name is asked for: the browser offers the passkeys it holds for this site. */

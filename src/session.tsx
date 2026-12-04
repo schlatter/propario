@@ -113,14 +113,13 @@ export function useMe(): SessionUser {
 
 // ---------- passkey ceremonies ----------
 
-export async function register(name: string, grant: { setup?: string; invite?: string }): Promise<string> {
+export async function register(name: string, grant: { setup?: string; invite?: string }): Promise<{ recoveryKey: string; projectId: string | null }> {
   const { options, challengeId } = await api<{ options: Parameters<typeof startRegistration>[0]['optionsJSON']; challengeId: string }>(
     '/api/auth/register/begin',
     { body: { name, ...grant } },
   )
   const response = await startRegistration({ optionsJSON: options })
-  const { recoveryKey } = await api<{ recoveryKey: string }>('/api/auth/register/finish', { body: { challengeId, response } })
-  return recoveryKey
+  return api<{ recoveryKey: string; projectId: string | null }>('/api/auth/register/finish', { body: { challengeId, response } })
 }
 
 export async function signInWithPasskey(): Promise<void> {
