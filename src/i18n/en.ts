@@ -652,8 +652,7 @@ export const en = {
     placeholder: '| Link | Brand | Model | Price | Width (cm) |\n|---|---|---|---|---|\n| https://… | … | … | … | … |',
     read: 'Read table',
     chooseFile: 'Choose file',
-    noTable:
-      'No product or requirement table found. It needs a header row with at least two known columns, such as model and price, or priority and requirement.',
+    noTable: 'No table found. Its header needs Model and Price or a field of this comparison, or Priority and Requirement.',
     summary: (added: number, updated: number, same: number) => `${added} new, ${updated} with changes, ${same} unchanged.`,
     columns: 'Columns',
     unused: 'not used',

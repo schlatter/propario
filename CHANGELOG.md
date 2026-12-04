@@ -6,6 +6,11 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.29.1 — 2026-12-05
+
+- **Updating from a table** now also recognises one with only the product's name and fields the
+  comparison already has, such as _Model_ and _.de free_; before, it said it found no table.
+
 ## 0.29.0 — 2026-12-05
 
 - **Duels are a knockout tournament**, like a World Cup, with a match for third place. A tree

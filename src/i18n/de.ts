@@ -656,8 +656,7 @@ export const de: Messages = {
     placeholder: '| Link | Marke | Modell | Preis | Breite (cm) |\n|---|---|---|---|---|\n| https://… | … | … | … | … |',
     read: 'Tabelle lesen',
     chooseFile: 'Datei wählen',
-    noTable:
-      'Keine Produkt- oder Anforderungstabelle gefunden. Sie braucht eine Kopfzeile mit mindestens zwei bekannten Spalten, etwa Modell und Preis oder Priorität und Anforderung.',
+    noTable: 'Keine Tabelle gefunden. Die Kopfzeile braucht Modell und Preis oder ein Feld, oder Priorität und Anforderung.',
     summary: (added, updated, same) => `${added} neu, ${updated} mit Änderungen, ${same} unverändert.`,
     columns: 'Spalten',
     unused: 'nicht verwendet',

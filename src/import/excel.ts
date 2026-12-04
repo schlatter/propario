@@ -131,6 +131,8 @@ export interface WorkbookDraft {
 
 export interface AnalyzeOptions {
   people: string[]
+  /** Updating a comparison: whether a header names one of its fields. */
+  isField?: (header: string) => boolean
 }
 
 export function readWorkbook(data: ArrayBuffer | Uint8Array): XLSX.WorkBook {
@@ -170,8 +172,12 @@ export function analyzeGrids(grids: Record<string, Grid>, fileName: string, opts
 
 // ---------- header detection ----------
 
-function scoreHeaderRow(row: (Cell | null)[]): { product: number; req: number } {
+/** Columns that say which product a row is. */
+const NAMING: FieldTarget[] = ['model', 'brand', 'url', 'link', 'gtin']
+
+function scoreHeaderRow(row: (Cell | null)[], isField?: AnalyzeOptions['isField']): { product: number; req: number } {
   let product = 0
+  let fields = 0
   let req = 0
   const targets = new Set<string>()
   for (const c of row) {
@@ -181,19 +187,21 @@ function scoreHeaderRow(row: (Cell | null)[]): { product: number; req: number } 
     if (pt && pt !== 'ignore' && !targets.has(pt)) {
       product++
       targets.add(pt)
-    }
+    } else if (isField?.(t)) fields++
     const rt = reqTargetFor(t)
     if (rt && rt !== 'ignore') req++
   }
+  // The comparison's own fields count too, as long as a column says which product the row is.
+  if (NAMING.some((t) => targets.has(t))) product += fields
   return { product, req }
 }
 
-export function detectHeader(grid: Grid): { row: number; kind: SheetKind } {
+export function detectHeader(grid: Grid, isField?: AnalyzeOptions['isField']): { row: number; kind: SheetKind } {
   let best = { row: -1, score: 0, kind: 'skip' as SheetKind }
   for (let r = 0; r < Math.min(grid.length, 20); r++) {
     const filled = rowFilled(grid[r]).length
     if (filled < 2) continue
-    const { product, req } = scoreHeaderRow(grid[r])
+    const { product, req } = scoreHeaderRow(grid[r], isField)
     const hasReqCore = grid[r].some((c) => reqTargetFor(cellText(c)) === 'label') && grid[r].some((c) => reqTargetFor(cellText(c)) === 'priority')
     if (hasReqCore && req >= 2 && req > best.score) best = { row: r, score: req, kind: 'requirements' }
     else if (product >= 2 && product > best.score) best = { row: r, score: product, kind: 'products' }
@@ -204,7 +212,7 @@ export function detectHeader(grid: Grid): { row: number; kind: SheetKind } {
 // ---------- sheet analysis ----------
 
 export function analyzeSheet(sheetName: string, grid: Grid, opts: AnalyzeOptions, forcedHeaderRow?: number): SheetDraft {
-  const detected = detectHeader(grid)
+  const detected = detectHeader(grid, opts.isField)
   const headerRow = forcedHeaderRow ?? detected.row
   const kind: SheetKind = forcedHeaderRow !== undefined ? (detected.kind === 'requirements' ? 'requirements' : 'products') : detected.kind
   const draft: SheetDraft = {
