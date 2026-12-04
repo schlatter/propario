@@ -94,8 +94,9 @@ const same = (a: unknown, b: unknown) =>
 
 /** The first table in `grids` that has products, planned against the comparison; null if none has. */
 export function planMerge(grids: Grid[], products: Product[], properties: PropertyDef[]): MergePlan | null {
+  const isField = (header: string) => fieldFor(properties, header) !== undefined
   for (const grid of grids) {
-    const draft = analyzeSheet('import', grid, { people: [] })
+    const draft = analyzeSheet('import', grid, { people: [], isField })
     if (draft.kind !== 'products' || !draft.productRowCount) continue
     return plan(grid, draft.columns, draft, products, properties)
   }
@@ -131,9 +132,12 @@ export function planRequirements(grids: Grid[], existing: Pick<Requirement, 'lab
   return []
 }
 
+const byName = (properties: PropertyDef[], name: string) => properties.find((p) => norm(p.name) === norm(name))
+const byMeaning = (properties: PropertyDef[], name: string) => properties.find((p) => meaning(p.name) === meaning(name))
+/** The comparison's field a column header means, if any. */
+const fieldFor = (properties: PropertyDef[], header: string) => byName(properties, header) ?? byMeaning(properties, header)
+
 function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof analyzeSheet>, products: Product[], properties: PropertyDef[]): MergePlan {
-  const byName = (name: string) => properties.find((p) => norm(p.name) === norm(name))
-  const byMeaning = (name: string) => properties.find((p) => meaning(p.name) === meaning(name))
   const columns: MergeColumn[] = []
   const newFields: NewField[] = []
   const propIds = new Map<number, string>()
@@ -143,7 +147,7 @@ function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof anal
   for (const col of mapped) {
     // A column named exactly like a field of the comparison is that field, even if the name
     // could also mean a product field ("Art", "Bild").
-    const exact = byName(col.header)
+    const exact = byName(properties, col.header)
     if (col.target !== 'property' && !exact) {
       const used = col.target !== 'ignore' && col.target !== 'personNote' && col.target !== 'link'
       columns.push({ header: col.header, kind: used ? 'builtin' : 'ignore', target: col.target })
@@ -151,7 +155,7 @@ function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof anal
       continue
     }
     col.target = 'property'
-    const prop = exact ?? byMeaning(col.propertyName) ?? byMeaning(col.header)
+    const prop = exact ?? byMeaning(properties, col.propertyName) ?? byMeaning(properties, col.header)
     if (prop) {
       propIds.set(col.index, prop.id)
       col.propertyType = prop.type

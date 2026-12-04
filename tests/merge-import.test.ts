@@ -58,6 +58,22 @@ describe('a new comparison from a text table', () => {
 })
 
 describe('merging a table into a comparison', () => {
+  it('knows the comparison’s fields as columns: a name and fields are enough', () => {
+    const plan = planOf('Modell,Breite (cm),Offene Mitte\nArvika,95,ja\nCarl,80,nein')!
+    expect(plan.items.map((i) => [i.incoming.model, i.kind])).toEqual([
+      ['Arvika', 'update'],
+      ['Carl', 'new'],
+    ])
+    expect(plan.items[0].patch.values).toEqual({ [width.id]: 95, [open.id]: true })
+    // One field of the comparison is enough, and new columns come along.
+    expect(planOf('Modell,Breite (mm),Farbe\nArvika,950,rot')!.items[0].patch.values?.[width.id]).toBe(95)
+  })
+
+  it('still wants a column that names the product, and one more it knows', () => {
+    expect(planOf('Breite (cm),Offene Mitte\n95,ja')).toBeNull()
+    expect(planOf('Modell,Farbe,Holz\nArvika,rot,Eiche')).toBeNull()
+  })
+
   it('reads its own export back without a change, in both languages', () => {
     for (const m of [de, en]) {
       const plan = planOf(productTable({ products, properties }, m).join('\n'))

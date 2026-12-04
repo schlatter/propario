@@ -38,7 +38,6 @@ const KNOWN_LONG = new Set([
   'home.deleteText',
   'importer.intro',
   'merge.intro',
-  'merge.noTable',
   'pageUpdate.duplicateText',
   'pictureView.areaLabel',
   'pictureView.hintDrawing',

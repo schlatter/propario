@@ -47,7 +47,9 @@ Every decision above is visible and changeable in the import wizard before anyth
 **Pasted into an existing comparison** (_Add or update products_, also an AI's answer to the start
 request): the first product table updates and adds products as above; the first requirement table
 (`Priority | Requirement | Rule | Description`, German headers too) adds the requirements the
-comparison does not have in the same words. A rule names a field with its unit in brackets, a
+comparison does not have in the same words. Here the comparison's fields count as known columns:
+a column that names the product (model, brand, link or GTIN) and one of its fields make a product
+table. A rule names a field with its unit in brackets, a
 comparison and a number; it checks the field of that name, or a new number field, and `Price`
 checks the price. Without a rule, a limit and a number in the requirement's words do the same.
 
