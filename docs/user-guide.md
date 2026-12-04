@@ -169,11 +169,17 @@ their judgements together.
 - **Favourite:** the star marks your favourites.
 - **Verdict:** _I like it_, _Neutral_ or _I don't like it_ – yours, next to everyone else's.
 - **Swipe:** go through the products one by one and like them or not – swipe, or use the arrow
-  keys (↓ for neutral). At the end you see what everyone likes.
-- **Duel:** two at a time – which is better? After a few duels your ranking stands. Duels are
-  between your favourites and what everyone likes. The drawing to scale waits folded under
-  **Size comparison**. Everyone's rankings become the **joint ranking**; its first place can become the
-  decision.
+  keys (↓ for neutral). A product without a picture shows its name large, with more of its fields. At the end you see what everyone likes.
+- **Duel:** a knockout tournament, like a World Cup – two at a time, which is better? Who wins
+  goes on, who loses is out, and the two who lose the semi-finals play for third place. Your
+  favourites and what everyone likes take part; favourites are seeded first and get the byes. The
+  drawing to scale waits folded under **Size comparison**. Below, the **tournament tree** and
+  **How the places came about** show every duel behind a place; with several people you can look
+  at each one's tree. Products leaving in the same round share a place. The first three get gold, silver and bronze, on a podium and in the table, and the winner gets
+  confetti. A tap on a name chooses it. **New tournament** starts
+  over, for example when products were added. Once two people have finished, their places are
+  averaged into the **joint ranking**; a sole first place can become the decision. Duels from
+  before 0.29 stored no history and no longer count.
 - **Side by side:** select products in the table and **Compare**. Best values are marked,
   _Only differences_ hides what is the same, and **Size comparison** draws the products to scale next to
   a person and the space your requirements leave – from the front, the side or above, side by

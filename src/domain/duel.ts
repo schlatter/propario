@@ -1,108 +1,146 @@
 /**
- * Ranking by duels, one person at a time: the product holding the current place stands on the
- * left, the next challenger on the right; whoever is better takes or keeps the place. When every
- * product after it was compared, the place is decided and the next one is played. The first place
- * is decided after n − 1 duels – a decision comes fast; the rest only if wanted.
+ * Duels as a knockout tournament, one person at a time, like a World Cup: who wins a duel goes
+ * on, who loses is out; the two who lose the semi-finals play for third place. First place needs
+ * a win in every round.
  *
- * The state is small and survives products being added, excluded or deleted (`normalize`).
+ * Stored are only who was drawn (`seeds`) and what was decided (`results`): the tree and every
+ * place follow from these, so each place can be explained. A place exists only once it was
+ * played. A tournament keeps its draw: a product excluded or deleted meanwhile gives its
+ * opponent a walkover; one added later takes part after a new start.
  */
 import type { Product, Ranking } from '../db/types'
 import { isFavorite } from './verdict'
 
-export type Side = 'left' | 'right'
+/** Who stands on one side of a match: a product, nobody (bye), or not known yet. */
+export type Slot = string | null | undefined
 
-/** All places decided (the last one needs no duel). */
-export const finished = (r: Ranking) => r.settled >= r.order.length - 1
-
-/**
- * The ranking for the products that take part now, in `fallback` order for any not ranked yet.
- * Products that left are dropped; when one did from the place being played, that place starts
- * over – its duels so far may have been against it.
- */
-export function normalize(r: Ranking | undefined, fallback: string[]): Ranking {
-  const take = new Set(fallback)
-  const kept = (r?.order ?? []).filter((id) => take.has(id))
-  const order = [...kept, ...fallback.filter((id) => !kept.includes(id))]
-  if (!r) return { order, settled: 0, next: Math.min(1, order.length) }
-  const settledIds = r.order.slice(0, r.settled).filter((id) => take.has(id))
-  const settled = Math.min(settledIds.length, order.length)
-  const sameRun = r.order.slice(0, r.next).every((id) => take.has(id)) && settled === r.settled
-  const next = sameRun ? Math.max(settled + 1, Math.min(r.next, order.length)) : settled + 1
-  return finish({ order, settled, next })
+export interface Match {
+  a: Slot
+  b: Slot
+  winner: Slot
+  loser: Slot
 }
 
-/** The two products of the duel to play now, or null when the ranking is complete. */
-export function current(r: Ranking): { left: string; right: string } | null {
-  return finished(r) || r.next >= r.order.length ? null : { left: r.order[r.settled], right: r.order[r.next] }
+export interface Tournament {
+  /** The rounds of the tree, the final last. */
+  rounds: Match[][]
+  /** The match for third place; null in a tree without semi-finals. */
+  third: Match | null
+  /** The duels that can be played now, in the order they come. */
+  open: Match[]
+  done: number
+  total: number
+  finished: boolean
+  /** Each product's place, as far as it was played. Who leaves in the same round shares it. */
+  places: Map<string, number>
 }
 
-/** The ranking after choosing the better side of the current duel. */
-export function decide(r: Ranking, winner: Side): Ranking {
-  if (!current(r)) return r
-  const order = [...r.order]
-  // The challenger wins: it takes the place, the former holder comes right behind it. The
-  // products between move down by one, so the next challenger is still the one after it.
-  if (winner === 'right') order.splice(r.settled, 0, ...order.splice(r.next, 1))
-  return finish({ order, settled: r.settled, next: r.next + 1 })
+/** A ranking stored before tournaments (until 0.28) has no draw: it does not count any more. */
+export const isTournament = (r: unknown): r is Ranking => !!r && Array.isArray((r as Ranking).seeds) && Array.isArray((r as Ranking).results)
+
+/** The tournament to go on with: the stored one, or a fresh draw while nothing was played. */
+export function begin(r: unknown, eligible: string[]): Ranking {
+  return isTournament(r) && r.results.length ? r : { seeds: eligible, results: [] }
 }
 
-/**
- * Puts the current duel off: the challenger goes to the end and comes back once the others of
- * this place were played. Null when there is nothing to put off (it is the last challenger).
- */
-export function skip(r: Ranking): Ranking | null {
-  if (!current(r) || r.next >= r.order.length - 1) return null
-  const order = [...r.order]
-  order.push(...order.splice(r.next, 1))
-  return { ...r, order }
-}
+/** The tournament after `winner` beat `loser`. */
+export const decide = (r: Ranking, winner: string, loser: string): Ranking => ({ ...r, results: [...r.results, [winner, loser]] })
 
-/** Moves on to the next place once everyone after the current one was compared. */
-function finish(r: Ranking): Ranking {
-  let { settled, next } = r
-  if (next >= r.order.length) {
-    settled += 1
-    next = settled + 1
+/** The tournament with its last duel taken back. */
+export const undo = (r: Ranking): Ranking => ({ ...r, results: r.results.slice(0, -1) })
+
+/** Positions of the seeds in a tree of `size` (a power of two): the first ones meet last. */
+function draw(size: number): number[] {
+  let order = [1]
+  while (order.length < size) {
+    const sum = order.length * 2 + 1
+    order = order.flatMap((s) => [s, sum - s])
   }
-  return { order: r.order, settled: Math.min(settled, r.order.length), next: Math.min(next, r.order.length) }
+  return order
 }
 
-/** How many duels are left until the first place – and until every place – is decided. */
-export function remaining(r: Ranking): { toFirst: number; toAll: number } {
-  const n = r.order.length
-  const inPlace = Math.max(0, n - r.next)
-  let toAll = finished(r) ? 0 : inPlace
-  for (let place = r.settled + 1; place < n - 1; place++) toAll += n - place - 1
-  return { toFirst: r.settled === 0 ? inPlace : 0, toAll }
+/** The tree as it stands; `alive` are the products still in the comparison and not excluded. */
+export function tournament(r: Ranking, alive: ReadonlySet<string>): Tournament {
+  const match = (a: Slot, b: Slot): Match => {
+    if (a === null && b !== undefined) return { a, b, winner: b, loser: null }
+    if (b === null && a !== undefined) return { a, b, winner: a, loser: null }
+    // The latest answer for this pair counts.
+    const found = a && b ? r.results.findLast(([w, l]) => (w === a && l === b) || (w === b && l === a)) : undefined
+    return { a, b, winner: found?.[0], loser: found?.[1] }
+  }
+  const size = 2 ** Math.ceil(Math.log2(Math.max(2, r.seeds.length)))
+  let slots: Slot[] = draw(size).map((seed) => {
+    const id = r.seeds[seed - 1]
+    return id !== undefined && alive.has(id) ? id : null
+  })
+  const rounds: Match[][] = []
+  while (slots.length > 1) {
+    const round: Match[] = []
+    for (let i = 0; i < slots.length; i += 2) round.push(match(slots[i], slots[i + 1]))
+    rounds.push(round)
+    slots = round.map((x) => x.winner)
+  }
+  const semis = rounds[rounds.length - 2]
+  const third = semis ? match(semis[0].loser, semis[1].loser) : null
+  const final = rounds[rounds.length - 1][0]
+
+  // Round by round, then third place, the final last – as at a World Cup.
+  const all = [...rounds.slice(0, -1).flat(), ...(third ? [third] : []), final]
+  const duels = all.filter((x) => x.a !== null && x.b !== null)
+  const open = duels.filter((x) => x.a && x.b && !x.winner)
+  const done = duels.filter((x) => x.winner).length
+
+  const places = new Map<string, number>()
+  // Out before the semi-finals: everyone leaving in a round shares the place behind those left.
+  rounds.slice(0, -2).forEach((round, i) => {
+    for (const x of round) if (x.loser) places.set(x.loser, 2 ** (rounds.length - 1 - i) + 1)
+  })
+  if (third?.winner) places.set(third.winner, 3)
+  if (third?.loser) places.set(third.loser, 4)
+  if (final.winner) places.set(final.winner, 1)
+  if (final.loser) places.set(final.loser, 2)
+
+  return { rounds, third, open, done, total: duels.length, finished: !!final.winner && !open.length, places }
+}
+
+/** A product's duels in a tournament, in the order of the rounds: how it got to its place. */
+export function path(t: Tournament, id: string): { opponent: string; won: boolean; round: number | 'third' }[] {
+  const out: { opponent: string; won: boolean; round: number | 'third' }[] = []
+  const add = (x: Match, round: number | 'third') => {
+    if (!x.winner || !x.loser || (x.winner !== id && x.loser !== id)) return
+    out.push({ opponent: x.winner === id ? x.loser : x.winner, won: x.winner === id, round })
+  }
+  t.rounds.forEach((round, i) => round.forEach((x) => add(x, i)))
+  if (t.third) add(t.third, 'third')
+  return out
+}
+
+export interface Standing {
+  id: string
+  /** The average of the places in the tournaments it took part in. */
+  average: number
+  /** In how many of the tournaments it took part. */
+  played: number
+  /** The joint place; equal results share it. */
+  place: number
 }
 
 /**
- * How far along, for the progress bar: towards the first place while it is open, then towards
- * the complete ranking.
+ * Everyone's finished tournaments joined: by the average place; who took part in more of them
+ * comes before. Equal results share a place – nothing but the duels decides.
  */
-export function progress(r: Ranking): { done: number; total: number } {
-  const n = r.order.length
-  if (r.settled === 0) return { done: Math.max(0, r.next - 1), total: Math.max(0, n - 1) }
-  const total = (n * (n - 1)) / 2
-  return { done: total - remaining(r).toAll, total }
-}
-
-/**
- * A joint ranking of everyone's own: products by their average place (1 = best); a product a
- * person has not ranked counts as their last place. Ties keep `fallback` order.
- */
-export function joint(rankings: Ranking[], fallback: string[]): { id: string; average: number }[] {
-  const n = fallback.length
-  return fallback
-    .map((id, i) => {
-      const places = rankings.map((r) => {
-        const at = r.order.indexOf(id)
-        return at < 0 ? n : at + 1
-      })
-      return { id, average: places.length ? places.reduce((a, b) => a + b, 0) / places.length : i + 1, i }
-    })
-    .sort((a, b) => a.average - b.average || a.i - b.i)
-    .map(({ id, average }) => ({ id, average }))
+export function joint(finished: Tournament[], fallback: string[]): Standing[] {
+  const rows = fallback.flatMap((id, i) => {
+    const places = finished.flatMap((t) => t.places.get(id) ?? [])
+    return places.length ? [{ id, i, played: places.length, average: places.reduce((a, b) => a + b, 0) / places.length }] : []
+  })
+  rows.sort((a, b) => b.played - a.played || a.average - b.average || a.i - b.i)
+  const out: Standing[] = []
+  rows.forEach(({ id, average, played }, i) => {
+    const before = out[i - 1]
+    out.push({ id, average, played, place: before && before.played === played && before.average === average ? before.place : i + 1 })
+  })
+  return out
 }
 
 /**
@@ -122,28 +160,26 @@ export function startOrder(products: Product[], userId: string): string[] {
     .map((x) => x.id)
 }
 
-/**
- * Everyone's rankings over the duel set, and all products in any of them (in table order) – what
- * the joint ranking is about.
- */
-export function everyone(rankings: Record<string, Ranking> | undefined, products: Product[]): { states: [string, Ranking][]; all: string[] } {
-  const states = Object.entries(rankings ?? {}).map(([id, r]): [string, Ranking] => [id, normalize(r, startOrder(products, id))])
-  const inAny = new Set(states.flatMap(([, r]) => r.order))
-  return { states, all: products.filter((p) => inAny.has(p.id)).map((p) => p.id) }
+/** The products a tournament can still be played with. */
+export const aliveIds = (products: Product[]) => new Set(products.filter((p) => p.candidate !== 'excluded').map((p) => p.id))
+
+/** Everyone's tournaments in a comparison, as they stand. */
+export function everyone(rankings: Record<string, Ranking> | undefined, products: Product[]): [string, Tournament][] {
+  const alive = aliveIds(products)
+  return Object.entries(rankings ?? {})
+    .filter(([, r]) => isTournament(r) && r.results.length)
+    .map(([id, r]): [string, Tournament] => [id, tournament(r, alive)])
 }
 
-/**
- * Each product's place for the table: jointly when several people have duelled, else from the
- * one ranking there is. Empty when nobody has duelled yet; products in nobody's preselection
- * (and excluded ones) have no place.
- */
+/** Each product's place for the table, from the finished tournaments. Empty before the first one. */
 export function places(rankings: Record<string, Ranking> | undefined, products: Product[]): Map<string, number> {
-  const { states, all } = everyone(rankings, products)
-  if (!states.length) return new Map()
+  const finished = everyone(rankings, products)
+    .map(([, t]) => t)
+    .filter((t) => t.finished)
   return new Map(
     joint(
-      states.map(([, r]) => r),
-      all,
-    ).map((x, i) => [x.id, i + 1]),
+      finished,
+      products.map((p) => p.id),
+    ).map((x) => [x.id, x.place]),
   )
 }

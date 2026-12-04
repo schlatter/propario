@@ -13,6 +13,7 @@ import { compileQuery } from '../../domain/query'
 import { queryFields } from '../../domain/query-fields'
 import { useSession } from '../../session'
 import { places } from '../../domain/duel'
+import { Medal } from '../../ui/Medal'
 import { reviewSummary } from '../../domain/reviews'
 import { coerceValue, daysSince, hostOf, isTyped, parseNumber, safeHref, STALE_DAYS } from '../../domain/values'
 import { useI18n, type Formatters } from '../../i18n'
@@ -222,7 +223,7 @@ export function ProductTable({
         optional: true,
         has: (p) => placeOf.has(p.id),
         sort: (p) => placeOf.get(p.id) ?? null,
-        render: (p) => <span className="cell rank-cell">{placeOf.get(p.id) ?? ''}</span>,
+        render: (p) => <span className="cell rank-cell">{placeOf.has(p.id) && <Medal place={placeOf.get(p.id)!} />}</span>,
       },
       {
         id: 'candidate',

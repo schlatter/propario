@@ -5,6 +5,7 @@ import type { Product, Vote } from '../db/types'
 import { cardFacts, displayName, formatValue } from '../domain/display'
 import { safeHref, hostOf } from '../domain/values'
 import { useI18n } from '../i18n'
+import type { Messages } from '../i18n/en'
 import { isPicture, productImage } from '../images'
 import { meaning } from '../domain/page-import'
 import { Gallery } from './project/Gallery'
@@ -106,7 +107,7 @@ function Deck({ data }: { data: ProjectData }) {
       <div className="swipe-head">
         <h1>{m.swipe.title}</h1>
         <span className="swipe-count" role="status" aria-label={m.swipe.progress(voted, open.length)}>
-          {voted}/{open.length}
+          {[cheer(m, voted, open.length), `${voted}/${open.length}`].filter(Boolean).join(' ')}
         </span>
       </div>
       <div className="swipe-progress" aria-hidden="true">
@@ -170,6 +171,12 @@ function Deck({ data }: { data: ProjectData }) {
   )
 }
 
+/** A word at the two moments that keep one going: half way, and the last card. */
+function cheer(m: Messages, voted: number, total: number) {
+  if (total - voted === 1) return m.swipe.last
+  return total > 5 && voted === Math.ceil(total / 2) ? m.swipe.half : ''
+}
+
 function Card({ product: p, data, leaving, onVote }: { product: Product; data: ProjectData; leaving: Vote | null; onVote: (v: Vote) => void }) {
   const { m, fmt } = useI18n()
   const [dx, setDx] = useState(0)
@@ -181,8 +188,12 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
   const dims = DIMS.map((d) => ({ d, prop: data.properties.find((prop) => meaning(prop.name) === d) }))
     .map(({ d, prop }) => ({ d, text: prop ? formatValue(prop, p.values?.[prop.id], m, fmt) : '', id: prop?.id }))
     .filter((x) => x.text)
+  // Without a picture the name is what one judges: it takes the picture's place, and the room
+  // below goes to more fields.
+  const named = pictures.length === 0
   const facts = cardFacts(
     data.properties.filter((prop) => !dims.some((x) => x.id === prop.id)).map((prop) => ({ prop, text: formatValue(prop, p.values?.[prop.id], m, fmt) })),
+    named ? 10 : 4,
   )
 
   const offset = leaving === 'like' ? 700 : leaving === 'dislike' ? -700 : dx
@@ -220,8 +231,16 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
           <Glyph name={hint === 'like' ? 'thumbUp' : 'thumbDown'} />
         </span>
       )}
-      <div className="swipe-media">
-        {pictures.length ? <img src={pictures[0]} alt="" draggable={false} /> : <span className="monogram">{(p.brand || p.model || '?').slice(0, 2)}</span>}
+      <div className={`swipe-media${named ? ' named' : ''}`}>
+        {named ? (
+          <div className="swipe-name">
+            {p.brand && p.model && <div className="muted">{p.brand}</div>}
+            <h2>{p.model || displayName(p, m)}</h2>
+            {p.price !== null && <b className="swipe-price">{fmt.money(p.price)}</b>}
+          </div>
+        ) : (
+          <img src={pictures[0]} alt="" draggable={false} />
+        )}
         <span className="swipe-media-tools">
           <FavoriteToggle product={p} inDetails />
           {pictures.length > 0 && (
@@ -232,13 +251,15 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
         </span>
       </div>
       <div className="swipe-body">
-        <div className="swipe-title">
-          <div style={{ minWidth: 0 }}>
-            {p.brand && <div className="muted small">{p.brand}</div>}
-            <h2>{p.model || displayName(p, m)}</h2>
+        {!named && (
+          <div className="swipe-title">
+            <div style={{ minWidth: 0 }}>
+              {p.brand && <div className="muted small">{p.brand}</div>}
+              <h2>{p.model || displayName(p, m)}</h2>
+            </div>
+            {p.price !== null && <b className="swipe-price">{fmt.money(p.price)}</b>}
           </div>
-          {p.price !== null && <b className="swipe-price">{fmt.money(p.price)}</b>}
-        </div>
+        )}
         {dims.length > 0 && (
           <p className="swipe-dims">
             <span className="muted">{m.product.dimensions}</span>{' '}
@@ -268,7 +289,7 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
         {facts.length > 0 && (
           <dl className="swipe-facts">
             {facts.map((f) => (
-              <div key={f.prop.id}>
+              <div key={f.prop.id} className={f.text.length > 18 ? 'long' : undefined}>
                 <dt>{f.prop.name}</dt>
                 <dd title={f.text}>{f.text}</dd>
               </div>
@@ -287,7 +308,8 @@ const DIMS = ['width', 'height', 'depth'] as const
 function Done({ data }: { data: ProjectData }) {
   const { m } = useI18n()
   const me = useMe()
-  const duelReady = startOrder(data.products, me.id).length >= 2
+  const contenders = startOrder(data.products, me.id).length
+  const duelReady = contenders >= 2
   const voters = new Set(data.products.flatMap((p) => Object.keys(p.votes ?? {})))
   const shared = data.products.filter((p) => {
     const v = Object.values(p.votes ?? {})
@@ -310,6 +332,8 @@ function Done({ data }: { data: ProjectData }) {
       ) : (
         <p className="muted">{m.swipe.noneShared}</p>
       )}
+      {/* How short the way to a winner is now. */}
+      {duelReady && <p style={{ textWrap: 'balance' }}>{m.swipe.ahead(contenders, contenders - 1 + (contenders > 3 ? 1 : 0))}</p>}
       <div className="row" style={{ justifyContent: 'center' }}>
         {/* Duels need two products someone starred or everyone likes; without them the table is next. */}
         {duelReady && (

@@ -1,10 +1,10 @@
 import { isFavorite, statusOf } from '../domain/verdict'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import type { Product, PropertyDef, Ranking } from '../db/types'
-import { setDecision, updateProject } from '../db/repo'
-import { current, decide, everyone, finished, joint, normalize, progress, remaining, skip, startOrder, type Side } from '../domain/duel'
-import { useUsers } from '../users'
+import type { Product, PropertyDef } from '../db/types'
+import { updateProject } from '../db/repo'
+import { aliveIds, begin, decide, isTournament, startOrder, tournament, undo as takeBack } from '../domain/duel'
+import { DuelResults, roundName } from './project/Tournament'
 import { Gallery } from './project/Gallery'
 import { SizeCompare } from './project/SizeCompare'
 import { FavoriteToggle, VerdictCell } from './project/Verdict'
@@ -18,10 +18,9 @@ import { useMe } from '../session'
 import { isPicture, productImage } from '../images'
 import { Glyph } from '../ui/Glyph'
 import { Menu } from '../ui/Menu'
+import { Confetti } from '../ui/Confetti'
 import { CheckMark, PriorityTag, Stars, Verdict } from '../ui/Marks'
 import { useProjectData } from './project/useProjectData'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { rolesOf } from '../sync'
 
 interface Row {
   key: string
@@ -43,38 +42,53 @@ export function ComparePage() {
   const data = useProjectData(id)
   const { m, fmt } = useI18n()
   const me = useMe()
-  const users = useUsers()
   const [onlyDiff, setOnlyDiff] = useState(false)
-  /** Rankings before each duel of this visit, for taking one back. */
-  const [history, setHistory] = useState<Ranking[]>([])
+  /** Duels put off during this visit, by their two products; they come back after the others. */
+  const [putOffs, setPutOffs] = useState<string[]>([])
+  /** The last duel of this visit crowned a winner. */
+  const [won, setWon] = useState(false)
   const [gallery, setGallery] = useState<{ product: Product; at: number } | null>(null)
   const duelMode = params.get('mode') === 'duel'
   // In a duel the two products come first; the drawing to scale is one click away and stays as left.
   const [sizeOpen, setSizeOpen] = useState(!duelMode)
 
-  // Duels: the products that take part, in the person's order so far (src/domain/duel.ts).
-  // Only the narrow choice takes part: what someone starred and what everyone likes.
+  // Duels: a knockout tournament over the narrow choice – what someone starred and what everyone
+  // likes (src/domain/duel.ts).
   const eligible = data ? startOrder(data.products, me.id) : []
-  const mine = data ? normalize(data.project.rankings?.[me.id], eligible) : null
-  const pair = duelMode && mine ? current(mine) : null
-  const choose = (side: Side) => {
-    if (!data || !mine || !pair) return
-    setHistory((h) => [...h, mine])
-    void updateProject(data.project.id, { rankings: { [me.id]: decide(mine, side) } })
+  const stored = data?.project.rankings?.[me.id]
+  const mine = begin(stored, eligible)
+  const board = data && mine.seeds.length > 1 ? tournament(mine, aliveIds(data.products)) : null
+  const keyOf = (x: { a?: string | null; b?: string | null }) => `${x.a} ${x.b}`
+  const waiting = board ? [...board.open].sort((x, y) => putOffs.indexOf(keyOf(x)) - putOffs.indexOf(keyOf(y))) : []
+  const match = duelMode ? waiting[0] : undefined
+  const pair = match?.a && match.b ? { left: match.a, right: match.b } : null
+  const save = (r: typeof mine) => data && void updateProject(data.project.id, { rankings: { [me.id]: r } })
+  const choose = (side: 'left' | 'right') => {
+    if (!data || !pair) return
+    const next = side === 'left' ? decide(mine, pair.left, pair.right) : decide(mine, pair.right, pair.left)
+    setWon(tournament(next, aliveIds(data.products)).finished)
+    save(next)
   }
-  /** Puts the current duel off: its challenger comes back at the end of this place. */
-  const later = mine && pair ? skip(mine) : null
-  const putOff = () => {
-    if (!data || !mine || !later) return
-    setHistory((h) => [...h, mine])
-    void updateProject(data.project.id, { rankings: { [me.id]: later } })
-  }
+  /** Puts the current duel off, while another one can be played. */
+  const putOff = match && waiting.length > 1 ? () => setPutOffs((p) => [...p.filter((k) => k !== keyOf(match)), keyOf(match)]) : null
   const undo = () => {
-    const last = history[history.length - 1]
-    if (!data || !last) return
-    setHistory((h) => h.slice(0, -1))
-    void updateProject(data.project.id, { rankings: { [me.id]: last } })
+    setWon(false)
+    if (mine.results.length) save(takeBack(mine))
   }
+  const restart = () => {
+    setPutOffs([])
+    setWon(false)
+    save({ seeds: eligible, results: [] })
+  }
+  /** Chosen for the duels since the draw: they take part after a new start. */
+  const late = mine.results.length ? eligible.filter((x) => !mine.seeds.includes(x)).length : 0
+  const results = data && (
+    <>
+      {stored && !isTournament(stored) && !mine.results.length && <p className="muted small">{m.duel.before}</p>}
+      {late > 0 && <p className="muted small">{m.duel.late(late)}</p>}
+      {board && <DuelResults data={data} meId={me.id} mine={board} onRestart={mine.results.length ? restart : undefined} />}
+    </>
+  )
   // ← → choose in a duel, Backspace takes the last choice back.
   useEffect(() => {
     if (!duelMode) return
@@ -82,7 +96,7 @@ export function ComparePage() {
       if (e.altKey || e.ctrlKey || e.metaKey || (e.target instanceof Element && e.target.closest('input, textarea, select, dialog'))) return
       if (e.key === 'ArrowLeft') choose('left')
       else if (e.key === 'ArrowRight') choose('right')
-      else if (e.key === 'ArrowDown' && later) putOff()
+      else if (e.key === 'ArrowDown' && putOff) putOff()
       else if (e.key === 'Backspace') undo()
       else return
       e.preventDefault()
@@ -117,13 +131,16 @@ export function ComparePage() {
         <div className="page-head">
           <h1>{m.duel.open}</h1>
         </div>
-        <p className="muted">{eligible.length < 2 ? m.duel.tooFew : m.duel.done}</p>
-        {history.length > 0 && (
-          <button type="button" className="btn sm" onClick={undo}>
+        <p className="muted" style={{ marginBottom: 12 }}>
+          {board?.finished ? m.duel.done : m.duel.tooFew}
+        </p>
+        {won && board?.finished && <Confetti />}
+        {mine.results.length > 0 && (
+          <button type="button" className="btn" onClick={undo}>
             {m.duel.undo}
           </button>
         )}
-        {mine && eligible.length > 1 && <RankingList data={data} mine={mine} meId={me.id} users={users} />}
+        {results}
       </main>
     )
   }
@@ -374,16 +391,18 @@ export function ComparePage() {
           {m.compare.onlyDifferences}
         </label>
       </div>
-      {duelMode && mine && pair && (
-        // Which of the two is better: the answer moves the winner up (src/domain/duel.ts).
-        // The question in one line with what is left, and the same progress bar as when swiping.
+      {pair && board && match && (
+        // Which of the two is better: the winner goes on (src/domain/duel.ts). The round and how
+        // far along, with the same progress bar as when swiping.
         <div className="duel-bar">
           <p className="duel-question">
             <b>{m.duel.question}</b>
-            <span className="muted small">{remaining(mine).toFirst > 0 ? m.duel.toFirst(remaining(mine).toFirst) : m.duel.toAll(remaining(mine).toAll)}</span>
+            <span className="muted small">
+              {roundName(m, board, match)} · {m.duel.count(board.done + 1, board.total)}
+            </span>
           </p>
           <div className="swipe-progress" aria-hidden="true">
-            <i style={{ width: `${progress(mine).total ? (progress(mine).done / progress(mine).total) * 100 : 0}%` }} />
+            <i style={{ width: `${(board.done / board.total) * 100}%` }} />
           </div>
         </div>
       )}
@@ -401,7 +420,7 @@ export function ComparePage() {
           <thead>
             <tr>
               <th className="rowhead" />
-              {products.map((p) => {
+              {products.map((p, column) => {
                 const href = safeHref(p.url)
                 const img = productImage(p)
                 return (
@@ -419,27 +438,40 @@ export function ComparePage() {
                       </button>
                     )}
                     {p.brand && <div className="muted small">{p.brand}</div>}
-                    <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-                      <span className="head-name" style={{ flex: 1 }}>
-                        {href ? (
-                          <a href={href} target="_blank" rel="noopener noreferrer">
-                            {p.model || displayName(p, m)}
-                          </a>
-                        ) : (
-                          p.model || displayName(p, m)
+                    {duelMode && !img && !href ? (
+                      // Names alone: the name is the tile, and a tap on it chooses.
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="head-name tile"
+                        onClick={() => choose(column === 0 ? 'left' : 'right')}
+                        aria-label={m.duel.pick(p.model || displayName(p, m))}
+                      >
+                        {p.model || displayName(p, m)}
+                      </button>
+                    ) : (
+                      <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+                        <span className="head-name" style={{ flex: 1 }}>
+                          {href ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer">
+                              {p.model || displayName(p, m)}
+                            </a>
+                          ) : (
+                            p.model || displayName(p, m)
+                          )}
+                        </span>
+                        {!duelMode && (
+                          <button
+                            className="icon-btn sm"
+                            aria-label={m.compare.remove}
+                            title={m.compare.remove}
+                            onClick={() => setParams({ ids: ids.filter((x) => x !== p.id).join(',') })}
+                          >
+                            <Glyph name="close" />
+                          </button>
                         )}
-                      </span>
-                      {!duelMode && (
-                        <button
-                          className="icon-btn sm"
-                          aria-label={m.compare.remove}
-                          title={m.compare.remove}
-                          onClick={() => setParams({ ids: ids.filter((x) => x !== p.id).join(',') })}
-                        >
-                          <Glyph name="close" />
-                        </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                     {href && <div className="muted small">{hostOf(p.url)}</div>}
                     {/* Star and verdict as in the product table: seen and set right here. */}
                     <div className="head-verdict">
@@ -487,7 +519,7 @@ export function ComparePage() {
           </tbody>
         </table>
       </div>
-      {duelMode && mine && pair && (
+      {pair && (
         // The choice sits at the bottom of the screen, where the thumb is – like when swiping.
         <div className="duel-actions" role="group" aria-label={m.duel.question}>
           {/* ✓ = take this one: a choice, not a swipe. "Later" sits quietly between the two. */}
@@ -496,7 +528,7 @@ export function ComparePage() {
               <Glyph name="check" />
               <span className="duel-name">{products[0].model || displayName(products[0], m)}</span>
             </button>
-            {later ? (
+            {putOff ? (
               <button type="button" className="btn sm duel-later" onClick={putOff} aria-keyshortcuts="ArrowDown">
                 {m.duel.skip}
               </button>
@@ -508,7 +540,7 @@ export function ComparePage() {
               <span className="duel-name">{products[1].model || displayName(products[1], m)}</span>
             </button>
           </div>
-          {history.length > 0 && (
+          {mine.results.length > 0 && (
             <div className="duel-more">
               <button type="button" className="link-btn small" onClick={undo}>
                 {m.duel.undo}
@@ -517,7 +549,7 @@ export function ComparePage() {
           )}
         </div>
       )}
-      {duelMode && mine && <RankingList data={data} mine={mine} meId={me.id} users={users} />}
+      {duelMode && results}
       {gallery && (
         <Gallery pictures={picturesOf(gallery.product)} name={displayName(gallery.product, m)} start={gallery.at} open onClose={() => setGallery(null)} />
       )}
@@ -526,83 +558,3 @@ export function ComparePage() {
 }
 
 const picturesOf = (p: Product) => [productImage(p), ...(p.images ?? []).filter(isPicture)].filter((x): x is string => !!x)
-
-/**
- * The rankings so far: one's own (decided places marked) and everyone else's who has duelled,
- * joined into one by the average place. The joint first place can become the decision.
- */
-function RankingList({
-  data,
-  mine,
-  meId,
-  users,
-}: {
-  data: NonNullable<ReturnType<typeof useProjectData>>
-  mine: Ranking
-  meId: string
-  users: Map<string, string>
-}) {
-  const { m } = useI18n()
-  /** The decision is shared: a viewer ranks for themselves but does not make it. */
-  const canDecide = useLiveQuery(async () => (await rolesOf())[data.project.id] !== 'viewer', [data.project.id], false)
-  // Each person ranks their own preselection; the joint ranking covers what is in anyone's.
-  const { states, all } = everyone({ ...data.project.rankings, [meId]: mine }, data.products)
-  const others = states
-    .filter(([id]) => id !== meId)
-    .map(([id, r]) => ({ id, name: users.get(id) ?? '?', r }))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const together = others.length > 0
-  const order = together ? joint([mine, ...others.map((o) => o.r)], all).map((x) => x.id) : mine.order
-  const byId = new Map(data.products.map((p) => [p.id, p]))
-  const place = (r: Ranking, id: string) => {
-    const at = r.order.indexOf(id)
-    return at < 0 ? '–' : `${at + 1}${at < r.settled || finished(r) ? ' ✓' : ''}`
-  }
-  const top = byId.get(order[0])
-  const decided = data.project.decisionProductId
-  return (
-    <section className="ranking" aria-labelledby="ranking-title">
-      <div className="row">
-        <h2 id="ranking-title">{together ? m.duel.jointTitle : m.duel.yourTitle}</h2>
-        <span className="spacer" />
-        {canDecide && top && decided !== top.id && (mine.settled > 0 || finished(mine)) && (
-          <button type="button" className="btn sm" onClick={() => void setDecision(data.project, top.id)}>
-            <Glyph name="flag" /> {m.duel.makeDecision(top.model || displayName(top, m))}
-          </button>
-        )}
-      </div>
-      <p className="muted small">{together ? m.duel.jointHint : m.duel.yourHint}</p>
-      <table className="ranking-table">
-        <thead>
-          <tr>
-            <th scope="col">{m.duel.place}</th>
-            <th scope="col">{m.field.product}</th>
-            {together && <th scope="col">{m.duel.you}</th>}
-            {together &&
-              others.map((o) => (
-                <th key={o.id} scope="col">
-                  {o.name}
-                </th>
-              ))}
-          </tr>
-        </thead>
-        <tbody>
-          {order.map((id, i) => {
-            const p = byId.get(id)
-            if (!p) return null
-            return (
-              <tr key={id} className={decided === id ? 'is-decision' : undefined}>
-                <td className="place">{together ? i + 1 : place(mine, id)}</td>
-                <td>
-                  <Link to={`/p/${data.project.id}?product=${id}`}>{displayName(p, m)}</Link>
-                </td>
-                {together && <td>{place(mine, id)}</td>}
-                {together && others.map((o) => <td key={o.id}>{place(o.r, id)}</td>)}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </section>
-  )
-}

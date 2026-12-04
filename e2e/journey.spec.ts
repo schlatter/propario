@@ -1028,12 +1028,11 @@ test('Ada moves rows and decides by swiping', async () => {
     .click()
   await expect(trigger).toHaveAccessibleName('Your verdict: I like it')
 
-  // Duels: the product holding first place on the left, the challenger on the right; the
-  // winner takes the place. Two products: one duel decides – and can become the decision.
+  // Duels are a knockout tournament. Two products: the final decides – and can become the decision.
   const tableUrl = page.url()
   await page.goto(tableUrl.replace(/\?.*$/, '') + '/compare?mode=duel')
   await expect(page.getByText('Which is better?')).toBeVisible()
-  await expect(page.getByText('1 duel to first place')).toBeVisible()
+  await expect(page.getByText('Final · Duel 1 of 1')).toBeVisible()
   const [leftName, rightName] = await page.locator('.duel-choices .duel-name').allTextContents()
   await accessible(page, 'duel')
   // The two products come first: the drawing to scale waits folded, and stays as one leaves it.
@@ -1044,7 +1043,11 @@ test('Ada moves rows and decides by swiping', async () => {
   // With two products there is no other duel to play first: nothing to skip.
   await expect(page.getByRole('button', { name: 'Later' })).toHaveCount(0)
   await page.keyboard.press('ArrowRight')
-  await expect(page.getByText('Your ranking is complete.')).toBeVisible()
+  await expect(page.getByText('Your tournament is over.')).toBeVisible()
+  await expect(page.locator('.podium .podium-1')).toContainText(rightName)
+  await expect(page.locator('.confetti')).toBeAttached()
+  await expect(page.locator('.ranking-table.why tbody tr').first()).toContainText(`Final: beat ${leftName}`)
+  await accessible(page, 'tournament result')
   await expect(page.locator('.ranking-table tbody tr').first()).toContainText(rightName)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('.duel-choices .duel-name')).toHaveText([leftName, rightName])

@@ -150,12 +150,12 @@ export function ProjectPage() {
           {role === 'viewer' && <span className="role-badge">{m.share.readOnly}</span>}
           {main === 'swipe' && (
             <Link className="btn sm primary" to={modeLink('swipe')} title={m.swipe.openHint} aria-label={m.swipe.open}>
-              <Glyph name="swipe" /> <span className="hide-narrow">{m.swipe.open}</span>
+              <Glyph name="swipe" /> {m.swipe.open}
             </Link>
           )}
           {main === 'duel' && (
             <Link className="btn sm primary" to={modeLink('duel')} title={m.duel.openHint} aria-label={m.duel.open}>
-              <Glyph name="duel" /> <span className="hide-narrow">{m.duel.open}</span>
+              <Glyph name="duel" /> {m.duel.open}
             </Link>
           )}
           {role === 'owner' && !isDemo() && (

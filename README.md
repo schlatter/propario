@@ -51,8 +51,7 @@ Forget endless spreadsheets and a thousand open tabs. You do the research and pi
 - **Define your requirements.** Set what it must be, what you wish for and a budget. Every product is checked against them: green is met, red is not.
 - **Side by side, not all over the place.** The candidates side by side, with the best values shown and the differences highlighted. Their sizes are to scale, in 3D too.
 - **Sort out quickly.** Swipe: thumb up or down, each person on their own. What nobody likes is sorted out, without a long discussion.
-- **Settle it in duels.** Which is better? Propario puts them side by side and asks until your
-  ranking stands. On a phone, AR puts them right into your room.
+- **Settle it in duels.** Which is better? A knockout tournament like a World Cup: win every round to take first place. On a phone, AR puts them right into your room.
 - **Decide together.** Your rankings become one joint ranking, and its first place can become your decision. After that, everything you bought stays in one list, with returns and warranty, ready for Homebox if you keep an inventory.
 - **Find more, with your AI if you like.** “Find and ask” searches shops, price comparisons, Kleinanzeigen and mydealz for more products, or hands the comparison to the AI you already use. Any subscription will do. What it suggests comes back as products, and you see every change first.
 

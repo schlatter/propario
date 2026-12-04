@@ -340,9 +340,22 @@ describe('changes and sync', () => {
     rank(ada, { [ada]: order })
     rank(grace, { [grace]: order })
     expect(() => rank(grace, { [ada]: order })).toThrow('own rankings only')
-    expect(() => rank(ada, { [ada]: { order: ['not-an-id'], settled: 0, next: 1 } })).toThrow('order of products')
-    expect(() => rank(ada, { [ada]: { order: [], settled: -1, next: 0 } })).toThrow('order of products')
+    expect(() => rank(ada, { [ada]: { order: ['not-an-id'], settled: 0, next: 1 } })).toThrow('duel tournament')
+    expect(() => rank(ada, { [ada]: { order: [], settled: -1, next: 0 } })).toThrow('duel tournament')
     expect(sync(db, ada, 0).records.find((r) => r.kind === 'projects')!.data).toMatchObject({ rankings: { [ada]: order, [grace]: order } })
+
+    // A tournament: the draw and the duels as [winner, loser], nothing else.
+    const other = crypto.randomUUID()
+    const cup = { seeds: [product.id, other], results: [[other, product.id]] }
+    rank(ada, { [ada]: cup })
+    for (const bad of [
+      { seeds: ['x'], results: [] },
+      { ...cup, results: [[product.id]] },
+      { ...cup, results: [[other, other]] },
+      { ...cup, note: 'x' },
+    ])
+      expect(() => rank(ada, { [ada]: bad })).toThrow('duel tournament')
+    expect(sync(db, ada, 0).records.find((r) => r.kind === 'projects')!.data).toMatchObject({ rankings: { [ada]: cup, [grace]: order } })
   })
 
   it('keeps record contents encrypted at rest', () => {

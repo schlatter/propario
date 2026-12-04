@@ -65,6 +65,9 @@ Rules:
 
 - **Petrol acts, amber points out.** If it can be clicked to do something, it is petrol. If it
   marks something as special, it is amber. Never both on one element.
+- **Medals and confetti** are the one exception: gold, silver and bronze (`--medal-*`) mark the
+  first three places from the duels, always with the number, and confetti (`--confetti-*`) falls
+  once when a tournament has its winner. Nothing moves where reduced motion is asked for.
 - **Amber is rare.** At most a few amber marks per screen; amber text uses `--accent-text`,
   text on amber uses `--accent-ink`.
 - **Green, red and grey mean met, not met, unknown.** Green also marks what was bought, with its word. Red also marks a thumb down: both speak
