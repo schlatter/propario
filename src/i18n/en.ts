@@ -1181,6 +1181,7 @@ export const en = {
     offline: 'No connection to the server – the change was not saved.',
     forbidden: 'You can only view this comparison – the change was not saved.',
     notFound: 'This comparison is no longer available to you.',
+    tooMany: 'Very many changes in a short time – this one was not saved. Please wait a few minutes.',
     generic: 'The change was not saved. Please reload the page.',
     demo: 'Not in the demo – this needs your own account.',
   },

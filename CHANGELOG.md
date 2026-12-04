@@ -23,6 +23,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Can view swipes and duels too:** a person a comparison is shared with for viewing gives their
   own verdicts, stars and rankings, and counts in the joint ranking; products, requirements and the
   decision stay with those who can edit.
+- **Deleting your account** also takes your verdicts, stars and rankings out of comparisons others
+  shared with you.
+- Writes are limited per account (generous: about five a second over ten minutes); past it, a
+  change is not saved and the app says to wait a few minutes.
 
 ## 0.27.0 — 2026-11-30
 

@@ -1195,6 +1195,7 @@ export const de: Messages = {
     offline: 'Keine Verbindung zum Server – die Änderung wurde nicht gespeichert.',
     forbidden: 'Du darfst diesen Vergleich nur ansehen – die Änderung wurde nicht gespeichert.',
     notFound: 'Dieser Vergleich ist für dich nicht mehr verfügbar.',
+    tooMany: 'Sehr viele Änderungen in kurzer Zeit – diese wurde nicht gespeichert. Bitte ein paar Minuten warten.',
     generic: 'Die Änderung wurde nicht gespeichert. Bitte die Seite neu laden.',
     demo: 'Nicht in der Demo – dafür brauchst du ein eigenes Konto.',
   },

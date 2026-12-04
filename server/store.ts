@@ -174,6 +174,39 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
   })
 }
 
+/**
+ * Takes a person's own entries (verdicts, stars, rankings) out of every comparison they do not
+ * own, when their account is deleted: what was theirs goes with them. Comparisons they own go
+ * as a whole. Changed records get a new change number, so the others' devices learn it.
+ */
+export function forgetPerson(db: DB, userId: string): void {
+  const rows = db
+    .prepare(
+      `SELECT r.kind, r.id, r.project_id, r.data FROM records r JOIN projects p ON p.id = r.project_id
+       WHERE p.owner_id != ? AND r.kind IN ('projects', 'products')`,
+    )
+    .all(userId) as { kind: Kind; id: string; project_id: string; data: string }[]
+  let seq = 0
+  const touched = new Set<string>()
+  for (const row of rows) {
+    const record = JSON.parse(open(aad(row.kind, row.id), row.data)) as Record<string, unknown>
+    let changed = false
+    for (const key of PERSONAL) {
+      const entries = record[key] as Record<string, unknown> | undefined
+      if (entries && typeof entries === 'object' && Object.hasOwn(entries, userId)) {
+        const { [userId]: _gone, ...rest } = entries
+        record[key] = rest
+        changed = true
+      }
+    }
+    if (!changed) continue
+    seq ||= nextSeq(db)
+    writeRecord(db, row.kind, record as unknown as AnyRecord, row.project_id, seq)
+    touched.add(row.project_id)
+  }
+  for (const projectId of touched) touchProject(db, projectId, seq, nowIso())
+}
+
 export interface SyncResult {
   seq: number
   /** True when everything is sent (first sync, or `since` older than the kept tombstones). */

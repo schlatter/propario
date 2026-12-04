@@ -129,6 +129,31 @@ describe('shared on purpose', () => {
     ).toThrow('not found')
   })
 
+  it("a deleted account takes its verdicts, stars and rankings out of others' comparisons", () => {
+    const { project, product } = seedProject(ada)
+    setMember(db, ada, project.id, grace, 'viewer')
+    const judge = (who: string) =>
+      applyChanges(db, who, [
+        { op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { votes: { [who]: 'like' }, favorites: { [who]: true } } },
+        { op: 'patch', kind: 'projects', id: project.id, projectId: project.id, patch: { rankings: { [who]: { order: [product.id], settled: 1, next: 1 } } } },
+      ])
+    judge(ada)
+    judge(grace)
+    const before = sync(db, ada, 0).seq
+    deleteUser(db, grace)
+    const after = sync(db, ada, 0)
+    const data = (kind: string) => after.records.find((r) => r.kind === kind)!.data as unknown as Record<string, Record<string, unknown>>
+    expect(data('products').votes).toEqual({ [ada]: 'like' })
+    expect(data('products').favorites).toEqual({ [ada]: true })
+    expect(Object.keys(data('projects').rankings)).toEqual([ada])
+    // The others' devices learn it with their next sync.
+    expect(
+      sync(db, ada, before)
+        .records.map((r) => r.kind)
+        .sort(),
+    ).toEqual(['products', 'projects'])
+  })
+
   it('an editor changes contents but cannot delete the comparison or share it on', () => {
     const { project, product } = seedProject(ada)
     setMember(db, ada, project.id, grace, 'editor')

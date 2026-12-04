@@ -41,7 +41,8 @@ switch turns a protection off, development included.
   message and stack – no contents of comparisons. One sanitised line per report, at most 20 per
   address in 10 minutes, same origin only.
 - People can download everything they can see and delete their account themselves; deletion
-  takes the comparisons they own along. The file for Homebox (`src/export/homebox.ts`) is such a
+  takes the comparisons they own along, and their verdicts, stars and rankings out of the
+  comparisons of others (`forgetPerson` in `server/store.ts`). The file for Homebox (`src/export/homebox.ts`) is such a
   download too: it holds what was bought, and cells that a spreadsheet would run as a formula
   are kept as text.
 - _Add what you have_ copies a bought product into another comparison the person can edit
@@ -77,7 +78,8 @@ switch turns a protection off, development included.
   or an administrator's single-use invitation.
 - Every function that crosses user boundaries checks the acting person's role itself; "not
   found" also means "not yours" (`server/access.test.ts`).
-- Rate limits on sign-in, recovery, registration, picture fetching and uploads.
+- Rate limits on sign-in, recovery, registration, picture fetching, uploads and writes (3000
+  write requests per account in 10 minutes).
 
 ### The web application (OWASP ASVS level 1)
 
