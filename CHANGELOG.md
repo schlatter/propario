@@ -20,7 +20,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
   them back; the filter count only counts what really hides something.
 - **Calmer details:** the rarer basics of a product wait under _More details_.
 - **ⓘ works on a phone:** a tap opens and closes it, Escape closes it, and it is big enough to hit.
-- Sharing says that swiping and duels need _Can edit_.
+- **Can view swipes and duels too:** a person a comparison is shared with for viewing gives their
+  own verdicts, stars and rankings, and counts in the joint ranking; products, requirements and the
+  decision stay with those who can edit.
 
 ## 0.27.0 — 2026-11-30
 

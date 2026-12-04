@@ -131,7 +131,7 @@ function checkStrings(v: unknown, depth = 0): boolean {
 export function checkFields(kind: Kind, fields: Record<string, unknown>): string | null {
   const template = TEMPLATES[kind]
   for (const [key, value] of Object.entries(fields)) {
-    if (!(key in template)) return `unknown field ${key}`
+    if (!Object.hasOwn(template, key)) return `unknown field ${key}`
     const expected = NULLABLE[key] ?? kindOfValue(template[key])
     const actual = kindOfValue(value)
     if (actual !== expected && !(key in NULLABLE && actual === 'null')) return `field ${key} must be ${expected}`
@@ -279,9 +279,15 @@ export function checkChange(c: unknown): string | null {
       const patch = ch.patch as Record<string, unknown> | undefined
       if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return 'patch must be an object'
       if ('id' in patch || 'projectId' in patch) return 'id and projectId cannot change'
-      // values/checks patches may carry null to remove an entry.
+      // values/checks patches may carry null to remove an entry. The field itself is always an
+      // object: anything else would replace the whole map, everyone's entries in it included.
       const plain = { ...patch }
-      for (const key of DEEP) if (key in plain) plain[key] = Object.fromEntries(Object.entries((plain[key] as object) ?? {}).filter(([, v]) => v !== null))
+      for (const key of DEEP)
+        if (key in plain) {
+          const v = plain[key]
+          if (!v || typeof v !== 'object' || Array.isArray(v)) return `${key} must be an object`
+          plain[key] = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null))
+        }
       return checkFields(kind, plain)
     }
     return null

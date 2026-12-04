@@ -1091,7 +1091,7 @@ export const en = {
     none: 'No access',
     viewer: 'Can view',
     editor: 'Can edit',
-    rolesHint: 'To swipe and duel, a person needs Can edit. Can view only looks.',
+    rolesHint: 'Can view: looks, swipes and duels for themselves. Can edit: also changes products and requirements.',
     nobody: 'Nobody else has an account yet. Invite people in Settings.',
     readOnly: 'View only',
     sharedBy: (name: string) => `Shared by ${name}`,

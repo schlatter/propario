@@ -16,6 +16,10 @@ switch turns a protection off, development included.
 
 - No e-mail addresses, no passwords, no phone numbers. A display name and a passkey are enough.
 - Comparisons are private by default; the owner shares each one explicitly, to view or to edit.
+  Viewing includes judging for oneself: a viewer may write only their own verdict, star and
+  duel ranking (`PERSONAL` in `src/shared/records.ts`), nothing shared, at the server's time, which
+  marks the comparison as changed for its members. A personal field is always a map of entries, so
+  nobody can replace it as a whole.
 - Pictures are re-encoded in the browser before upload (which drops EXIF/XMP metadata such as
   GPS position) and checked by their bytes on the server.
 - Sessions end after 30 days unused and after 90 days in any case; invitations after 14 days or

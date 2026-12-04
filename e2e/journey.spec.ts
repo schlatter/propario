@@ -1578,7 +1578,7 @@ test('Ada invites Grace, who joins and sees nothing that is not hers', async ({ 
   await other.close()
 })
 
-test('shared read-only, Grace sees the comparison and its picture, but may not change it', async () => {
+test('shared for viewing, Grace sees the comparison and its picture and swipes for herself, but changes nothing shared', async () => {
   const { page } = ada
   await go(page, 'Comparisons')
   await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
@@ -1606,6 +1606,14 @@ test('shared read-only, Grace sees the comparison and its picture, but may not c
   const thumb = g.locator('.thumb img').first()
   await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await expect(g.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
+  // Viewing includes judging for oneself: Grace swipes, and her verdict is kept by the server.
+  await g.locator('.topbar-actions').getByRole('link', { name: 'Swipe' }).click()
+  await expect(g.locator('.swipe-count')).toHaveText(/^0\//)
+  await g.keyboard.press('ArrowRight')
+  await expect(g.locator('.swipe-count')).toHaveText(/^1\//)
+  await expect(g.getByText(/read only|could not be saved/i)).toHaveCount(0)
+  await g.reload()
+  await expect(g.locator('.swipe-count')).toHaveText(/^1\//)
 })
 
 test('troubleshooting: a detailed log on one device and a support package without contents', async () => {

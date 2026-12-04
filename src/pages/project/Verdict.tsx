@@ -3,9 +3,9 @@
  * everyone, and each person's verdict – thumbs up, neutral, thumbs down. The table and the details
  * use the same pieces, so they look and behave alike.
  */
-import { setVote, updateProduct } from '../../db/repo'
+import { setFavorite, setVote } from '../../db/repo'
 import { VOTES, type Product, type Vote } from '../../db/types'
-import { favoritePatch, isFavorite, tally, together } from '../../domain/verdict'
+import { isFavorite, tally, together } from '../../domain/verdict'
 import { useI18n } from '../../i18n'
 import { useMe } from '../../session'
 import { Glyph, type GlyphName } from '../../ui/Glyph'
@@ -26,7 +26,7 @@ export function FavoriteToggle({ product: p, inDetails = false }: { product: Pro
       aria-pressed={on}
       aria-label={m.verdict.favorite}
       title={on ? m.verdict.unmakeFavorite : m.verdict.makeFavorite}
-      onClick={() => updateProduct(p, favoritePatch(p, me.id, !on))}
+      onClick={() => void setFavorite(p, me.id, !on)}
     >
       <Glyph name="star" />
     </button>

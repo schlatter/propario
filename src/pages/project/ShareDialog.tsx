@@ -35,7 +35,7 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
       <div className="dialog">
         <div className="title-row">
           <h2 id="share-title">{m.share.title}</h2>
-          {/* Swiping and duels change the comparison (one's own verdicts), so a viewer cannot. */}
+          {/* What each role may: a viewer judges for themselves, an editor changes the contents too. */}
           <InfoTip text={m.share.rolesHint} />
         </div>
         <p className="muted small">{m.share.hint}</p>

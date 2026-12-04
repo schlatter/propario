@@ -225,9 +225,9 @@ table, add them there one by one.
 ## Sharing
 
 Comparisons are private. To share one, select **Share comparison** at the top of the comparison
-and choose for each person **Can view** or **Can edit**; **No access** takes it back. To swipe and
-duel, a person needs **Can edit**: their verdicts and rankings are changes to the comparison.
-**Can view** only looks. Only people with an account on your instance can be chosen – the person
+and choose for each person **Can view** or **Can edit**; **No access** takes it back. **Can view**
+looks, swipes and duels: their verdicts, stars and rankings are their own, and they count in the
+joint ranking. **Can edit** also changes products, requirements and the decision. Only people with an account on your instance can be chosen – the person
 who looks after the instance invites them under _Settings → People on this instance_. A
 comparison shared for viewing shows _View only_.
 

@@ -137,14 +137,21 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
           touched.add(r.projectId!)
         }
       } else if (c.op === 'patch') {
-        requireRole(db, c.projectId, userId, 'edit')
+        // A viewer judges for themselves (own verdict, star and ranking) but changes nothing shared.
+        const role = requireRole(db, c.projectId, userId, 'view')
+        const personal = (k: string) => (PERSONAL as readonly string[]).includes(k)
+        const keys = Object.keys(c.patch)
+        const judging = keys.some(personal) && keys.every((k) => k === 'updatedAt' || personal(k))
+        if (!canEdit(role) && !judging) throw new AccessError('read only', 403)
         // Each person casts only their own vote, sets only their own star and ranking.
         for (const key of PERSONAL)
-          if (c.patch[key] && Object.keys(c.patch[key] as object).some((k) => k !== userId))
+          if (key in c.patch && Object.keys(c.patch[key] as object).some((k) => k !== userId))
             throw new AccessError(key === 'votes' ? 'own vote only' : `own ${key} only`, 403)
         const current = readRecord(db, c.kind, c.id)
         if (!current || current.projectId !== c.projectId) throw new AccessError('not found')
-        writeRecord(db, c.kind, applyPatch(current.record, c.patch), c.projectId, seq)
+        // A viewer's change carries the server's time, not one they name.
+        const fields = canEdit(role) ? c.patch : { ...c.patch, updatedAt: at }
+        writeRecord(db, c.kind, applyPatch(current.record, fields), c.projectId, seq)
         if (c.kind !== 'projects') touched.add(c.projectId)
       } else {
         if (c.kind === 'projects') {

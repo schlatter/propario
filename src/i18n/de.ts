@@ -1103,7 +1103,7 @@ export const de: Messages = {
     none: 'Kein Zugriff',
     viewer: 'Darf ansehen',
     editor: 'Darf bearbeiten',
-    rolesHint: 'Zum Swipen und für Duelle braucht es „Darf bearbeiten“. „Darf ansehen“ schaut nur.',
+    rolesHint: 'Darf ansehen: schaut, swipt und duelliert für sich. Darf bearbeiten: ändert auch Produkte und Anforderungen.',
     nobody: 'Noch hat niemand sonst ein Konto. Lade Personen in den Einstellungen ein.',
     readOnly: 'Nur ansehen',
     sharedBy: (name: string) => `Geteilt von ${name}`,

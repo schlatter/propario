@@ -87,7 +87,8 @@ export function ProjectPage() {
   const stageIndex = STAGES.indexOf(project.status)
   // One main action that follows where one is: swipe while products wait for one's verdict, then
   // duel. Duels need two products someone starred or everyone likes; before that, none is offered.
-  const judge = role !== 'viewer' && products.length > 0
+  // Viewers judge too: their verdicts, stars and rankings are their own (server/store.ts).
+  const judge = products.length > 0
   const duelReady = judge && startOrder(products, meId).length >= 2
   const toSwipe = judge && products.some((p) => p.candidate !== 'excluded' && !p.votes?.[meId])
   const main: 'swipe' | 'duel' | null = !judge ? null : duelReady && !toSwipe ? 'duel' : 'swipe'
