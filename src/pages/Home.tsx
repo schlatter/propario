@@ -93,9 +93,12 @@ export function HomePage() {
         <h1>{m.home.title}</h1>
         <span className="count">{projects.filter((p) => p.status !== 'archived').length}</span>
         <span className="spacer" />
-        <button className="btn primary" onClick={() => void startNew()}>
-          <Glyph name="plus" /> {m.home.newComparison}
-        </button>
+        {/* Without comparisons the empty state below offers it, next to importing a table. */}
+        {projects.length > 0 && (
+          <button className="btn primary" onClick={() => void startNew()}>
+            <Glyph name="plus" /> {m.home.newComparison}
+          </button>
+        )}
       </div>
 
       {projects.length === 0 ? (

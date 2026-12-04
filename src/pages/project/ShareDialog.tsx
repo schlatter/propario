@@ -3,6 +3,7 @@ import { api } from '../../api'
 import { useI18n } from '../../i18n'
 import { useMe } from '../../session'
 import { Modal } from '../../ui/Dialog'
+import { InfoTip } from '../../ui/InfoTip'
 
 type Access = 'none' | 'viewer' | 'editor'
 
@@ -32,7 +33,11 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
   return (
     <Modal open={open} onClose={onClose} labelledBy="share-title">
       <div className="dialog">
-        <h2 id="share-title">{m.share.title}</h2>
+        <div className="title-row">
+          <h2 id="share-title">{m.share.title}</h2>
+          {/* Swiping and duels change the comparison (one's own verdicts), so a viewer cannot. */}
+          <InfoTip text={m.share.rolesHint} />
+        </div>
         <p className="muted small">{m.share.hint}</p>
         {people.length === 0 ? (
           <p>{m.share.nobody}</p>

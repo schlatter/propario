@@ -50,7 +50,7 @@ Both stay as you left them on this device.
   what a product must be. A name and a few links are enough: with a candidate in, **Swipe** goes
   through them. A requirement typed here is a must; with a limit and a number, such as _Width at
   most 60 cm_, it gets its number field and an automatic check; width, height, depth and weight are
-  offered with one click. The card stays while you work in it; _Done_ or ✕ closes it, on this
+  offered with one click. The card stays while you work in it; **Swipe** or ✕ closes it, on this
   device. Opened again with a candidate in, it does not come back.
 - **Optional with AI** (in the first step, once a few sentences are there): _Copy the request_
   hands your name, text, budget and links to the AI you use, asking for requirements with a rule
@@ -60,8 +60,11 @@ Both stay as you left them on this device.
   connected in Settings, _Ask_ sends the request from here instead, and only when you click it.
 - **Stage:** each comparison moves from _Researching_ to _Comparing_, _Decided_ and _Purchased_.
   In a comparison the stage is the coloured dot before its name; select it to change the stage.
+- **At the top:** one main action that follows where you are: **Swipe** while products wait for
+  your verdict, then **Duel**, once two products are starred or liked by everyone. The other one
+  is the first entry of ⋯. **Share comparison** sits next to it.
 - **⋯ menu:** edit _Name & category_, _Duplicate_, _New comparison like this_, _Archive_, _Export_
-  (.xlsx, .ods, .csv or .json), _Share comparison_, _Add or update products_, _Delete_.
+  (.xlsx, .ods, .csv or .json), _Add or update products_, _Delete_.
 - **New comparison like this:** for the next purchase of the same kind. The new comparison has the
   fields, requirements, budget and category of this one, but none of its products, notes or
   decisions, and opens on its start card.
@@ -86,7 +89,10 @@ yourself.
 - **Load images** in the ⋯ menu fetches the main picture of every product that has a link but no
   picture yet.
 - **Quick filters:** _Favourites_, _New_, _Found by me_, _Only eligible_ (meets all must
-  criteria), _Hide excluded_.
+  criteria, on from the start), _Hide excluded_. When a filter hides every product, **Show all**
+  brings them back.
+- **Details:** the rarer basics (GTIN, part number, type, variant, found by, picture address) wait
+  under _More details_ and open by themselves once one is filled.
 - **Advanced** filters with a query over any field, for example
   `Price < 800 AND NOT Selection = excluded` or `Fit >= 70 AND Eligible = yes`. Combine with
   `AND`, `OR`, `NOT` and brackets; quote names with spaces. The help next to the field lists
@@ -218,10 +224,12 @@ table, add them there one by one.
 
 ## Sharing
 
-Comparisons are private. To share one, open **⋯ → Share comparison** and choose for each person
-**Can view** or **Can edit**; **No access** takes it back. Only people with an account on your
-instance can be chosen – the person who looks after the instance invites them under
-_Settings → People on this instance_. A comparison shared for viewing shows _View only_.
+Comparisons are private. To share one, select **Share comparison** at the top of the comparison
+and choose for each person **Can view** or **Can edit**; **No access** takes it back. To swipe and
+duel, a person needs **Can edit**: their verdicts and rankings are changes to the comparison.
+**Can view** only looks. Only people with an account on your instance can be chosen – the person
+who looks after the instance invites them under _Settings → People on this instance_. A
+comparison shared for viewing shows _View only_.
 
 ## Importing tables and working with your AI
 

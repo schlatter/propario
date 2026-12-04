@@ -75,6 +75,7 @@ export function ProductTable({
   canEdit = true,
   onOrder,
   onFields,
+  starting = false,
 }: {
   data: ProjectData
   selection: Set<string>
@@ -86,6 +87,8 @@ export function ProductTable({
   onOrder?: (ids: string[]) => void
   /** Opens the comparison's fields, where columns are added and changed. */
   onFields?: () => void
+  /** The start card is open and has its own field for candidates: no second one floats over it. */
+  starting?: boolean
 }) {
   const { m, fmt } = useI18n()
   const navigate = useNavigate()
@@ -126,7 +129,26 @@ export function ProductTable({
   /** Columns filtered by their requirements' verdict (the values themselves stay as they are). */
   const [reqFilter, setReqFilter] = useState<Record<string, 'pass' | 'fail'>>({})
   /** How many filters narrow the table now (shown on the folded filter button). */
-  const activeFilters = chips.size + (view.hideExcluded ? 1 : 0) + (query.trim() ? 1 : 0) + Object.keys(reqFilter).length
+  /** "Only eligible" is on by default; it counts as a filter only while it hides a product. */
+  const eligibleHides = products.some((p) => data.summaries.get(p.id)?.blocked || p.candidate === 'excluded')
+  const activeFilters =
+    [...chips].filter((c) => c !== 'eligible' || eligibleHides).length + (view.hideExcluded ? 1 : 0) + (query.trim() ? 1 : 0) + Object.keys(reqFilter).length
+  /** Every filter off, so whatever was hidden shows again. */
+  const showAll = () => {
+    setFilter('')
+    setReqFilter({})
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('chips', 'none')
+        next.delete('q')
+        return next
+      },
+      { replace: true },
+    )
+    // Hiding excluded products is stored with the comparison: only someone who may change it does.
+    if (view.hideExcluded && canEdit) saveView({ hideExcluded: false })
+  }
   const byColumn = useMemo(() => requirementsByColumn(data.rules), [data.rules])
   const tableRef = useRef<HTMLTableElement>(null)
   const [widths, setWidths] = useState<Record<string, number>>({})
@@ -629,7 +651,7 @@ export function ProductTable({
   return (
     <>
       <div className="toolbar" style={{ marginBottom: 12 }}>
-        {canEdit && products.length > 0 && <QuickAdd data={data} onOpen={onOpen} />}
+        {canEdit && products.length > 0 && !starting && <QuickAdd data={data} onOpen={onOpen} />}
         <label className="search">
           <Glyph name="search" />
           <span className="sr-only">{m.project.filterPlaceholder}</span>
@@ -994,7 +1016,13 @@ export function ProductTable({
           </table>
           {rows.length === 0 && (
             <div className="empty" style={{ border: 0 }}>
-              {m.project.noMatch}
+              <p>{m.project.noMatch}</p>
+              {/* What hides the products is said where they vanished, with the way back. */}
+              {products.length > 0 && (
+                <button type="button" className="btn" style={{ marginTop: 12 }} onClick={showAll}>
+                  {m.project.showAll(products.length)}
+                </button>
+              )}
             </div>
           )}
         </div>

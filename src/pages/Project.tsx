@@ -27,6 +27,8 @@ import { ProjectDialog, useStartLike } from './Home'
 import { InTopbar } from '../ui/Topbar'
 import { rolesOf } from '../sync'
 import { isDemo } from '../demo'
+import { useSession } from '../session'
+import { startOrder } from '../domain/duel'
 
 const STAGES: ProjectStatus[] = ['research', 'comparing', 'decided', 'purchased', 'archived']
 type Tab = 'products' | 'requirements' | 'fields' | 'notes'
@@ -51,6 +53,8 @@ export function ProjectPage() {
   const role = useLiveQuery(async () => (await rolesOf())[id ?? ''], [id])
   const images = useLoadImages(data?.products ?? [])
   const like = useStartLike()
+  const session = useSession()
+  const meId = session.state.status === 'signed-in' ? session.state.user.id : ''
 
   const start = useStartCard(data, role !== 'viewer')
   /** Set when this comparison was just made by "New comparison": its first name. */
@@ -81,6 +85,14 @@ export function ProjectPage() {
   // Everything bought here and still in use, the newest purchase first: a tripod and its spare, or several Lego sets.
   const bought = products.filter(inUse).sort((a, b) => (b.purchase.date || '').localeCompare(a.purchase.date || ''))
   const stageIndex = STAGES.indexOf(project.status)
+  // One main action that follows where one is: swipe while products wait for one's verdict, then
+  // duel. Duels need two products someone starred or everyone likes; before that, none is offered.
+  const judge = role !== 'viewer' && products.length > 0
+  const duelReady = judge && startOrder(products, meId).length >= 2
+  const toSwipe = judge && products.some((p) => p.candidate !== 'excluded' && !p.votes?.[meId])
+  const main: 'swipe' | 'duel' | null = !judge ? null : duelReady && !toSwipe ? 'duel' : 'swipe'
+  const other: 'swipe' | 'duel' | null = main === 'swipe' && duelReady ? 'duel' : main === 'duel' ? 'swipe' : null
+  const modeLink = (mode: 'swipe' | 'duel') => (mode === 'swipe' ? `/p/${project.id}/swipe` : `/p/${project.id}/compare?mode=duel`)
 
   return (
     <main className="wide project-page">
@@ -135,13 +147,13 @@ export function ProjectPage() {
         </div>
         <div className="topbar-actions">
           {role === 'viewer' && <span className="role-badge">{m.share.readOnly}</span>}
-          {products.length > 0 && role !== 'viewer' && (
-            <Link className="btn sm primary" to={`/p/${project.id}/swipe`} title={m.swipe.openHint} aria-label={m.swipe.open}>
+          {main === 'swipe' && (
+            <Link className="btn sm primary" to={modeLink('swipe')} title={m.swipe.openHint} aria-label={m.swipe.open}>
               <Glyph name="swipe" /> <span className="hide-narrow">{m.swipe.open}</span>
             </Link>
           )}
-          {products.length > 1 && role !== 'viewer' && (
-            <Link className="btn sm primary" to={`/p/${project.id}/compare?mode=duel`} title={m.duel.openHint} aria-label={m.duel.open}>
+          {main === 'duel' && (
+            <Link className="btn sm primary" to={modeLink('duel')} title={m.duel.openHint} aria-label={m.duel.open}>
               <Glyph name="duel" /> <span className="hide-narrow">{m.duel.open}</span>
             </Link>
           )}
@@ -153,6 +165,17 @@ export function ProjectPage() {
           <Menu label={m.common.more} trigger={<Glyph name="more" />}>
             {(close) => (
               <>
+                {other && (
+                  <button
+                    title={other === 'swipe' ? m.swipe.openHint : m.duel.openHint}
+                    onClick={() => {
+                      close()
+                      navigate(modeLink(other))
+                    }}
+                  >
+                    <Glyph name={other} /> {other === 'swipe' ? m.swipe.open : m.duel.open}
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     close()
@@ -312,12 +335,7 @@ export function ProjectPage() {
 
       <div role="tabpanel">
         {tab === 'products' && start.open && (
-          <StartCard
-            data={data}
-            onOpen={(pid) => setParam('product', pid)}
-            onClose={() => (pristine ? navigate('/') : start.close())}
-            onRequirements={() => setParam('tab', 'requirements')}
-          />
+          <StartCard data={data} onOpen={(pid) => setParam('product', pid)} onClose={() => (pristine ? navigate('/') : start.close())} />
         )}
         {tab === 'products' && (products.length > 0 || !start.open) && (
           <ProductTable
@@ -328,6 +346,7 @@ export function ProjectPage() {
             canEdit={role !== 'viewer'}
             onOrder={setOrder}
             onFields={() => setParam('tab', 'fields')}
+            starting={start.open}
           />
         )}
         {tab === 'requirements' && <RequirementsTab data={data} onOpen={(pid) => setParam('product', pid)} />}

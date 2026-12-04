@@ -361,10 +361,15 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(start.getByText('Load at least 2 kg')).toBeVisible()
   await expect(page.getByRole('tab', { name: /Requirements/ })).toContainText('2')
   await expect(page.getByRole('tab', { name: /Fields/ })).toContainText('2')
-  // With a candidate in, the start leads to swiping; Done keeps the table.
+  // With a candidate in, the start leads to swiping; ✕ keeps the table. The card has its own field
+  // for candidates, so the table's add button does not float over it.
   await expect(start.getByRole('link', { name: 'Swipe' })).toBeVisible()
-  await start.getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.quick-add-btn')).toHaveCount(0)
+  await start.getByRole('button', { name: 'Close the start' }).click()
   await expect(start).toBeHidden()
+  // One main action at the top: Swipe, as the product waits for a verdict; no duel with one product.
+  await expect(page.locator('.topbar-actions').getByRole('link', { name: 'Swipe' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Duel' })).toHaveCount(0)
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await expect(page.getByRole('combobox', { name: 'Field: Weight at most 1' })).toHaveValue(/.+/)
   await expect(page.getByLabel('Value: Weight at most 1')).toHaveValue('1')
@@ -410,9 +415,17 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await goalTip.hover()
   await expect(goalTip.locator('.tip-text')).toBeVisible()
   await expect(goalTip.locator('.tip-text')).toBeInViewport()
+  // A tap opens and closes it (a phone has no hover), and Escape closes it.
+  await goalTip.focus()
+  await page.keyboard.press('Escape')
+  await expect(goalTip.locator('.tip-text')).toBeHidden()
+  await page.mouse.move(0, 0)
+  await goalTip.click()
+  await expect(goalTip.locator('.tip-text')).toBeVisible()
+  await goalTip.click()
+  await expect(goalTip.locator('.tip-text')).toBeHidden()
   await start.getByLabel('At most (€)').click()
   await expect(ai.getByLabel('Your AI’s answer')).toHaveCount(0)
-  await ai.getByLabel('Open in').selectOption('')
   await ai.getByRole('button', { name: 'Copy the request' }).click()
   const request = await page.evaluate(() => navigator.clipboard.readText())
   expect(request).toContain('# Tripod with AI')
@@ -643,6 +656,9 @@ test('Ada keeps a comparison with a product and its picture', async () => {
 
   // Whoever adds a product found it.
   await expect(page.getByRole('combobox', { name: 'Found by' })).toHaveValue('Ada')
+  // The rarer basics wait folded under More details.
+  await expect(page.getByLabel('GTIN / EAN')).toBeHidden()
+  await page.locator('dialog.drawer summary', { hasText: 'More details' }).click()
 
   // Price with its date, the GTIN, and links to look the product up elsewhere (no tracking codes).
   await page.getByLabel('Price', { exact: true }).fill('249')
@@ -1568,6 +1584,18 @@ test('shared read-only, Grace sees the comparison and its picture, but may not c
   await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
   await page.getByRole('button', { name: 'Share comparison' }).click()
   await accessible(page, 'share dialog')
+  // Who may swipe is said behind ⓘ, below the title and whole inside the dialog; Escape closes
+  // only the explanation, a second one the dialog.
+  const dialog = page.getByRole('dialog', { name: 'Share comparison' })
+  const tip = dialog.locator('button.info-tip')
+  await tip.click()
+  await expect(tip.locator('.tip-text')).toBeVisible()
+  const [box, text] = await Promise.all([dialog.boundingBox(), tip.locator('.tip-text').boundingBox()])
+  expect(text!.y).toBeGreaterThanOrEqual(box!.y)
+  if (process.env.SHARE_SHOT) await page.screenshot({ path: process.env.SHARE_SHOT })
+  await page.keyboard.press('Escape')
+  await expect(tip.locator('.tip-text')).toBeHidden()
+  await expect(dialog).toBeVisible()
   await page.getByLabel('Grace').selectOption('viewer')
   await page.getByRole('button', { name: 'Close' }).click()
 

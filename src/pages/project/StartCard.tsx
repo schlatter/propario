@@ -85,17 +85,7 @@ const LEAVE_DELAY = 300
  * at most 60 cm") it gets its number field and an automatic check, as the requirements tab would
  * offer. Its other priorities wait in the requirements tab, for whoever needs them.
  */
-export function StartCard({
-  data,
-  onOpen,
-  onClose,
-  onRequirements,
-}: {
-  data: ProjectData
-  onOpen: (id: string) => void
-  onClose: () => void
-  onRequirements: () => void
-}) {
+export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen: (id: string) => void; onClose: () => void }) {
   const { m } = useI18n()
   const toast = useToast()
   const { project, products, requirements } = data
@@ -222,9 +212,6 @@ export function StartCard({
               <h3>{m.firstSteps.criteria}</h3>
               <InfoTip text={m.firstSteps.criteriaHint} />
               <span className="start-optional">{m.firstSteps.optional}</span>
-              <button type="button" className="btn ghost sm start-more" onClick={onRequirements}>
-                {m.firstSteps.allRequirements}
-              </button>
             </div>
             {requirements.length > 0 && (
               <ul className="start-reqs">
@@ -282,10 +269,7 @@ export function StartCard({
       </ol>
       {!startNeeded(steps) && (
         <div className="start-finish">
-          <button type="button" className="btn" onClick={onClose}>
-            <Glyph name="check" /> {m.firstSteps.finish}
-          </button>
-          {/* What the start leads to: going through the candidates. The card is done then. */}
+          {/* What the start leads to: going through the candidates. The card is done then; ✕ closes it without. */}
           <Link className="btn primary" to={`/p/${project.id}/swipe`} title={m.swipe.openHint} onClick={onClose}>
             <Glyph name="swipe" /> {m.swipe.open}
           </Link>

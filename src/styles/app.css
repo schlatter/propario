@@ -3343,6 +3343,18 @@ main.project-page {
 .advanced-filter #filter-status {
   margin: 0;
 }
+.more-basics {
+  margin-top: 12px;
+}
+.more-basics summary {
+  /* A list item, so the browser's ▸ shows that it opens; 44 px high for a finger. */
+  min-height: 44px;
+  padding: 12px 0;
+  line-height: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ink-2);
+}
 .filter-help summary {
   cursor: pointer;
   font-size: 13px;
@@ -3712,6 +3724,11 @@ textarea.cell-input:focus {
   min-width: 0;
   max-width: 150px;
   padding: 6px 4px;
+  text-overflow: ellipsis;
+}
+/* The comparison ("at most") is read in full; a long field name shrinks with an ellipsis instead. */
+.rule-cell .cell-select + .cell-select {
+  flex: none;
 }
 .rule-cell .cell-input {
   width: 80px;
@@ -3787,10 +3804,10 @@ textarea.cell-input:focus {
     display: none;
   }
   .req-table:not(.fields-table) col:nth-child(2) {
-    width: 86px !important;
+    width: 100px !important;
   }
   .req-table:not(.fields-table) col:nth-child(3) {
-    width: 140px !important;
+    width: 126px !important;
   }
   .req-table:not(.fields-table) tbody tr:not(.group) > :nth-child(2),
   .req-table:not(.fields-table) thead th:nth-child(2) {
@@ -3801,7 +3818,7 @@ textarea.cell-input:focus {
   .req-table:not(.fields-table) tbody tr:not(.group) > :nth-child(3),
   .req-table:not(.fields-table) thead th:nth-child(3) {
     position: sticky;
-    left: 86px;
+    left: 100px;
     z-index: 2;
     box-shadow:
       1px 0 0 var(--line),
@@ -4700,11 +4717,46 @@ button.info-tip {
   transition: opacity 0.12s;
   pointer-events: none;
 }
+/* Pointed at, the text can be pointed at too (it belongs to the ⓘ, so it stays open); otherwise
+   an open text never takes a click meant for what lies under it. */
+button.info-tip:hover .tip-text {
+  pointer-events: auto;
+}
+/* An invisible bridge over the gap to the ⓘ, so the pointer can move onto the text. */
+.tip-text::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 8px;
+}
+/* A title with its ⓘ beside it, outside the title's name; the ⓘ's text hangs from this row. */
+.title-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .info-tip:hover .tip-text,
 .info-tip:focus .tip-text,
+.info-tip.open .tip-text,
 .field:focus-within .tip-text {
   visibility: visible;
   opacity: 1;
+}
+/* Closed with Escape or a second tap: it stays closed while pointed at or focused. */
+.info-tip.shut .tip-text {
+  visibility: hidden;
+  opacity: 0;
+}
+/* A finger needs 44 px; the room around the small ⓘ takes the tap, the line keeps its height. */
+@media (pointer: coarse) {
+  button.info-tip {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -10px -12px -10px -8px;
+  }
 }
 .field-label-row {
   display: inline-flex;
@@ -6132,14 +6184,6 @@ dialog.model3d-modal {
   font-size: 12px;
   line-height: normal;
 }
-.start-chat {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.start-chat .select {
-  width: auto;
-}
 /* A step's question and its input or ⓘ on one line, wrapping on a phone. The ⓘ's text hangs
    from this line (positioned), so it shows right above the question. */
 .start-inline,
@@ -6151,9 +6195,6 @@ dialog.model3d-modal {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-}
-.start-inline .start-more {
-  margin-left: auto;
 }
 /* Budget and requirements can wait: said by a quiet word beside their question. */
 .start-optional {
@@ -6400,9 +6441,18 @@ table.list-table {
 }
 .page-head .tip-text,
 .find-ask-head .tip-text,
-.dialog-head .tip-text {
+.dialog-head .tip-text,
+dialog .title-row .tip-text {
   bottom: auto;
   top: calc(100% + 6px);
+}
+/* Hanging below, its bridge to the ⓘ is above it. */
+.page-head .tip-text::before,
+.find-ask-head .tip-text::before,
+.dialog-head .tip-text::before,
+dialog .title-row .tip-text::before {
+  top: auto;
+  bottom: 100%;
 }
 .page-head .info-tip {
   align-self: center;

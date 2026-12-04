@@ -14,6 +14,13 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Fewer words to learn:** requirements show Must, Important and Wish first, the rarer priorities
   under _More_; the Weight column is gone (the ⓘ on _Priority_ explains the fit). The _Fields_ tab
   shows once a comparison has fields; _Columns_ above the table leads to them.
+- **One main action:** the top shows **Swipe** while products wait for your verdict, then
+  **Duel**; Duel appears once two products are starred or liked by everyone.
+- **Nothing vanishes without a way back:** when a filter hides every product, **Show all** brings
+  them back; the filter count only counts what really hides something.
+- **Calmer details:** the rarer basics of a product wait under _More details_.
+- **ⓘ works on a phone:** a tap opens and closes it, Escape closes it, and it is big enough to hit.
+- Sharing says that swiping and duels need _Can edit_.
 
 ## 0.27.0 — 2026-11-30
 

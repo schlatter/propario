@@ -8,6 +8,7 @@ import { parseNumber } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
+import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput, CommitTextarea } from '../../ui/inputs'
 import { CheckMark } from '../../ui/Marks'
 import type { ProjectData } from './useProjectData'
@@ -153,15 +154,18 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
               onValue={(n) => updateProject(project.id, { budget: n })}
               onPriority={(p) => updateProject(project.id, { budgetPriority: p })}
             />
-            <BudgetRow
-              label={m.budget.min}
-              sign="≥"
-              hint={m.budget.minHint}
-              value={project.budgetMin ?? null}
-              priority={project.budgetMinPriority ?? 'important'}
-              onValue={(n) => updateProject(project.id, { budgetMin: n })}
-              onPriority={(p) => updateProject(project.id, { budgetMinPriority: p })}
-            />
+            {/* A minimum is rarely the first thing: it shows once there is a budget (or a minimum). */}
+            {(project.budget != null || project.budgetMin != null) && (
+              <BudgetRow
+                label={m.budget.min}
+                sign="≥"
+                hint={m.budget.minHint}
+                value={project.budgetMin ?? null}
+                priority={project.budgetMinPriority ?? 'important'}
+                onValue={(n) => updateProject(project.id, { budgetMin: n })}
+                onPriority={(p) => updateProject(project.id, { budgetMinPriority: p })}
+              />
+            )}
             {[...groups.entries()].map(([cat, list]) => [
               <tr className="group" key={`g-${cat}`}>
                 <th colSpan={7} scope="colgroup">
@@ -439,8 +443,10 @@ function Matrix({ data, onOpen }: { data: ProjectData; onOpen: (id: string) => v
   const products = data.products.filter((p) => p.candidate !== 'excluded')
   return (
     <section className="stack" style={{ gap: 8 }}>
-      <h2>{m.requirements.matrix}</h2>
-      <p className="muted small">{m.requirements.matrixHint}</p>
+      <div className="title-row">
+        <h2>{m.requirements.matrix}</h2>
+        <InfoTip text={m.requirements.matrixHint} />
+      </div>
       <div className="matrix-wrap">
         <table className="matrix">
           <thead>
