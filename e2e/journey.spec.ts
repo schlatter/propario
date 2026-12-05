@@ -166,6 +166,13 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await page.getByRole('button', { name: /^Filter/ }).click()
   await accessible(page, 'demo comparison')
 
+  // Yes and no are the same marks on a swipe card as in the duels, not words.
+  await page.getByRole('link', { name: 'Swipe' }).click()
+  const softClose = page.locator('.swipe-facts > div', { hasText: 'Soft-Close' })
+  await expect(softClose.getByRole('img', { name: /^(Yes|No)$/ })).toBeVisible()
+  await accessible(page, 'swipe card with yes or no')
+  await page.goBack()
+
   // Everything can be tried: a change shows at once …
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
   await expect(page.locator('.pimg-slide')).toHaveCount(2)
@@ -1055,6 +1062,13 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(page.locator('.ranking-table tbody tr').first()).toContainText(leftName)
   await page.getByRole('button', { name: `${leftName} as the decision` }).click()
   await expect(page.locator('.ranking-table tr.is-decision')).toContainText(leftName)
+  // How everyone's tournaments become one ranking waits folded, as a picture of the steps.
+  const how = page.locator('details.rank-flow')
+  await expect(how.getByRole('listitem').first()).toBeHidden()
+  await how.getByText('How the joint ranking comes about').click()
+  await expect(how.getByRole('listitem')).toHaveCount(5)
+  await expect(how).toContainText('Then the better average of the places')
+  await accessible(page, 'how the joint ranking comes about')
   await page.goto(tableUrl)
   // The table now shows the place and is sorted by it; from "Place", the manual order can return.
   await expect(page.locator('table.grid tbody tr').first()).toContainText(leftName)
