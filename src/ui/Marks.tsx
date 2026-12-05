@@ -13,6 +13,12 @@ export function CheckMark({ result, manual, label: own }: { result: CheckResult;
   )
 }
 
+/** A yes/no field's value as a mark, the same everywhere products are judged. */
+export function YesNo({ value }: { value: boolean }) {
+  const { m } = useI18n()
+  return <CheckMark result={value ? 'pass' : 'fail'} label={value ? m.common.yes : m.common.no} />
+}
+
 /** One cell per checkable requirement; must/exclusion cells are taller. */
 export function CheckStrip({ items }: { items: { id: string; result: CheckResult; blocking: boolean; label: string }[] }) {
   const { m } = useI18n()

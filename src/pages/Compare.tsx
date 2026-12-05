@@ -19,7 +19,7 @@ import { isPicture, productImage } from '../images'
 import { Glyph } from '../ui/Glyph'
 import { Menu } from '../ui/Menu'
 import { Confetti } from '../ui/Confetti'
-import { CheckMark, PriorityTag, Stars, Verdict } from '../ui/Marks'
+import { CheckMark, PriorityTag, Stars, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData } from './project/useProjectData'
 
 interface Row {
@@ -335,13 +335,7 @@ export function ComparePage() {
         values,
         cells: products.map((p) => {
           const v = p.values[prop.id]
-          return v === true ? (
-            <CheckMark result="pass" label={m.common.yes} />
-          ) : v === false ? (
-            <CheckMark result="fail" label={m.common.no} />
-          ) : (
-            values[products.indexOf(p)]
-          )
+          return typeof v === 'boolean' ? <YesNo value={v} /> : values[products.indexOf(p)]
         }),
       }
     return { key: prop.id, label, values, cells: values }

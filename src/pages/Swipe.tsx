@@ -13,7 +13,7 @@ import { FavoriteToggle } from './project/Verdict'
 import { useMe } from '../session'
 import { startOrder } from '../domain/duel'
 import { Glyph } from '../ui/Glyph'
-import { CheckStrip, Verdict } from '../ui/Marks'
+import { CheckStrip, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
 
 /** Distance in px after which letting go counts as a vote. */
@@ -192,7 +192,9 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
   // below goes to more fields.
   const named = pictures.length === 0
   const facts = cardFacts(
-    data.properties.filter((prop) => !dims.some((x) => x.id === prop.id)).map((prop) => ({ prop, text: formatValue(prop, p.values?.[prop.id], m, fmt) })),
+    data.properties
+      .filter((prop) => !dims.some((x) => x.id === prop.id))
+      .map((prop) => ({ prop, value: p.values?.[prop.id], text: formatValue(prop, p.values?.[prop.id], m, fmt) })),
     named ? 10 : 4,
   )
 
@@ -291,7 +293,7 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
             {facts.map((f) => (
               <div key={f.prop.id} className={f.text.length > 18 ? 'long' : undefined}>
                 <dt>{f.prop.name}</dt>
-                <dd title={f.text}>{f.text}</dd>
+                <dd title={f.text}>{f.prop.type === 'boolean' && typeof f.value === 'boolean' ? <YesNo value={f.value} /> : f.text}</dd>
               </div>
             ))}
           </dl>

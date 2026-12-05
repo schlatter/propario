@@ -6,6 +6,12 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.30.0 — 2026-12-05
+
+- **How the joint ranking comes about:** below it, a picture of the steps from everyone's own
+  tournament to one ranking.
+- **Swipe cards** show yes and no fields as ✓ and ✕, as duels do, instead of the words.
+
 ## 0.29.1 — 2026-12-05
 
 - **Updating from a table** now also recognises one with only the product's name and fields the

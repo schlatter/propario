@@ -87,10 +87,7 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
 
       {together && (
         <>
-          <p className="muted small">
-            {m.duel.jointHint}
-            {first.length > 1 && ` ${m.duel.tie(first.map((x) => name(x.id)).join(', '))}`}
-          </p>
+          {first.length > 1 && <p className="muted small">{m.duel.tie(first.map((x) => name(x.id)).join(', '))}</p>}
           <div className="ranking-scroll">
             <table className="ranking-table">
               <thead>
@@ -125,6 +122,8 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
           </div>
         </>
       )}
+
+      <JointFlow />
 
       {people.length > 1 && (
         <div className="seg ranking-people" role="group" aria-label={m.duel.whose}>
@@ -185,6 +184,22 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
         </button>
       )}
     </section>
+  )
+}
+
+/** How everyone's tournaments become one ranking (src/domain/duel.ts `joint`), step by step. */
+function JointFlow() {
+  const { m } = useI18n()
+  const f = m.duel.flow
+  return (
+    <details className="rank-flow">
+      <summary>{f.title}</summary>
+      <ol>
+        {[f.own, f.places, f.more, f.average, f.equal].map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+    </details>
   )
 }
 

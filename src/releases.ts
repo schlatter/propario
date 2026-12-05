@@ -11,6 +11,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.30.0',
+    notes: {
+      en: ['Joint ranking: open “How the joint ranking comes about” to see the steps behind it.', 'Swipe cards show yes and no fields as ✓ and ✕.'],
+      de: ['Gemeinsame Rangfolge: „So entsteht die gemeinsame Rangfolge“ zeigt die Schritte dahinter.', 'Beim Swipen erscheinen Ja/Nein-Felder als ✓ und ✕.'],
+    },
+  },
+  {
     version: '0.29.0',
     notes: {
       en: [

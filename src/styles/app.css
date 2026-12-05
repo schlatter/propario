@@ -5151,6 +5151,60 @@ table.compare.duel {
 .ranking > .btn {
   margin-bottom: 8px;
 }
+/* The steps from everyone's tournaments to one ranking, top to bottom. */
+.rank-flow {
+  margin-bottom: 12px;
+}
+.rank-flow > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.rank-flow > summary::before {
+  content: '▸';
+  content: '▸' / '';
+}
+.rank-flow[open] > summary::before {
+  content: '▾';
+  content: '▾' / '';
+}
+.rank-flow ol {
+  display: grid;
+  gap: 24px;
+  max-width: 480px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.rank-flow li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  counter-increment: step;
+}
+.rank-flow li::before {
+  content: counter(step);
+  font-weight: 700;
+}
+.rank-flow li:not(:last-child)::after {
+  content: '↓';
+  content: '↓' / '';
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  translate: -50%;
+  line-height: 20px;
+  color: var(--muted);
+}
 .medal-none {
   display: inline-block;
   min-width: 28px;

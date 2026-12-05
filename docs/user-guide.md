@@ -178,7 +178,9 @@ their judgements together.
   at each one's tree. Products leaving in the same round share a place. The first three get gold, silver and bronze, on a podium and in the table, and the winner gets
   confetti. A tap on a name chooses it. **New tournament** starts
   over, for example when products were added. Once two people have finished, their places are
-  averaged into the **joint ranking**; a sole first place can become the decision. Duels from
+  averaged into the **joint ranking** (who took part in more of
+  their tournaments comes first, then the better average; _How the joint ranking comes about_
+  shows the steps there); a sole first place can become the decision. Duels from
   before 0.29 stored no history and no longer count.
 - **Side by side:** select products in the table and **Compare**. Best values are marked,
   _Only differences_ hides what is the same, and **Size comparison** draws the products to scale next to
