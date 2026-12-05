@@ -90,6 +90,18 @@ export interface Project {
 export interface Ranking {
   seeds: string[]
   results: [string, string][]
+  /** Finished tournaments a new one replaced, the newest first. */
+  past?: PastTournament[]
+}
+
+/** A finished tournament as it stood when it was replaced. */
+export interface PastTournament {
+  /** The day it was replaced, YYYY-MM-DD. */
+  until: string
+  seeds: string[]
+  results: [string, string][]
+  /** Drawn products that were excluded or deleted by then. */
+  out: string[]
 }
 
 export interface PropertyDef {

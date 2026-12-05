@@ -1181,7 +1181,12 @@ export const de: Messages = {
         ? '1 Produkt kam nach der Auslosung dazu. Nach einem Neustart spielt es mit.'
         : `${n} Produkte kamen nach der Auslosung dazu. Nach einem Neustart spielen sie mit.`,
     restart: 'Neues Turnier',
-    restartHint: 'Deine Duelle in diesem Turnier werden verworfen, es beginnt von vorn mit der jetzigen Auswahl.',
+    restartHint: 'Es beginnt von vorn mit der jetzigen Auswahl. Ein beendetes Turnier bleibt unter „Frühere Turniere“.',
+    pastTitle: 'Frühere Turniere',
+    pastOne: (who: string, day: string) => `${who} · ersetzt am ${day}`,
+    without: (who: string, names: string) => `${who} hat ohne ${names} gespielt.`,
+    withoutYou: (names: string) => `Du hast ohne ${names} gespielt.`,
+    unevenHint: 'Was jemandem fehlte, landet hinter den anderen, bis alle ein Turnier damit gespielt haben.',
     resultTitle: 'Ergebnis',
     jointTitle: 'Gemeinsame Rangfolge',
     flow: {

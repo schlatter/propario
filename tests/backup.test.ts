@@ -122,14 +122,26 @@ describe('backup', () => {
   it('duplicates a project without sharing ids', async () => {
     const { project, product } = await seed()
     const [who, gone] = [newId(), newId()]
-    await db.projects.update(project.id, { priceReference: product.id, rankings: { [who]: { seeds: [product.id, gone], results: [[product.id, gone]] } } })
+    await db.projects.update(project.id, {
+      priceReference: product.id,
+      rankings: {
+        [who]: {
+          seeds: [product.id, gone],
+          results: [[product.id, gone]],
+          past: [{ until: '2026-12-05', seeds: [product.id], results: [], out: [product.id] }],
+        },
+      },
+    })
     const id = (await duplicateProject(project.id, 'Kopie'))!
     const [a, b] = await Promise.all([loadBundle(project.id), loadBundle(id)])
     expect(b!.products[0].id).not.toBe(a!.products[0].id)
     expect(b!.products).toHaveLength(1)
     // The price reference and the duel rankings point at the copy's own product.
     expect(b!.project.priceReference).toBe(b!.products[0].id)
-    expect(b!.project.rankings).toEqual({ [who]: { seeds: [b!.products[0].id, gone], results: [[b!.products[0].id, gone]] } })
+    const copy = b!.products[0].id
+    expect(b!.project.rankings).toEqual({
+      [who]: { seeds: [copy, gone], results: [[copy, gone]], past: [{ until: '2026-12-05', seeds: [copy], results: [], out: [copy] }] },
+    })
   })
 
   it('starts a new comparison like an old one: its fields, requirements and budget, none of its products or decisions', async () => {

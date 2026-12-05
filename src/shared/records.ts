@@ -180,6 +180,8 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
 }
 
 const MAX_RANKED = 1000
+/** At least what src/domain/duel.ts keeps (`KEPT`). */
+const MAX_PAST = 5
 
 /** One part of a product's form: exactly width, height and depth, each more than 0 and at most 10 m. */
 export function isShapePart(v: unknown): boolean {
@@ -256,12 +258,26 @@ function isRanking(v: unknown): boolean {
   const ids = (list: unknown) => Array.isArray(list) && list.length <= MAX_RANKED && list.every((id) => typeof id === 'string' && UUID.test(id))
   const pos = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= MAX_RANKED
   if ('order' in r) return only('order', 'settled', 'next') && ids(r.order) && pos(r.settled) && pos(r.next)
+  const duels = (list: unknown) =>
+    Array.isArray(list) && list.length <= MAX_RANKED && list.every((x) => ids(x) && (x as string[]).length === 2 && (x as string[])[0] !== (x as string[])[1])
+  /** A replaced tournament (src/domain/duel.ts `restart`). */
+  const earlier = (x: unknown) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return false
+    const t = x as Record<string, unknown>
+    return (
+      Object.keys(t).every((k) => ['until', 'seeds', 'results', 'out'].includes(k)) &&
+      typeof t.until === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(t.until) &&
+      ids(t.seeds) &&
+      duels(t.results) &&
+      ids(t.out)
+    )
+  }
   return (
-    only('seeds', 'results') &&
+    only('seeds', 'results', 'past') &&
     ids(r.seeds) &&
-    Array.isArray(r.results) &&
-    r.results.length <= MAX_RANKED &&
-    r.results.every((x) => ids(x) && (x as string[]).length === 2 && (x as string[])[0] !== (x as string[])[1])
+    duels(r.results) &&
+    (r.past === undefined || (Array.isArray(r.past) && r.past.length <= MAX_PAST && r.past.every(earlier)))
   )
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aliveIds, begin, decide, joint, path, places, startOrder, tournament, undo } from '../src/domain/duel'
+import { aliveIds, begin, decide, joint, KEPT, path, places, restart, startOrder, tournament, undo } from '../src/domain/duel'
 import { makeProduct } from '../src/db/factories'
 import type { Ranking } from '../src/db/types'
 
@@ -84,6 +84,29 @@ describe('duels as a knockout tournament', () => {
     expect(begin({ seeds: ['a', 'b'], results: [['a', 'b']] }, ['a', 'b', 'c']).seeds).toEqual(['a', 'b'])
     // A ranking from before tournaments has no draw.
     expect(begin({ order: ['b', 'a'], settled: 1, next: 2 }, ['a', 'b']).results).toEqual([])
+  })
+
+  it('keeps a finished tournament when a new one starts, as it stood then', () => {
+    const alive = new Set(letters(4))
+    const first = play(letters(4)).r
+    const next = restart(first, [...letters(4), 'e'], alive, '2026-12-05')
+    expect(next).toEqual({ seeds: [...letters(4), 'e'], results: [], past: [{ until: '2026-12-05', seeds: first.seeds, results: first.results, out: [] }] })
+    // It stays through the fresh draw and the duels that follow.
+    expect(begin(next, ['a', 'b']).past).toEqual(next.past)
+    expect(undo(decide(begin(next, ['a', 'b']), 'a', 'b')).past).toEqual(next.past)
+    // An unfinished tournament is discarded, the earlier ones are not.
+    expect(restart(decide(next, 'd', 'e'), ['a', 'b'], new Set(letters(5)), '2026-12-06')).toEqual({ seeds: ['a', 'b'], results: [], past: next.past })
+    // Who was excluded by then is remembered, so the old tree reads the same later.
+    const without = play(letters(3), letters(3), new Set(['a', 'b'])).r
+    expect(restart(without, ['a', 'b'], new Set(['a', 'b']), '2026-12-07').past![0].out).toEqual(['c'])
+    // Only the last few stay, the newest first.
+    let r = next
+    for (let i = 1; i <= KEPT + 1; i++) r = restart({ ...play(['a', 'b']).r, past: r.past }, ['a', 'b'], alive, `2027-01-0${i}`)
+    expect(r.past!.map((x) => x.until)).toEqual(['2027-01-06', '2027-01-05', '2027-01-04', '2027-01-03', '2027-01-02'])
+  })
+
+  it('says who took part, so unequal tournaments can be told apart', () => {
+    expect(tournament({ seeds: ['a', 'b', 'c'], results: [] }, new Set(['a', 'c'])).field).toEqual(['a', 'c'])
   })
 
   it('joins finished tournaments by the average place; equal results share a place', () => {

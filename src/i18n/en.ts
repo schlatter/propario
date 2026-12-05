@@ -1167,7 +1167,12 @@ export const en = {
         ? '1 product was added since the draw. It takes part after a new start.'
         : `${n} products were added since the draw. They take part after a new start.`,
     restart: 'New tournament',
-    restartHint: 'Your duels in this tournament are discarded, and it starts over with the products chosen now.',
+    restartHint: 'It starts over with the products chosen now. A finished tournament is kept under “Earlier tournaments”.',
+    pastTitle: 'Earlier tournaments',
+    pastOne: (who: string, day: string) => `${who} · replaced on ${day}`,
+    without: (who: string, names: string) => `${who} played without ${names}.`,
+    withoutYou: (names: string) => `You played without ${names}.`,
+    unevenHint: 'What someone played without ranks behind until everyone has played a tournament with it.',
     resultTitle: 'Result',
     jointTitle: 'Joint ranking',
     flow: {
