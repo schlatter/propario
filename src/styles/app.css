@@ -5151,6 +5151,39 @@ table.compare.duel {
 .ranking > .btn {
   margin-bottom: 8px;
 }
+/* New products since the draw, and the way to let them in, together. */
+.duel-late {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.duel-uneven {
+  margin-bottom: 8px;
+}
+/* Tournaments a new one replaced, folded. */
+.past-tournament > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.past-tournament > summary::before {
+  content: '▸';
+  content: '▸' / '';
+}
+.past-tournament[open] > summary::before {
+  content: '▾';
+  content: '▾' / '';
+}
+.past-winner {
+  display: block;
+}
 /* The steps from everyone's tournaments to one ranking, top to bottom. */
 .rank-flow {
   margin-bottom: 12px;

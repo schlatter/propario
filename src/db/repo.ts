@@ -118,7 +118,9 @@ export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {
             .filter(([, r]) => isTournament(r))
             .map(([who, r]) => {
               const own = (id: string) => prodMap.get(id) ?? id
-              return [who, { seeds: r.seeds.map(own), results: r.results.map(([w, l]): [string, string] => [own(w), own(l)]) }]
+              const duels = (list: [string, string][]) => list.map(([w, l]): [string, string] => [own(w), own(l)])
+              const past = r.past?.map((t) => ({ until: t.until, seeds: t.seeds.map(own), results: duels(t.results), out: t.out.map(own) }))
+              return [who, { seeds: r.seeds.map(own), results: duels(r.results), ...(past ? { past } : {}) }]
             }),
         )
       : b.project.rankings,

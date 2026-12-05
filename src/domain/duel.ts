@@ -22,6 +22,8 @@ export interface Match {
 }
 
 export interface Tournament {
+  /** The products taking part: drawn, and still there. */
+  field: string[]
   /** The rounds of the tree, the final last. */
   rounds: Match[][]
   /** The match for third place; null in a tree without semi-finals. */
@@ -40,7 +42,21 @@ export const isTournament = (r: unknown): r is Ranking => !!r && Array.isArray((
 
 /** The tournament to go on with: the stored one, or a fresh draw while nothing was played. */
 export function begin(r: unknown, eligible: string[]): Ranking {
-  return isTournament(r) && r.results.length ? r : { seeds: eligible, results: [] }
+  if (isTournament(r) && r.results.length) return r
+  return { seeds: eligible, results: [], ...(isTournament(r) && r.past ? { past: r.past } : {}) }
+}
+
+/** How many replaced tournaments stay: enough to look back, and the record stays small. */
+export const KEPT = 5
+
+/** A new tournament in place of `r`; a finished one is kept, an unfinished one discarded. */
+export function restart(r: Ranking, eligible: string[], alive: ReadonlySet<string>, today: string): Ranking {
+  const ended = tournament(r, alive).finished
+  const past = [...(ended ? [{ until: today, seeds: r.seeds, results: r.results, out: r.seeds.filter((id) => !alive.has(id)) }] : []), ...(r.past ?? [])].slice(
+    0,
+    KEPT,
+  )
+  return { seeds: eligible, results: [], ...(past.length ? { past } : {}) }
 }
 
 /** The tournament after `winner` beat `loser`. */
@@ -100,7 +116,7 @@ export function tournament(r: Ranking, alive: ReadonlySet<string>): Tournament {
   if (final.winner) places.set(final.winner, 1)
   if (final.loser) places.set(final.loser, 2)
 
-  return { rounds, third, open, done, total: duels.length, finished: !!final.winner && !open.length, places }
+  return { field: r.seeds.filter((id) => alive.has(id)), rounds, third, open, done, total: duels.length, finished: !!final.winner && !open.length, places }
 }
 
 /** A product's duels in a tournament, in the order of the rounds: how it got to its place. */

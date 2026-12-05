@@ -177,7 +177,9 @@ their judgements together.
   **How the places came about** show every duel behind a place; with several people you can look
   at each one's tree. Products leaving in the same round share a place. The first three get gold, silver and bronze, on a podium and in the table, and the winner gets
   confetti. A tap on a name chooses it. **New tournament** starts
-  over, for example when products were added. Once two people have finished, their places are
+  over, for example when products were added; a finished tournament is kept under **Earlier
+  tournaments** (the last five). If someone played without a product others had, the joint
+  ranking says so. Once two people have finished, their places are
   averaged into the **joint ranking** (who took part in more of
   their tournaments comes first, then the better average; _How the joint ranking comes about_
   shows the steps there); a sole first place can become the decision. Duels from

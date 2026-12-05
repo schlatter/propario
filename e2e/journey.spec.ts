@@ -1069,6 +1069,18 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(how.getByRole('listitem')).toHaveCount(5)
   await expect(how).toContainText('Then the better average of the places')
   await accessible(page, 'how the joint ranking comes about')
+  // A new tournament keeps the finished one, to be read again.
+  await page.getByRole('button', { name: 'New tournament' }).click()
+  await page.locator('dialog[open]').getByRole('button', { name: 'New tournament' }).click()
+  await expect(page.getByRole('heading', { name: 'Earlier tournaments' })).toBeVisible()
+  const earlier = page.locator('details.past-tournament')
+  await expect(earlier).toHaveCount(1)
+  await earlier.locator('summary').click()
+  await expect(earlier).toContainText(leftName)
+  await accessible(page, 'earlier tournament')
+  // Played again, so the table has its places once more.
+  await page.locator('.duel-choices .btn').first().click()
+  await expect(page.locator('.ranking-table tbody tr').first()).toContainText(leftName)
   await page.goto(tableUrl)
   // The table now shows the place and is sorted by it; from "Place", the manual order can return.
   await expect(page.locator('table.grid tbody tr').first()).toContainText(leftName)

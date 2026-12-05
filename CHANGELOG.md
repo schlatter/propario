@@ -6,6 +6,13 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.31.0 — 2026-12-05
+
+- **Earlier tournaments are kept:** _New tournament_ keeps your finished one (the last five), to
+  open below the duel results.
+- **New products since the draw:** the _New tournament_ button stands right by the notice.
+- **Unequal tournaments are said:** if someone played without a product others had, the joint
+  ranking names it, since that product ranks behind.
 ## 0.30.0 — 2026-12-05
 
 - **How the joint ranking comes about:** below it, a picture of the steps from everyone's own

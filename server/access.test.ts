@@ -356,6 +356,20 @@ describe('changes and sync', () => {
     ])
       expect(() => rank(ada, { [ada]: bad })).toThrow('duel tournament')
     expect(sync(db, ada, 0).records.find((r) => r.kind === 'projects')!.data).toMatchObject({ rankings: { [ada]: cup, [grace]: order } })
+
+    // Earlier tournaments stay with their owner's entry: a few, each with its day and nothing else.
+    const earlier = { until: '2026-12-05', ...cup, out: [other] }
+    const kept = { ...cup, past: [earlier] }
+    rank(ada, { [ada]: kept })
+    for (const past of [
+      [{ ...earlier, until: 'yesterday' }],
+      [{ ...earlier, note: 'x' }],
+      [{ ...earlier, out: ['x'] }],
+      Array.from({ length: 6 }, () => earlier),
+      'x',
+    ])
+      expect(() => rank(ada, { [ada]: { ...cup, past } })).toThrow('duel tournament')
+    expect(sync(db, ada, 0).records.find((r) => r.kind === 'projects')!.data).toMatchObject({ rankings: { [ada]: kept } })
   })
 
   it('keeps record contents encrypted at rest', () => {

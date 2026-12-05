@@ -11,6 +11,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.31.0',
+    notes: {
+      en: [
+        'A new tournament keeps your finished one: open it under “Earlier tournaments”.',
+        'Products added since the draw? “New tournament” stands right by the notice.',
+        'The joint ranking says when someone played without a product the others had.',
+      ],
+      de: [
+        'Ein neues Turnier behält dein beendetes: zu öffnen unter „Frühere Turniere“.',
+        'Neue Produkte seit der Auslosung? „Neues Turnier“ steht direkt beim Hinweis.',
+        'Die gemeinsame Rangfolge sagt, wenn jemand ohne ein Produkt der anderen gespielt hat.',
+      ],
+    },
+  },
+  {
     version: '0.30.0',
     notes: {
       en: ['Joint ranking: open “How the joint ranking comes about” to see the steps behind it.', 'Swipe cards show yes and no fields as ✓ and ✕.'],

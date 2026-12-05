@@ -3,8 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { Product, PropertyDef } from '../db/types'
 import { updateProject } from '../db/repo'
-import { aliveIds, begin, decide, isTournament, startOrder, tournament, undo as takeBack } from '../domain/duel'
-import { DuelResults, roundName } from './project/Tournament'
+import { aliveIds, begin, decide, isTournament, restart as replace, startOrder, tournament, undo as takeBack } from '../domain/duel'
+import { DuelResults, PastTournaments, RestartButton, roundName } from './project/Tournament'
 import { Gallery } from './project/Gallery'
 import { SizeCompare } from './project/SizeCompare'
 import { FavoriteToggle, VerdictCell } from './project/Verdict'
@@ -12,7 +12,7 @@ import { avgStars, displayName, exclusionText, formatValue } from '../domain/dis
 import { evaluate, WEIGHT } from '../domain/requirements'
 import { reviewSummary } from '../domain/reviews'
 import { directionOf, rank, type Better } from '../domain/ranking'
-import { hostOf, safeHref } from '../domain/values'
+import { hostOf, safeHref, todayIso } from '../domain/values'
 import { useI18n } from '../i18n'
 import { useMe } from '../session'
 import { isPicture, productImage } from '../images'
@@ -78,15 +78,23 @@ export function ComparePage() {
   const restart = () => {
     setPutOffs([])
     setWon(false)
-    save({ seeds: eligible, results: [] })
+    if (data) save(replace(mine, eligible, aliveIds(data.products), todayIso()))
   }
   /** Chosen for the duels since the draw: they take part after a new start. */
   const late = mine.results.length ? eligible.filter((x) => !mine.seeds.includes(x)).length : 0
   const results = data && (
     <>
       {stored && !isTournament(stored) && !mine.results.length && <p className="muted small">{m.duel.before}</p>}
-      {late > 0 && <p className="muted small">{m.duel.late(late)}</p>}
+      {late > 0 && (
+        <div className="duel-late">
+          <p className="muted small">
+            <span className="warn-dot" aria-hidden="true" /> {m.duel.late(late)}
+          </p>
+          <RestartButton onRestart={restart} />
+        </div>
+      )}
       {board && <DuelResults data={data} meId={me.id} mine={board} onRestart={mine.results.length ? restart : undefined} />}
+      <PastTournaments data={data} meId={me.id} />
     </>
   )
   // ← → choose in a duel, Backspace takes the last choice back.

@@ -6,12 +6,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { setDecision } from '../../db/repo'
-import { everyone, joint, path, type Match, type Slot, type Tournament } from '../../domain/duel'
+import { everyone, isTournament, joint, path, tournament, type Match, type Slot, type Tournament } from '../../domain/duel'
 import { displayName } from '../../domain/display'
 import { useI18n } from '../../i18n'
 import type { Messages } from '../../i18n/en'
 import { rolesOf } from '../../sync'
 import { Glyph } from '../../ui/Glyph'
+import { InfoTip } from '../../ui/InfoTip'
 import { Medal } from '../../ui/Medal'
 import { useConfirm } from '../../ui/Dialog'
 import { useUsers } from '../../users'
@@ -28,7 +29,6 @@ export function roundName(m: Messages, t: Tournament, match: Match) {
 export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData; meId: string; mine: Tournament; onRestart?: () => void }) {
   const { m, fmt } = useI18n()
   const users = useUsers()
-  const confirm = useConfirm()
   /** The decision is shared: a viewer duels for themselves but does not make it. */
   const canDecide = useLiveQuery(async () => (await rolesOf())[data.project.id] !== 'viewer', [data.project.id], false)
   const [shown, setShown] = useState(meId)
@@ -87,6 +87,18 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
 
       {together && (
         <>
+          {/* Whoever played without a product the others had: it ranks behind, however well it did. */}
+          {finished.map((x) => {
+            const missing = [...new Set(finished.flatMap((o) => o.t.field))].filter((id) => !x.t.field.includes(id))
+            if (!missing.length) return null
+            const names = [...missing.slice(0, 3).map(name), ...(missing.length > 3 ? [`+${missing.length - 3}`] : [])].join(', ')
+            return (
+              <p key={x.id} className="small duel-uneven">
+                <span className="warn-dot" aria-hidden="true" /> {x.id === meId ? m.duel.withoutYou(names) : m.duel.without(x.name, names)}{' '}
+                <InfoTip text={m.duel.unevenHint} />
+              </p>
+            )
+          })}
           {first.length > 1 && <p className="muted small">{m.duel.tie(first.map((x) => name(x.id)).join(', '))}</p>}
           <div className="ranking-scroll">
             <table className="ranking-table">
@@ -170,19 +182,62 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
         </>
       )}
 
-      {onRestart && (
-        <button
-          type="button"
-          className="btn ranking-restart"
-          onClick={() =>
-            void confirm({ title: m.duel.restart, text: m.duel.restartHint, confirmLabel: m.duel.restart }).then((ok) => {
-              if (ok) onRestart()
-            })
-          }
-        >
-          {m.duel.restart}
-        </button>
-      )}
+      {onRestart && <RestartButton onRestart={onRestart} className="ranking-restart" />}
+    </section>
+  )
+}
+
+/** Starts one's own tournament over, after asking: the duels begin again. */
+export function RestartButton({ onRestart, className }: { onRestart: () => void; className?: string }) {
+  const { m } = useI18n()
+  const confirm = useConfirm()
+  return (
+    <button
+      type="button"
+      className={`btn${className ? ` ${className}` : ''}`}
+      onClick={() =>
+        void confirm({ title: m.duel.restart, text: m.duel.restartHint, confirmLabel: m.duel.restart }).then((ok) => {
+          if (ok) onRestart()
+        })
+      }
+    >
+      {m.duel.restart}
+    </button>
+  )
+}
+
+/** The finished tournaments that new ones replaced, one's own first, each folded. */
+export function PastTournaments({ data, meId }: { data: ProjectData; meId: string }) {
+  const { m, fmt } = useI18n()
+  const users = useUsers()
+  const byId = new Map(data.products.map((p) => [p.id, p]))
+  const name = (id: string) => {
+    const p = byId.get(id)
+    return p ? p.model || displayName(p, m) : '?'
+  }
+  const all = Object.entries(data.project.rankings ?? {})
+    .flatMap(([id, r]) => (isTournament(r) ? (r.past ?? []) : []).map((p, i) => ({ id, i, p, who: id === meId ? m.duel.you : (users.get(id) ?? '?') })))
+    .sort((a, b) => Number(b.id === meId) - Number(a.id === meId) || a.who.localeCompare(b.who) || a.i - b.i)
+  if (!all.length) return null
+  return (
+    <section className="ranking" aria-labelledby="past-title">
+      <h2 id="past-title">{m.duel.pastTitle}</h2>
+      {all.map(({ id, i, p, who }) => {
+        const t = tournament(p, new Set(p.seeds.filter((x) => !p.out.includes(x))))
+        const winner = t.rounds[t.rounds.length - 1][0].winner
+        const title = m.duel.pastOne(who, fmt.date(p.until))
+        return (
+          <details key={`${id}-${i}`} className="past-tournament">
+            <summary>
+              <span>
+                {title}
+                {winner && <span className="muted past-winner">{`${m.duel.winner}: ${name(winner)}`}</span>}
+              </span>
+            </summary>
+            <Tree t={t} name={name} winner={false} label={`${m.duel.treeTitle}: ${title} (${i + 1})`} />
+          </details>
+        )
+      })}
     </section>
   )
 }
@@ -223,7 +278,7 @@ function Podium({ t, name }: { t: Tournament; name: (id: string) => string }) {
 }
 
 /** The knockout tree: one column per round, the winner of two boxes going into the next one. */
-function Tree({ t, name, winner }: { t: Tournament; name: (id: string) => string; winner: boolean }) {
+function Tree({ t, name, winner, label }: { t: Tournament; name: (id: string) => string; winner: boolean; label?: string }) {
   const { m } = useI18n()
   const side = (x: Match, id: Slot) => {
     const won = !!id && x.winner === id
@@ -256,7 +311,7 @@ function Tree({ t, name, winner }: { t: Tournament; name: (id: string) => string
         </p>
       )}
       {/* Wider than a phone: the tree scrolls sideways in its own frame, also with the keyboard. */}
-      <div className="tree" tabIndex={0} role="region" aria-label={m.duel.treeTitle}>
+      <div className="tree" tabIndex={0} role="region" aria-label={label ?? m.duel.treeTitle}>
         {t.rounds.map((round, i) => (
           <div key={i} className="tree-round">
             <h4>{stage(m, t, i)}</h4>
