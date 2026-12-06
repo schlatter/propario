@@ -12,6 +12,7 @@ import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput, CommitTextarea } from '../../ui/inputs'
 import { CheckMark } from '../../ui/Marks'
 import type { ProjectData } from './useProjectData'
+import { TasteSection } from './TasteSection'
 import { useRowDrag, type RowDrag } from '../../ui/useRowDrag'
 
 /** Target option that creates the field a requirement asks about. */
@@ -21,7 +22,7 @@ const NUMERIC_OPS: ConditionOp[] = ['lte', 'lt', 'gte', 'gt', 'eq', 'neq']
 const TEXT_OPS: ConditionOp[] = ['contains', 'eq', 'neq']
 const BOOL_OPS: ConditionOp[] = ['isTrue', 'isFalse']
 
-export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (id: string) => void }) {
+export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; canEdit: boolean; onOpen: (id: string) => void }) {
   const { m } = useI18n()
   const { project, requirements } = data
   const [label, setLabel] = useState('')
@@ -195,6 +196,7 @@ export function RequirementsTab({ data, onOpen }: { data: ProjectData; onOpen: (
         </p>
       )}
       {requirements.length === 0 && <p className="muted">{m.requirements.empty}</p>}
+      <TasteSection data={data} canEdit={canEdit} />
       {data.products.length > 0 && data.checkable.length > 0 && <Matrix data={data} onOpen={onOpen} />}
     </div>
   )

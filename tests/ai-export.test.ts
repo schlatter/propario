@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/db/factories'
-import { answerLinks, comparisonForAi, productTable, splitAnswer } from '../src/domain/ai-export'
+import { answerLinks, comparisonForAi, lettered, productTable, splitAnswer, verdictsColumn } from '../src/domain/ai-export'
 import { summarize, withBudget } from '../src/domain/requirements'
 import type { Formatters } from '../src/i18n'
 import { en } from '../src/i18n/en'
 import { textToGrids } from '../src/import/table-text'
+import { planMerge } from '../src/import/merge'
+import { productTargetFor } from '../src/import/synonyms'
+import { de } from '../src/i18n/de'
 
 const fmt = { money: (n) => `€${n}`, date: (s) => s, number: (n) => String(n), dateTime: (s) => s, relative: (s) => s, bytes: (n) => `${n}` } as Formatters
 
@@ -98,5 +101,56 @@ describe('product links in an answer', () => {
       'Also https://shop.example/dora again, and https://www.known.example/arvika/ (you have it).'
     expect(answerLinks(text, [{ url: 'https://known.example/arvika' }, { url: '' }])).toEqual(['https://shop.example/dora', 'https://shop.example/edda'])
     expect(answerLinks('No links here.', [])).toEqual([])
+  })
+
+  it('gives each person’s verdicts under a letter, the asker first, and the taste they add up to', () => {
+    const ada = '00000000-0000-4000-8000-00000000000a'
+    const grace = '00000000-0000-4000-8000-00000000000b'
+    const project = makeProject({ name: 'Sofa' })
+    const weight = makeProperty(project.id, { name: 'Weight', type: 'number', unit: 'kg' })
+    const p = (model: string, kg: number, votes: Record<string, 'like' | 'dislike'>) =>
+      makeProduct(project.id, { model, price: kg * 100, values: { [weight.id]: kg }, votes })
+    const products = [
+      p('Lumo', 2, { [ada]: 'like', [grace]: 'dislike' }),
+      p('Brisa', 3, { [ada]: 'like', [grace]: 'dislike' }),
+      p('Tora', 9, { [ada]: 'dislike', [grace]: 'like' }),
+      p('Vela', 8, { [ada]: 'dislike', [grace]: 'like' }),
+    ]
+    const d = { project, products, properties: [weight], rules: [], propMap: new Map([[weight.id, weight]]), summaries: new Map(), me: grace }
+    const text = comparisonForAi(d, en, fmt, en.ai.suggestPrompt)
+    expect(text).toContain(`## ${en.ai.tasteTitle}`)
+    expect(text).toContain('- Weight: A: liked ≥ 8 kg (2 of 2), disliked ≤ 3 kg (2 of 2) · B: liked ≤ 3 kg (2 of 2), disliked ≥ 8 kg (2 of 2) (people differ)')
+    expect(text).toContain('- Verdicts: A: Dislike; B: Like')
+    expect(text).not.toContain(ada)
+    // The table carries the verdicts too; reading it back ignores that column.
+    const table = productTable(d, en, undefined)
+    expect(table[0]).not.toContain('Verdicts')
+    expect(text).toMatch(/\| Verdicts \(A, B …\) \|\n.*\n\| .*Lumo.* \| A: Dislike; B: Like \|/)
+    const plan = planMerge(textToGrids(text.slice(text.indexOf(`## ${en.ai.tableTitle}`))), products, [weight])!
+    expect(plan.columns.find((c) => c.header === 'Verdicts (A, B …)')?.kind).toBe('ignore')
+    expect(plan.newFields).toEqual([])
+    expect(productTargetFor(verdictsColumn(de))).toBe('ignore')
+    // A workbook's own column of that name stays a field.
+    expect(productTargetFor(de.verdict.column)).toBeNull()
+  })
+
+  it('makes the person copying A, even with only neutral verdicts, and keeps a field named like the column', () => {
+    const me = '00000000-0000-4000-8000-00000000000a'
+    const other = '00000000-0000-4000-8000-00000000000b'
+    const project = makeProject({ name: 'Sofa' })
+    const own = makeProperty(project.id, { name: 'Verdicts', type: 'text' })
+    const products = [
+      makeProduct(project.id, { model: 'Lumo', price: 1, values: { [own.id]: 'good' }, votes: { [other]: 'like' } }),
+      makeProduct(project.id, { model: 'Brisa', price: 2, values: { [own.id]: 'fine' }, votes: { [other]: 'like' } }),
+      makeProduct(project.id, { model: 'Tora', price: 9, values: { [own.id]: 'bad' }, votes: { [me]: 'neutral', [other]: 'dislike' } }),
+      makeProduct(project.id, { model: 'Vela', price: 8, values: { [own.id]: 'bad' }, votes: { [other]: 'dislike' } }),
+    ]
+    const d = { project, products, properties: [own], rules: [], propMap: new Map([[own.id, own]]), summaries: new Map(), me }
+    expect(lettered(products, me)).toEqual([me, other])
+    const text = comparisonForAi(d, en, fmt)
+    expect(text).toContain('- Verdicts: A: Neutral; B: Dislike')
+    expect(text).toContain('- Price: liked ≤ €2 (2 of 2), disliked ≥ €8 (2 of 2)')
+    const plan = planMerge(textToGrids(text.slice(text.indexOf(`## ${en.ai.tableTitle}`))), products, [own])!
+    expect(plan.columns.filter((c) => c.kind === 'field').map((c) => c.header)).toEqual(['Verdicts'])
   })
 })

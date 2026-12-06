@@ -7,6 +7,7 @@ import { comparisonForAi, splitAnswer } from '../../domain/ai-export'
 import { searchLinks, searchTerm, type LookupLink } from '../../domain/lookup'
 import { parseNumber } from '../../domain/values'
 import { useI18n } from '../../i18n'
+import { useMe } from '../../session'
 import { useToast } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { aiMessage, type AiSettings } from '../AiSettings'
@@ -26,6 +27,7 @@ import { AI_CHATS, copyForChat, readChat, saveChat, type Chat } from './ai-chat'
  */
 export function FindAndAsk({ data, canEdit, onOpen }: { data: ProjectData; canEdit: boolean; onOpen: (id: string) => void }) {
   const { m, fmt } = useI18n()
+  const me = useMe()
   const toast = useToast()
   /** Asking one's own AI from here is switched on (Settings → Your AI); copying works regardless. */
   const useAi = useSettings().useAi === true
@@ -82,14 +84,14 @@ export function FindAndAsk({ data, canEdit, onOpen }: { data: ProjectData; canEd
     if (answer) answerRef.current?.scrollIntoView({ block: 'nearest' })
   }, [answer])
 
-  const copy = (request: string) => copyForChat(comparisonForAi(data, m, fmt, request), chat, m, toast)
+  const copy = (request: string) => copyForChat(comparisonForAi({ ...data, me: me.id }, m, fmt, request), chat, m, toast)
 
   const send = async (request: string, search: boolean) => {
     setAsking(true)
     setAnswer(null)
     try {
       const r = await api<{ answer: string }>('/api/ai/ask', {
-        body: { text: comparisonForAi(data, m, fmt, request), search },
+        body: { text: comparisonForAi({ ...data, me: me.id }, m, fmt, request), search },
         timeoutMs: 240_000,
       })
       setAnswer({ text: r.answer })

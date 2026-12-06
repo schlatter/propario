@@ -115,7 +115,9 @@ const PRODUCT_SYNONYMS: Partial<Record<FieldTarget, string[]>> = {
   overall: ['gesamteindruck', 'overall impression', 'overall'],
   pros: ['vorteile', 'pro', 'pros', 'advantages'],
   cons: ['nachteile', 'contra', 'cons', 'disadvantages'],
-  ignore: ['id', 'nr', '#', 'lfd nr'],
+  // The verdicts column of "Copy for my AI" (src/domain/ai-export.ts `VERDICTS_COLUMN`): verdicts are given in
+  // Propario, never read from a table. Only this exact header, so a workbook's own "Urteile" column stays a field.
+  ignore: ['id', 'nr', '#', 'lfd nr', 'verdicts (A, B …)', 'urteile (A, B …)'],
 }
 
 export type ReqTarget = 'category' | 'label' | 'priority' | 'description' | 'rule' | 'ignore'

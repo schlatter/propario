@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.32.0',
+    notes: {
+      en: [
+        'Taste so far: below the requirements, what your 👍 and 👎 say you are looking for.',
+        'Each person has a column; “people differ” marks where you see it differently.',
+        '“Add as wish” turns a lean into a requirement with an automatic check.',
+        'Copied for your AI, the verdicts and taste go along (as A, B …), so suggestions fit.',
+      ],
+      de: [
+        'Geschmack bisher: unter den Anforderungen, was eure 👍 und 👎 über eure Suche sagen.',
+        'Jede Person hat eine Spalte; „uneinig“ zeigt, wo ihr es unterschiedlich seht.',
+        '„Als Wunsch übernehmen“ macht aus einer Neigung eine Anforderung mit Prüfung.',
+        'Für deine KI kopiert, gehen Urteile und Geschmack mit (als A, B …), damit Vorschläge passen.',
+      ],
+    },
+  },
+  {
     version: '0.31.0',
     notes: {
       en: [

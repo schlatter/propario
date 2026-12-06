@@ -488,6 +488,9 @@ export const en = {
     linkRule:
       'Write every link as its full address starting with https://, as plain text: not as a Markdown link, not as the shop’s name or a word like “Link”. Without the address we cannot take the product.',
     tableTitle: 'Products as a table',
+    tasteTitle: 'Our taste so far',
+    tasteHint:
+      'Worked out from our verdicts (A, B … are the people deciding, A is the one asking): what we liked and disliked so far. Where we differ, say what would settle it.',
     tableHint:
       'If you add products or change or fill in values, also answer with this table in exactly this format (same columns, link first; leave unknown values empty). We can then paste it back into our comparison.',
 
@@ -498,7 +501,7 @@ export const en = {
     maxPrice: 'Up to (€)',
     maxPriceHint: 'eBay and Kleinanzeigen search up to this price; the others cannot be told it.',
     withAiHint:
-      'Both copy the comparison: “Copy question” with your question, “Find new products” with a request for up to five more, with links. Paste it into your AI, then its answer below. Works with any subscription.',
+      'Both copy the comparison: “Copy question” with your question, “Find new products” with a request for up to five more, with links. Paste it into your AI, then its answer below. Works with any subscription. Everyone’s 👍 and 👎 go along as A, B …, never with names.',
     openIn: 'Open in',
     openNothing: 'Don’t open',
     copiedOpen: (chat: string) => `Copied – paste it into ${chat}, which opens now.`,
@@ -518,7 +521,7 @@ export const en = {
     startFormat:
       'Answer with these two tables in exactly this format, so we can paste them into our comparison. Priority is one of Must, Important, Wish, Bonus, Exclusion. Rule is a field with its unit in brackets, then <= (at most) or >= (at least), never =, and a number in that unit, such as “Packed length (cm) <= 35”; for a price limit write “Price <= 100”; leave it empty when it cannot be measured. The description explains its own row only. Check every rule against your suggestions: a must rule that none of them meets is too strict, so loosen it or make it important. In the products table, add the fields of the rules as further columns with the same names and units, numbers without units, unknown values empty. Prose before or after the tables is welcome.',
     suggestPrompt:
-      'Suggest up to 5 more products that fit our requirements and budget and are not in our list yet – real models that can be bought now. Search the web if you can, and give the link to each product’s page – never invent a link. Say briefly why each one fits; give only values you are sure of.',
+      'Suggest up to 5 more products that fit our requirements, budget and taste and are not in our list yet – real models that can be bought now. Search the web if you can, and give the link to each product’s page – never invent a link. Say briefly why each one fits; give only values you are sure of.',
     question: 'Your question',
     connectHint: 'Or connect your AI and ask right here:',
     ask: 'Ask question',
@@ -783,6 +786,20 @@ export const en = {
       demo: 'Not in the demo – reading shop pages needs your own account.',
       full: 'This product has 9 pictures, the most it can hold. Remove one first.',
     },
+  },
+  taste: {
+    title: 'Taste so far',
+    hint: 'Worked out from 👍 and 👎 (a star counts as 👍 where you gave no verdict), afresh with every verdict. It needs at least two products you like and two you don’t. A field shows where most of what you like (three in four) lies on one side and most of what you dislike on the other; “3 of 4” says how many. A guess, not a check. “People differ”: two of you lean apart.',
+    added: (label: string) => `Added: ${label}`,
+    of: (n: number, all: number) => `${n} of ${all}`,
+    ofLiked: 'Products liked: how many lie here, of all of them',
+    ofDisliked: 'Products disliked: how many lie here, of all of them',
+    together: 'Together',
+    you: 'You',
+    liked: 'liked',
+    disliked: 'disliked',
+    differs: 'people differ',
+    asWish: 'Add as wish',
   },
   requirements: {
     add: 'Add requirement',

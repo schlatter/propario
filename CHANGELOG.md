@@ -6,6 +6,15 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.32.0 — 2026-12-06
+
+- **Taste so far:** below the requirements, what your 👍 and 👎 say you are looking for, per
+  field: together and for each person, with how many products each lean rests on, and _people
+  differ_ where you lean apart. It follows every verdict; _Add as wish_ turns a lean into a
+  requirement.
+- **Your AI learns your taste:** _Copy question_ and _Find new products_ include everyone's
+  verdicts (as A, B …, never names) and the taste, so suggestions fit what you liked.
+
 ## 0.31.0 — 2026-12-05
 
 - **Earlier tournaments are kept:** _New tournament_ keeps your finished one (the last five), to

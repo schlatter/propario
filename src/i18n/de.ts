@@ -487,6 +487,9 @@ export const de: Messages = {
     products: (n) => `Produkte (${n})`,
     notMet: 'Nicht erfüllt',
     unknown: 'Noch unbekannt',
+    tasteTitle: 'Unser Geschmack bisher',
+    tasteHint:
+      'Aus unseren Urteilen berechnet (A, B … sind die Menschen, die entscheiden; A fragt gerade): was uns bisher gefallen hat und was nicht. Wo wir uns uneinig sind, sag, was es entscheiden würde.',
     tableTitle: 'Produkte als Tabelle',
     linkRule:
       'Schreib jeden Link als vollständige Adresse mit https:// als reinen Text: nicht als Markdown-Link, nicht als Shopnamen oder ein Wort wie „Link“. Ohne die Adresse können wir das Produkt nicht übernehmen.',
@@ -500,7 +503,7 @@ export const de: Messages = {
     maxPrice: 'Bis (€)',
     maxPriceHint: 'eBay und Kleinanzeigen suchen bis zu diesem Preis; den anderen lässt er sich nicht mitgeben.',
     withAiHint:
-      'Beide kopieren den Vergleich: „Frage kopieren“ mit deiner Frage, „Neue Produkte finden“ mit der Bitte um bis zu fünf weitere, mit Links. Füg ihn in deine KI ein und ihre Antwort unten. Klappt mit jedem Abo.',
+      'Beide kopieren den Vergleich: „Frage kopieren“ mit deiner Frage, „Neue Produkte finden“ mit der Bitte um bis zu fünf weitere, mit Links. Füg ihn in deine KI ein und ihre Antwort unten. Klappt mit jedem Abo. Die 👍 und 👎 aller gehen mit, als A, B …, nie mit Namen.',
     openIn: 'Öffnen in',
     openNothing: 'Nicht öffnen',
     copiedOpen: (chat) => `Kopiert – füg es in ${chat} ein, das sich jetzt öffnet.`,
@@ -520,7 +523,7 @@ export const de: Messages = {
     startFormat:
       'Antworte mit diesen zwei Tabellen in genau diesem Format, damit wir sie in unseren Vergleich einfügen können. Priorität ist eins von Muss, Wichtig, Wunsch, Bonus, Ausschluss. Regel ist ein Feld mit Einheit in Klammern, dann <= (höchstens) oder >= (mindestens), nie =, und eine Zahl in dieser Einheit, etwa „Packmaß (cm) <= 35“; für eine Preisgrenze schreib „Preis <= 100“; lass sie leer, wenn es sich nicht messen lässt. Die Beschreibung erklärt nur ihre eigene Zeile. Prüf jede Regel an deinen Vorschlägen: Eine Muss-Regel, die keiner erfüllt, ist zu streng, also lockere sie oder mach sie zu Wichtig. In der Produkttabelle kommen die Felder der Regeln als weitere Spalten dazu, mit denselben Namen und Einheiten, Zahlen ohne Einheit, unbekannte Werte leer. Text vor oder nach den Tabellen ist willkommen.',
     suggestPrompt:
-      'Schlag uns bis zu 5 weitere Produkte vor, die zu unseren Anforderungen und zum Budget passen und noch nicht in unserer Liste sind – echte Modelle, die man jetzt kaufen kann. Such im Web, wenn du kannst, und gib zu jedem Produkt den Link zur Produktseite an – erfinde nie einen Link. Sag kurz, warum jedes passt; gib nur Werte an, bei denen du dir sicher bist.',
+      'Schlag uns bis zu 5 weitere Produkte vor, die zu unseren Anforderungen, zum Budget und zu unserem Geschmack passen und noch nicht in unserer Liste sind – echte Modelle, die man jetzt kaufen kann. Such im Web, wenn du kannst, und gib zu jedem Produkt den Link zur Produktseite an – erfinde nie einen Link. Sag kurz, warum jedes passt; gib nur Werte an, bei denen du dir sicher bist.',
     question: 'Deine Frage',
     connectHint: 'Oder verbinde deine KI und frag direkt hier:',
     ask: 'Frage stellen',
@@ -789,6 +792,20 @@ export const de: Messages = {
       demo: 'Nicht in der Demo – Shopseiten lesen geht nur mit eigenem Konto.',
       full: 'Dieses Produkt hat schon 9 Bilder, mehr passen nicht. Entferne zuerst eins.',
     },
+  },
+  taste: {
+    title: 'Geschmack bisher',
+    hint: 'Aus 👍 und 👎 berechnet (ein Stern zählt als 👍, wo du kein Urteil gegeben hast), bei jedem Urteil neu. Es braucht mindestens zwei Produkte, die gefallen, und zwei, die nicht gefallen. Ein Feld erscheint, wenn das meiste, was gefällt (drei von vier), auf einer Seite liegt und das meiste, was nicht gefällt, auf der anderen; „3 von 4“ sagt, wie viele. Eine Vermutung, keine Prüfung. „Uneinig“: Ihr seht es unterschiedlich.',
+    added: (label) => `Hinzugefügt: ${label}`,
+    of: (n, all) => `${n} von ${all}`,
+    ofLiked: 'Produkte, die gefallen: wie viele hier liegen, von allen',
+    ofDisliked: 'Produkte, die nicht gefallen: wie viele hier liegen, von allen',
+    together: 'Gemeinsam',
+    you: 'Du',
+    liked: 'gefällt',
+    disliked: 'gefällt nicht',
+    differs: 'uneinig',
+    asWish: 'Als Wunsch übernehmen',
   },
   requirements: {
     add: 'Anforderung hinzufügen',

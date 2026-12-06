@@ -3820,6 +3820,94 @@ textarea.cell-input:focus {
 .req-table tr.drop-after td {
   box-shadow: inset 0 -2px 0 var(--focus);
 }
+/* Taste below the requirements (TasteSection.tsx): 👍 and 👎 side by side, a differing field edged in amber.
+   As wide as its content; on a phone it scrolls sideways inside its box. */
+.taste-wrap {
+  position: relative;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.taste-table {
+  width: max-content;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.taste-table td > .muted {
+  color: var(--ink-2);
+}
+.taste-table th,
+.taste-table td {
+  height: 44px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.taste-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.taste-table thead th {
+  height: 40px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.taste-table tbody th {
+  font-weight: 600;
+}
+/* The field stays in view while the table scrolls sideways on a phone. */
+.taste-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.taste-table thead th:first-child {
+  background: var(--surface-2);
+}
+.taste-of {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.taste-table tr.taste-differs th {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.taste-tag {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.taste-lean {
+  display: inline-flex;
+  gap: 12px;
+}
+.taste-lean > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.taste-lean .glyph {
+  width: 14px;
+  height: 14px;
+}
+.taste-like .glyph {
+  color: var(--brand-text);
+}
+.taste-dislike .glyph {
+  color: var(--fail);
+}
+.taste-table td.taste-action {
+  width: 1%;
+  text-align: right;
+}
+.taste-table td.taste-action .btn {
+  min-height: 44px;
+}
 .price-rules {
   display: flex;
   flex-wrap: wrap;
