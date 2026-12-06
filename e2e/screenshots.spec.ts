@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /**
  * The pictures in README.md, docs/ and the website: the built-in demo (invented products only),
@@ -13,11 +13,12 @@ const dir = 'docs/images'
 const desktop = { width: 1440, height: 900 }
 const phone = { width: 390, height: 844 }
 
-async function shoot(page: Page, name: string) {
+async function shoot(page: Page, name: string, only?: Locator) {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     await page.waitForTimeout(300) // let pictures and transitions settle
-    await page.screenshot({ path: `${dir}/${name}-${scheme}.png`, animations: 'disabled', caret: 'hide' })
+    // One part of the page (with its own heading), or the whole window.
+    await (only ?? page).screenshot({ path: `${dir}/${name}-${scheme}.png`, animations: 'disabled', caret: 'hide' })
   }
   await page.emulateMedia({ colorScheme: 'light' })
 }
@@ -44,6 +45,8 @@ test('desktop', async ({ browser }) => {
 
   await page.getByRole('tab', { name: /^Requirements/ }).click()
   await shoot(page, 'requirements')
+  // What the verdicts say, below the overview: Ada and Grace lean apart on the price.
+  await shoot(page, 'taste', page.locator('section[aria-labelledby="taste-title"]'))
 
   await page.getByRole('tab', { name: /^Products/ }).click()
   for (const name of ['Arvika', 'Kanto', 'Linea']) {

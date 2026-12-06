@@ -6,6 +6,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **The demo shows the taste:** Ada and Grace lean apart on the price in the sideboard
+  comparison, so _Taste so far_ has something to show.
+
 ## 0.32.0 — 2026-12-06
 
 - **Taste so far:** below the requirements, what your 👍 and 👎 say you are looking for, per

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Publishes the release that was just merged: switches to main and brings it up to origin/main,
+# Publishes the release that was just merged: tags origin/main as it is on GitHub, from whichever
+# branch or worktree you are in (nothing is switched, and uncommitted work stays as it is). It
 # checks that the version in package.json has no tag yet and a dated CHANGELOG entry, shows the
 # notes, asks, then pushes the annotated tag. The tag runs .github/workflows/release.yml (image
 # and GitHub release); with the GitHub CLI the script waits for it and prints the release.
@@ -13,20 +14,22 @@ fail() {
 }
 
 git fetch --quiet origin main --tags
-[ -z "$(git status --porcelain)" ] || fail "uncommitted changes; commit or stash them first"
-[ "$(git rev-parse --abbrev-ref HEAD)" = main ] || git switch --quiet main
-git merge --quiet --ff-only origin/main 2>/dev/null || fail "main has commits that are not on origin/main; push or drop them first"
+commit=$(git rev-parse origin/main)
+# What is tagged is read from origin/main in a throwaway checkout, never from this working tree.
+tmp=$(mktemp -d)
+trap 'git worktree remove --force "$tmp/main" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+git worktree add --quiet --detach "$tmp/main" "$commit"
 
-tag="v$(node -p 'require("./package.json").version')"
+tag="v$(cd "$tmp/main" && node -p 'require("./package.json").version')"
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then fail "$tag exists already: raise the version in a release pull request first"; fi
 # Fails without a dated "## x.y.z — YYYY-MM-DD" entry, as the release workflow would.
-notes=$(scripts/release-notes.sh "$tag")
+notes=$(cd "$tmp/main" && scripts/release-notes.sh "$tag")
 
-printf 'Release %s from %s\n\n%s\n\n' "$tag" "$(git log -1 --format='%h %s')" "$notes"
+printf 'Release %s from %s\n\n%s\n\n' "$tag" "$(git log -1 --format='%h %s' "$commit")" "$notes"
 read -r -p "Publish $tag? [y/N] " answer
 [ "$answer" = y ] || [ "$answer" = Y ] || fail "nothing published"
 
-git tag -a "$tag" -m "$tag"
+git tag -a "$tag" -m "$tag" "$commit"
 git push origin "$tag"
 echo "$tag pushed: the release workflow builds the image and publishes the release."
 

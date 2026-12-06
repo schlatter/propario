@@ -203,7 +203,9 @@ People scan, they do not read. The interface shows facts; the help explains them
   second one with the same words. Buttons of one bar share one style.
 - Errors say what went wrong and what to do. No blame, no exclamation marks, no jokes in
   error messages.
-- Never claim more than we know: a guess is shown as a guess, missing data as missing.
+- Never claim more than we know: a guess is shown as a guess, missing data as missing. A guess
+  from people's verdicts (the taste) says what it rests on ("3 of 4") and appears only from a
+  minimum of products, so a single product never becomes a preference.
 
 ## Checklist for a change people see
 

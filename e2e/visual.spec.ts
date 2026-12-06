@@ -51,3 +51,15 @@ test('"Find and ask" on a phone', async ({ browser }) => {
   await looks(page, 'phone-find-ai')
   await page.close()
 })
+
+/** No tab of a comparison is wider than a phone: a table scrolls inside its box, the page never sideways. */
+test('no tab of a comparison makes the page wider than a phone', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: phone, locale: 'en-GB', hasTouch: true, isMobile: true })
+  await demo(page)
+  for (const tab of [/^Products/, /^Requirements/, /^Fields/, /^Notes/]) {
+    await page.getByRole('tab', { name: tab }).click()
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), String(tab)).toBeLessThanOrEqual(phone.width)
+  }
+  await page.close()
+})

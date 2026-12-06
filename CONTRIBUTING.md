@@ -165,10 +165,11 @@ for fixes. 1.0 is a deliberate decision, not a count.
 - **Making one:** in a pull request, raise `version` in `package.json`, turn _Unreleased_ into
   the dated entry (`## 0.x.y — YYYY-MM-DD`), and add at most four short lines per language to
   `src/releases.ts` – people see them once after the update. Merge it, then publish it with
-  `scripts/release-tag.sh`, from whichever branch you are on. It switches to `main` and brings it
-  up to `origin/main` (and stops on uncommitted changes or local commits), checks that the
+  `scripts/release-tag.sh`, from whichever branch or worktree you are in. It reads `origin/main`
+  in a throwaway checkout (nothing is switched, local work stays as it is), checks that the
   version has no tag yet and a dated CHANGELOG entry, shows the notes, asks, and pushes the
-  annotated tag `v0.x.y` (only maintainers may push version tags). With the GitHub CLI it waits
+  annotated tag `v0.x.y` (only maintainers may push version tags). If a condition above cannot be
+  met – an outside service not called for real yet – say so before answering _y_. With the GitHub CLI it waits
   for the release run and prints the release's address. GitHub deletes a merged pull request's
   branch; `git fetch --prune` drops it here. An urgent fix may raise the patch version in its own
   pull request: one merge, one command.
