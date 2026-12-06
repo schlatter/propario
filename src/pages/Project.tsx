@@ -350,7 +350,7 @@ export function ProjectPage() {
             starting={start.open}
           />
         )}
-        {tab === 'requirements' && <RequirementsTab data={data} onOpen={(pid) => setParam('product', pid)} />}
+        {tab === 'requirements' && <RequirementsTab data={data} canEdit={role !== 'viewer'} onOpen={(pid) => setParam('product', pid)} />}
         {tab === 'fields' && <FieldsTab data={data} />}
         {tab === 'notes' && <NotesTab project={project} />}
       </div>

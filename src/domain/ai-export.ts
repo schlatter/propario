@@ -4,7 +4,8 @@
  * the notes everyone in the comparison sees – with a request: help to decide (the default), more
  * products to look at, or the person's own question. Nothing leaves Propario
  * by itself; the person pastes it where they choose. Names of people are left out: ratings
- * appear as stars only.
+ * appear as stars only, and each person's verdicts under a letter (A is the one copying), with
+ * the taste they add up to (src/domain/taste.ts), so an AI can suggest what fits it.
  *
  * It ends with the products as a table the AI can answer with: pasted back into "Add or update
  * products" (src/import/merge.ts), its rows update the products they name and add new ones.
@@ -18,6 +19,7 @@ import { displayName, exclusionText, formatValue } from './display.ts'
 import { evaluate, OP_SYMBOL, type Summary } from './requirements.ts'
 import { reviewSummary } from './reviews.ts'
 import { reqTargetFor } from '../import/synonyms.ts'
+import { leanText, rowName, taste, type Lean, type Taste } from './taste.ts'
 
 interface Input {
   project: Project
@@ -26,6 +28,63 @@ interface Input {
   rules: Requirement[]
   propMap: Map<string, PropertyDef>
   summaries: Map<string, Summary>
+  /** The person copying: their verdicts are A's. */
+  me?: string
+}
+
+/** People as letters, A first: names stay in Propario. */
+const letter = (i: number) => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? String(Math.floor(i / 26)) : '')
+
+/**
+ * Who gets which letter: the person copying first (A, even with only neutral verdicts or none),
+ * then everyone with a verdict or star, in the order of the products.
+ */
+export function lettered(products: Product[], me?: string): string[] {
+  const ids = new Set<string>(me ? [me] : [])
+  for (const p of products) {
+    if (p.ownedFrom) continue
+    for (const id of Object.keys(p.votes ?? {})) ids.add(id)
+    for (const [id, on] of Object.entries(p.favorites ?? {})) if (on) ids.add(id)
+  }
+  return [...ids]
+}
+
+/** The products table's verdicts column; src/import/synonyms.ts ignores exactly this header when reading back. */
+export const verdictsColumn = (m: Messages) => `${m.verdict.column} (A, B …)`
+
+/** Each person's verdict and star on one product, by letter: "A: Like ★; B: Dislike". */
+function verdictsOf(p: Product, people: string[], m: Messages): string {
+  return people
+    .map((id, i) => {
+      const v = p.votes?.[id]
+      const parts = [v ? m.verdict.short[v] : '', p.favorites?.[id] !== undefined && isFavorite(p, id) ? '★' : ''].filter(Boolean)
+      return parts.length ? `${letter(i)}: ${parts.join(' ')}` : ''
+    })
+    .filter(Boolean)
+    .join('; ')
+}
+
+/** The taste section: together, then each person's own lean where it differs, then where people part. */
+function tasteLines(t: Taste, people: string[], m: Messages, fmt: Formatters): string[] {
+  if (!t.rows.length) return []
+  const say = (lean: Lean, row: Taste['rows'][number]) => {
+    const x = leanText(lean, row.prop, m, fmt)
+    const of = (s: string) => (s ? ` (${s})` : '')
+    return [x.liked && `${m.taste.liked} ${x.liked}${of(x.likedOf)}`, x.disliked && `${m.taste.disliked} ${x.disliked}${of(x.dislikedOf)}`]
+      .filter(Boolean)
+      .join(', ')
+  }
+  const lines = [`## ${m.ai.tasteTitle}`, '', m.ai.tasteHint, '']
+  for (const row of t.rows) {
+    const parts = [
+      ...(row.together ? [`${t.people.length > 1 ? `${m.taste.together}: ` : ''}${say(row.together, row)}`] : []),
+      ...(t.people.length > 1
+        ? t.people.map((id) => [people.indexOf(id), row.people.get(id)] as const).flatMap(([i, l]) => (l ? [`${letter(i)}: ${say(l, row)}`] : []))
+        : []),
+    ]
+    lines.push(`- ${rowName(row, m)}: ${parts.join(' · ')}${row.differs ? ` (${m.taste.differs})` : ''}`)
+  }
+  return [...lines, '']
 }
 
 export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request = m.ai.prompt): string {
@@ -43,6 +102,9 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
     for (const r of d.rules) lines.push(`- [${m.priority[r.priority]}] ${r.label}${rule(r)}${r.description ? ` – ${r.description}` : ''}`)
     lines.push('')
   }
+  const t = taste(d.products, d.properties, d.me)
+  const people = lettered(d.products, d.me)
+  lines.push(...tasteLines(t, people, m, fmt))
 
   lines.push(`## ${m.ai.products(d.products.length)}`)
   for (const p of d.products) {
@@ -74,6 +136,8 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
     if (reviews.sources) lines.push(`- ${m.review.column}: ${reviews.score}/100 (${m.review.sources(reviews.sources)})`)
     const stars = p.ratings.map((r) => r.stars).filter((x): x is number => x !== null)
     if (stars.length) lines.push(`- ${m.field.ratings}: ${stars.map((x) => `${x}/5`).join(', ')}`)
+    const verdicts = verdictsOf(p, people, m)
+    if (verdicts) lines.push(`- ${m.verdict.column}: ${verdicts}`)
     for (const [label, v] of [
       [m.field.pros, p.pros],
       [m.field.cons, p.cons],
@@ -82,7 +146,7 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
     ] as const)
       if (v.trim()) lines.push(`- ${label}: ${v.trim().replace(/\s*\n\s*/g, ' / ')}`)
   }
-  lines.push('', `## ${m.ai.tableTitle}`, '', `${m.ai.tableHint} ${m.ai.linkRule}`, '', ...productTable(d, m))
+  lines.push('', `## ${m.ai.tableTitle}`, '', `${m.ai.tableHint} ${m.ai.linkRule}`, '', ...productTable(d, m, people))
   return lines.join('\n') + '\n'
 }
 
@@ -142,8 +206,12 @@ const mdCell = (s: string) =>
     .replace(/\s*\n\s*/g, ' / ')
     .trim()
 
-/** The products as a Markdown table; values plain (numbers without unit, dates ISO) so they read back exactly. */
-export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messages): string[] {
+/**
+ * The products as a Markdown table; values plain (numbers without unit, dates ISO) so they read back
+ * exactly. With `t`, a last column holds the verdicts by letter; reading the table back ignores it
+ * (src/import/synonyms.ts), so an AI that keeps it changes nothing.
+ */
+export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messages, people: string[] = []): string[] {
   const own: [string, (p: Product) => string][] = (
     [
       ['url', m.field.url],
@@ -169,7 +237,10 @@ export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messa
       return String(v)
     },
   ])
-  const cols = [...own, ...fields]
+  const verdicts: [string, (p: Product) => string][] = d.products.some((p) => verdictsOf(p, people, m))
+    ? [[verdictsColumn(m), (p) => verdictsOf(p, people, m)]]
+    : []
+  const cols = [...own, ...fields, ...verdicts]
   const row = (cells: string[]) => `| ${cells.map(mdCell).join(' | ')} |`
   return [row(cols.map(([h]) => h)), `|${cols.map(() => ' --- |').join('')}`, ...d.products.map((p) => row(cols.map(([, get]) => get(p))))]
 }

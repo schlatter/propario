@@ -159,6 +159,18 @@ requirement at a glance.
 
 ![Requirements with priorities and automatic checks, and the overview of which product meets which.](images/requirements-light.png)
 
+**Taste so far**, below the requirements, is what your verdicts say you are looking for. Propario works
+it out afresh from every 👍 and 👎 (a star counts as 👍 where you gave no verdict). A number field
+appears once most of what you like (three in four) lies on one side and most of what you dislike
+on the other, such as _👍 ≤ 3 kg (3 of 4) · 👎 ≥ 5 kg (2 of 2)_: one outlier does not hide
+it, and the numbers say how many lie there. A choice or yes/no appears once at least two liked products share a
+value that the disliked ones mostly lack, such as _👍 oak · 👎 white_. It takes at least two
+products you like and two you don't. Deciding together, each person has a column and _Together_ sums
+everyone's verdicts; _people differ_ marks a field you see differently, so you can talk about
+it. A lean is a guess, never a check: _Add as wish_ turns it into a requirement with an
+automatic check, which you can then change like any other; not for the price, whose place is
+the budget, and not where people differ.
+
 ## Deciding
 
 On your own or with others: everyone on a comparison judges for themselves, and Propario brings
@@ -278,6 +290,10 @@ the comparison has none. You see every change before it is saved.
   - a **table** → _Take its table_ shows every change before it is saved;
   - **product links** → tick the ones you want and _Add_; Propario reads each page itself for
     picture, price and dimensions, so these come from the shop, not from the AI.
+
+  The copy also carries everyone's verdicts and the [taste](#requirements) they add up to, so
+  new suggestions fit what you liked. Names stay in Propario: people appear as A, B …, and A is
+  you.
 
   This works with any subscription, ChatGPT Plus or Claude Pro included, and costs nothing extra.
 

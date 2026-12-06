@@ -14,6 +14,7 @@ words for the same things, in their language file (`src/i18n/de.ts`).
 | Recovery key              | `recovery key`              | One-time key to get back in without a passkey.                               |
 | Favourite                 | `favorites`                 | A person's own star on a product (old shared stars: `favorite`).             |
 | Verdict                   | `votes`                     | A person's 👍 · neutral · 👎 on a product.                                   |
+| Taste                     | `taste` (`taste.ts`)        | What the verdicts say, per field: worked out each time, never stored.        |
 | Duel                      | `rankings` (`duel.ts`)      | Two products side by side in a knockout tournament, one per person.          |
 | Find and ask              | `FindAndAsk`                | The panel bottom right: search shops for more products, or ask an AI.        |
 | Bought, Ordered           | `purchase.status`           | `purchased`, `ordered`; the page _Bought_ lists both across comparisons.     |
