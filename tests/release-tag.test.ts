@@ -71,8 +71,10 @@ describe('release-tag', () => {
 
   it('tags the commit of origin/main, not this branch', () => {
     // With the GitHub CLI installed the script then asks GitHub about a run; origin here is a local repository, so that part may fail.
-    spawnSync('bash', ['scripts/release-tag.sh'], { cwd: work, input: 'y\n', encoding: 'utf8' })
-    expect(git(work, 'ls-remote', '--tags', 'origin')).toContain('refs/tags/v0.18.0')
+    // An annotated tag needs an identity, which a CI machine does not have.
+    const who = { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' }
+    const run = spawnSync('bash', ['scripts/release-tag.sh'], { cwd: work, input: 'y\n', encoding: 'utf8', env: { ...process.env, ...who } })
+    expect(git(work, 'ls-remote', '--tags', 'origin'), run.stderr).toContain('refs/tags/v0.18.0')
     expect(git(work, 'rev-parse', 'v0.18.0^{commit}')).toBe(git(work, 'rev-parse', 'origin/main'))
     expect(git(work, 'rev-parse', 'v0.18.0^{commit}')).not.toBe(git(work, 'rev-parse', 'HEAD'))
   })
