@@ -53,6 +53,11 @@ table. A rule names a field with its unit in brackets, a
 comparison and a number; it checks the field of that name, or a new number field, and `Price`
 checks the price. Without a rule, a limit and a number in the requirement's words do the same.
 
+**Columns only the export needs** (such as the verdicts column of _Copy question_, `Verdicts (A, B …)`)
+carry a name no workbook uses by itself, and the import ignores exactly that header
+(`src/import/synonyms.ts`, `ignore`): a person's own column called _Verdicts_ stays a field.
+Every such column has a test for the way back (`tests/ai-export.test.ts`).
+
 ## Known limits
 
 - Cells that Excel stored as dates by mistake (e.g. `5.4` typed into a date-formatted cell) arrive

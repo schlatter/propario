@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * scripts/release-tag.sh starts from the current main by itself, and never from changes that
- * are not on origin. Answered "n", it publishes nothing.
+ * scripts/release-tag.sh tags origin/main as it is on GitHub, whichever branch or worktree it is
+ * run from, and never anything that is not on origin. Answered "n", it publishes nothing.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -48,25 +48,37 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('release-tag', () => {
-  it('switches to main and brings it up to origin/main before it asks', () => {
+  it('reads origin/main, asks, and touches neither the branch nor the working tree', () => {
+    writeFileSync(join(work, 'draft.txt'), 'not committed\n')
     expect(release()).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing published') })
-    expect(git(work, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main')
-    expect(git(work, 'rev-parse', 'HEAD')).toBe(git(work, 'rev-parse', 'origin/main'))
+    expect(git(work, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('feature')
+    expect(git(work, 'status', '--porcelain')).toBe('?? draft.txt')
+    expect(git(work, 'worktree', 'list')).not.toContain('detached')
     expect(git(work, 'tag')).toBe('')
   })
 
-  it('leaves uncommitted changes and their branch alone', () => {
-    writeFileSync(join(work, 'draft.txt'), 'not committed\n')
-    expect(release()).toMatchObject({ status: 1, stderr: expect.stringContaining('uncommitted changes') })
-    expect(git(work, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('feature')
-  })
-
-  it('refuses a main with commits that origin/main lacks', () => {
+  it('works while main is checked out in another worktree, and ignores local commits on main', () => {
     git(work, 'switch', '-q', 'main')
     writeFileSync(join(work, 'local.txt'), 'only here\n')
     git(work, 'add', '.')
     git(work, 'commit', '-q', '-m', 'local only')
-    expect(release()).toMatchObject({ status: 1, stderr: expect.stringContaining('not on origin/main') })
-    expect(git(work, 'tag')).toBe('')
+    git(work, 'worktree', 'add', '-q', join(dir, 'other'), '-b', 'other')
+    const run = spawnSync('bash', ['scripts/release-tag.sh'], { cwd: join(dir, 'other'), input: 'n\n', encoding: 'utf8' })
+    expect(run.stdout).toContain('Release v0.18.0 from')
+    expect(run.stdout).toContain('duels for three')
+    expect(run.stderr).toContain('nothing published')
+  })
+
+  it('tags the commit of origin/main, not this branch', () => {
+    // With the GitHub CLI installed the script then asks GitHub about a run; origin here is a local repository, so that part may fail.
+    spawnSync('bash', ['scripts/release-tag.sh'], { cwd: work, input: 'y\n', encoding: 'utf8' })
+    expect(git(work, 'ls-remote', '--tags', 'origin')).toContain('refs/tags/v0.18.0')
+    expect(git(work, 'rev-parse', 'v0.18.0^{commit}')).toBe(git(work, 'rev-parse', 'origin/main'))
+    expect(git(work, 'rev-parse', 'v0.18.0^{commit}')).not.toBe(git(work, 'rev-parse', 'HEAD'))
+  })
+
+  it('refuses a version that is tagged already', () => {
+    git(work, 'tag', '-a', 'v0.18.0', '-m', 'v0.18.0', 'origin/main')
+    expect(release()).toMatchObject({ status: 1, stderr: expect.stringContaining('exists already') })
   })
 })

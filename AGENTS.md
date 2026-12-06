@@ -30,7 +30,9 @@ by it.
    name it first. AI may only produce what a person could also enter by hand (a query, a table
    of products, a text); that goes through the same parser, preview and checks, and never
    decides, saves or fetches by itself. People bring their own AI (local preferred); it gets
-   only what the feature needs, and only when they ask.
+   only what the feature needs, and only when they ask. What goes to it is said where it is sent
+   (the panel, not only the guide), above all what other people on the comparison said: as
+   letters, never as names.
 
 ## Never
 
@@ -68,13 +70,19 @@ npm run verify       # format check, types, unit + integration tests, e2e story 
 ```
 
 Changes to who may see or change what need a test in `server/access.test.ts`. UI changes are
-looked at in a browser at 390 px and desktop width, light and dark, English and German. For
+looked at in a browser at 390 px and desktop width, light and dark, English and German; the page
+must not grow wider than the screen (`e2e/visual.spec.ts` measures it for every tab). A new
+screen or change people see goes to the `ux-reviewer`, new or changed logic that derives a result
+from people's data (`src/domain/`, `src/shared/`, `src/import/`, exports) to the `logic-reviewer`,
+one that touches what the security reviewer covers to the `security-reviewer`: **before** it is
+called done, in parallel, with the intent and the rules stated (thresholds, what must never
+happen). Whatever the demo cannot show is not looked at: give the demo the data first. For
 container changes: `docker build .`. A change users notice gets a line under _Unreleased_ in
 `CHANGELOG.md`. A release follows a feature, not the calendar: when something users notice is
 complete and verified – tried in a browser, outside services called for real at least once – it
 ships; what is finished at the same time ships together. Fixes for bugs and security ship at once
 as a patch. Docs, tests and refactoring alone are no release. A release raises `version` in `package.json`, dates its
 CHANGELOG entry, adds at most four lines per language to `src/releases.ts`, is merged as a pull
-request; `scripts/release-tag.sh` then updates `main`, pushes its annotated tag, which
+request; `scripts/release-tag.sh` then tags `origin/main` and pushes the annotated tag, which
 publishes image and release (`.github/workflows/release.yml`). See "Releases" in
 `CONTRIBUTING.md`. Commit only when asked.

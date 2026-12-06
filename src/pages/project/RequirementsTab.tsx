@@ -196,8 +196,9 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
         </p>
       )}
       {requirements.length === 0 && <p className="muted">{m.requirements.empty}</p>}
-      <TasteSection data={data} canEdit={canEdit} />
       {data.products.length > 0 && data.checkable.length > 0 && <Matrix data={data} onOpen={onOpen} />}
+      {/* After the overview: requirements and their overview stay together, what the verdicts say comes last. */}
+      <TasteSection data={data} canEdit={canEdit} />
     </div>
   )
 }

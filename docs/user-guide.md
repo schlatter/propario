@@ -171,6 +171,8 @@ it. A lean is a guess, never a check: _Add as wish_ turns it into a requirement 
 automatic check, which you can then change like any other; not for the price, whose place is
 the budget, and not where people differ.
 
+![Taste so far: what Ada and Grace like and dislike, field by field, and where they lean apart.](images/taste-light.png)
+
 ## Deciding
 
 On your own or with others: everyone on a comparison judges for themselves, and Propario brings

@@ -3831,6 +3831,7 @@ textarea.cell-input:focus {
 }
 .taste-table {
   width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
