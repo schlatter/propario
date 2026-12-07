@@ -1726,6 +1726,8 @@ textarea.cell-editor {
   background: var(--surface);
 }
 table.matrix {
+  /* Fills its box; with many products it grows wider and scrolls. */
+  min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 13px;
