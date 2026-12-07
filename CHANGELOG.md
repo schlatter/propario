@@ -6,6 +6,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.32.1 — 2026-12-07
+
+- **The overview of requirements** fills its box instead of stopping halfway.
 - **The demo shows the taste:** Ada and Grace lean apart on the price in the sideboard
   comparison, so _Taste so far_ has something to show.
 

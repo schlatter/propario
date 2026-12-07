@@ -44,4 +44,13 @@ describe('supply chain', () => {
     expect(blocks.map((b) => b.match(/package-ecosystem: (\S+)/)?.[1]).sort()).toEqual(['docker', 'github-actions', 'npm'])
     for (const block of blocks) expect(Number(block.match(/default-days: (\d+)/)?.[1]), block).toBeGreaterThanOrEqual(7)
   })
+
+  it('merges by itself only Dependabot’s npm minor and patch updates, running nothing from them', () => {
+    const flow = read('.github/workflows/dependabot-automerge.yml')
+    expect(flow).toContain("github.event.pull_request.user.login == 'dependabot[bot]'")
+    expect(flow).toContain("startsWith(github.head_ref, 'dependabot/npm_and_yarn/minor-and-patch-')")
+    // --auto waits for the ruleset's required checks; without it the merge would not.
+    expect(flow).toContain('gh pr merge --auto --squash')
+    expect(flow).not.toMatch(/uses:|pull_request_target/)
+  })
 })

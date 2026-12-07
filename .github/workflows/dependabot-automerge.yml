@@ -1,0 +1,26 @@
+# Merges Dependabot's npm minor and patch updates by itself, once every required check is green
+# (the ruleset on main). Each version was out for a week before it is proposed (dependabot.yml).
+# Major versions, GitHub Actions and the base image stay a person's decision.
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    name: Merge npm minor and patch updates when green
+    # Only Dependabot's own branch and only while Dependabot itself pushed to it.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' &&
+      startsWith(github.head_ref, 'dependabot/npm_and_yarn/minor-and-patch-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # No checkout and no third-party action: nothing from the pull request runs with this token.
+      - run: gh pr merge --auto --squash "$PR"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
