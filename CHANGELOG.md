@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **The pictures menu in the large view:** opened large, a picture can be updated, added,
+  removed, made the main picture or set for 3D right there, without closing the view first.
 - **Much more from a shop page, without AI:** size and weight are now also read from lines in the
   description ("Maße (B x H x T): …", "Product weight: …"), and material, colour and other
   "Label: value" lines fill the fields your comparison has. Variant pickers are no longer taken

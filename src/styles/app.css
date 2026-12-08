@@ -4156,11 +4156,41 @@ dialog.gallery::backdrop {
 .gallery-nav.next {
   right: 10px;
 }
-.gallery-strip {
+.gallery-foot {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+}
+.gallery-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
   overflow-x: auto;
+}
+/* The pictures menu from the details, for the picture shown; its list keeps the page's colours. */
+.gallery-menu {
+  flex: none;
+  margin-left: auto;
+}
+.gallery .menu-list {
+  color: var(--ink);
+}
+.gallery-notes {
+  /* On the always dark gallery: the dark theme's red for a failed picture job. */
+  --fail: #ff8379;
+  padding: 8px 16px 0;
+}
+.gallery-notes p {
+  margin: 0 0 8px;
+}
+/* On a touch screen the menu and its items are full touch targets. */
+@media (pointer: coarse) {
+  .gallery-foot .btn,
+  .gallery .menu-list > button {
+    min-height: 44px;
+  }
 }
 .gallery-thumb {
   position: relative;
