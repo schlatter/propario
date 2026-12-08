@@ -2,7 +2,7 @@ import { inUse } from '../../domain/purchase'
 import { useLoadImages } from './useLoadImages'
 import { ExportChoice } from '../../ui/ExportChoice'
 import { exportComparison } from '../../hooks'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { deleteProduct, reorder, setProductValue, updateProduct, updateProject } from '../../db/repo'
 import { STATUSES, type Product, type PropertyDef, type Requirement, type Status, type TableView } from '../../db/types'
@@ -615,6 +615,31 @@ export function ProductTable({
 
   const allSelected = rows.length > 0 && rows.every((r) => selection.has(r.id))
 
+  // ---- selecting rows, as lists on a computer do ----
+  /** The row picked last: where a range starts. */
+  const anchor = useRef('')
+  /** Switches one row; with `range`, every row shown from the anchor to it follows the same way. */
+  const pick = (id: string, range: boolean) => {
+    const to = rows.findIndex((r) => r.id === id)
+    const from = range && selection.size ? rows.findIndex((r) => r.id === anchor.current) : -1
+    const on = !selection.has(id)
+    const next = new Set(selection)
+    // Only rows on screen: a filtered-out product is never selected by a range.
+    for (const r of from < 0 ? [rows[to]] : rows.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+      if (on) next.add(r.id)
+      else next.delete(r.id)
+    }
+    anchor.current = id
+    setSelection(next)
+  }
+  /** Ctrl, ⌘ or Shift on a row selects it instead of what is under the pointer. Links keep their
+   *  own meaning (new tab or window), and so do fields being typed in and the checkbox itself. */
+  const picksRow = (e: MouseEvent<HTMLTableRowElement>) => {
+    const target = e.target as Element
+    // An open menu is a choice of its own; what is rendered outside the row only bubbles through it.
+    return (e.ctrlKey || e.metaKey || e.shiftKey) && e.currentTarget.contains(target) && !target.closest('a, input, textarea, select, .menu-list')
+  }
+
   // ---- moving rows (drag the handle, or arrow keys on it) ----
   // The table order is the stored order; while a column sorts the table, rows cannot be moved.
   const canMove = !sorting || sorting.column === 'manual'
@@ -833,7 +858,10 @@ export function ProductTable({
                       type="checkbox"
                       aria-label={m.project.selectToCompare}
                       checked={allSelected}
-                      onChange={() => setSelection(allSelected ? new Set() : new Set(rows.map((r) => r.id)))}
+                      onChange={() => {
+                        anchor.current = ''
+                        setSelection(allSelected ? new Set() : new Set(rows.map((r) => r.id)))
+                      }}
                     />
                   </span>
                 </th>
@@ -907,7 +935,21 @@ export function ProductTable({
                   .filter(Boolean)
                   .join(' ')
                 return (
-                  <tr key={p.id} className={cls} data-id={p.id}>
+                  <tr
+                    key={p.id}
+                    className={cls}
+                    data-id={p.id}
+                    // Shift-click would otherwise highlight the text in between.
+                    onMouseDown={(e) => {
+                      if (picksRow(e)) e.preventDefault()
+                    }}
+                    onClickCapture={(e) => {
+                      if (!picksRow(e)) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      pick(p.id, e.shiftKey)
+                    }}
+                  >
                     <td className="sticky col-sel">
                       <span className="cell-sel">
                         <button
@@ -939,12 +981,7 @@ export function ProductTable({
                           type="checkbox"
                           aria-label={`${m.project.selectRow}: ${displayName(p, m)}`}
                           checked={selection.has(p.id)}
-                          onChange={() => {
-                            const next = new Set(selection)
-                            if (next.has(p.id)) next.delete(p.id)
-                            else next.add(p.id)
-                            setSelection(next)
-                          }}
+                          onChange={(e) => pick(p.id, (e.nativeEvent as globalThis.MouseEvent).shiftKey)}
                         />
                       </span>
                     </td>
