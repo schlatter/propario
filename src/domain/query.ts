@@ -15,7 +15,7 @@
  *
  * Hand-written parser, no eval, length-limited. Pure: the table supplies the fields.
  */
-import { parseBoolean, parseDate, parseNumber } from './values.ts'
+import { eitherNumber, parseBoolean, parseDate, parseNumber, type Decimal } from './values.ts'
 
 export type FieldKind = 'number' | 'text' | 'boolean' | 'date'
 
@@ -24,6 +24,8 @@ export interface QueryField {
   names: string[]
   kind: FieldKind
   get: (product: never) => unknown
+  /** A price: "1.279" is read as `parsePrice` does. */
+  money?: boolean
   /** Words that stand for a stored value ("ausgeschlossen" → "excluded"). */
   aliases?: Record<string, string>
 }
@@ -98,7 +100,11 @@ function tokenize(src: string): Token[] {
 }
 
 /** Compiles a query; `test` then says whether a product matches. An empty query matches all. */
-export function compileQuery<P>(src: string, fields: QueryField[]): { ok: true; test: (p: P) => boolean } | { ok: false; error: QueryError } {
+export function compileQuery<P>(
+  src: string,
+  fields: QueryField[],
+  decimal: Decimal = '.',
+): { ok: true; test: (p: P) => boolean } | { ok: false; error: QueryError } {
   if (src.length > MAX) return { ok: false, error: { code: 'too-long', at: MAX, text: '' } }
   if (!src.trim()) return { ok: true, test: () => true }
   try {
@@ -173,7 +179,7 @@ export function compileQuery<P>(src: string, fields: QueryField[]): { ok: true; 
       if (!v || (v.type !== 'word' && v.type !== 'string') || (v.type === 'word' && kw(v))) return fail(v ? 'unexpected' : 'end', v)
       pos++
       const op = opTok.text as Op
-      const value = coerce(field, op, v.text)
+      const value = coerce(field, op, v.text, decimal)
       if (value === null) fail('bad-value', v)
       return { field, op, value }
     }
@@ -194,13 +200,12 @@ export function findField(fields: QueryField[], name: string): QueryField | unde
   return fields.find((f) => f.names.some((x) => norm(x) === n))
 }
 
-function coerce(field: QueryField, op: Op, raw: string): unknown {
+function coerce(field: QueryField, op: Op, raw: string, decimal: Decimal): unknown {
   const kind = field.kind
   const alias = field.aliases?.[norm(raw)]
   if (alias !== undefined) return alias
   if (op === '~' || op === '!~') return raw.toLowerCase()
-  // "1.200" is a thousand and two hundred in German, not 1.2.
-  if (kind === 'number') return parseNumber(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw) ? raw.replace(/\./g, '') : raw)
+  if (kind === 'number') return parseNumber(raw, field.money ? 'money' : decimal)
   if (kind === 'boolean') return parseBoolean(raw)
   if (kind === 'date') return parseDate(raw)
   return raw.toLowerCase()
@@ -223,7 +228,7 @@ function evaluate(n: Node, p: unknown): boolean {
     return n.op === '~' ? has : !has
   }
   let a: unknown = v
-  if (n.field.kind === 'number') a = typeof v === 'number' ? v : parseNumber(v)
+  if (n.field.kind === 'number') a = typeof v === 'number' ? v : eitherNumber(v)
   else if (n.field.kind === 'boolean') a = typeof v === 'boolean' ? v : parseBoolean(v)
   else if (n.field.kind === 'date') a = String(v).slice(0, 10)
   else a = String(v).toLowerCase()

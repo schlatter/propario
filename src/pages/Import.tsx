@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { written } from '../domain/values'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../db/db'
@@ -320,7 +321,7 @@ function SheetEditor({
   people: string[]
   existingNames: Set<string>
 }) {
-  const { m } = useI18n()
+  const { m, fmt } = useI18n()
   const grid = draft.grids[sheet.sheetName]
   const preview = useMemo(() => (sheet.kind === 'products' ? previewProducts(draft, sheet) : []), [draft, sheet])
   const productSheets = draft.sheets.filter((s) => s.kind === 'products')
@@ -589,7 +590,10 @@ function SheetEditor({
                     <td className="small" style={{ whiteSpace: 'nowrap' }}>
                       {r.condition && (
                         <span className="pill pass">
-                          {r.condition.propertyName ?? m.field.price} {OP_SYMBOL[r.condition.op]} {r.condition.value}
+                          {r.condition.propertyName ?? m.field.price} {OP_SYMBOL[r.condition.op]}{' '}
+                          {r.condition.propertyName === null && typeof r.condition.value === 'number'
+                            ? fmt.money(r.condition.value)
+                            : written(r.condition.value, fmt.decimal)}
                         </span>
                       )}
                     </td>
@@ -627,7 +631,7 @@ function SheetEditor({
                 {preview.slice(0, 60).map((p, i) => (
                   <tr key={i}>
                     <td>{p.name}</td>
-                    <td className="num">{p.price}</td>
+                    <td className="num">{typeof p.price === 'number' ? fmt.money(p.price) : p.price}</td>
                     <td>
                       {p.candidate === 'excluded' ? (
                         <span className="pill excl">{m.candidate.excluded}</span>

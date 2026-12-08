@@ -3,11 +3,24 @@
  * project bundles (commit). Hand-maintained sheets differ, so every decision
  * made here is shown in the import wizard and can be corrected there.
  */
+import { activeDecimal } from '../i18n/active'
 import * as XLSX from 'xlsx'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../db/factories'
 import type { Condition, ConditionOp, Priority, Product, PropertyDef, PropertyType } from '../db/types'
 import type { ProjectBundle } from '../db/repo'
-import { coerceValue, dateToIso, looksLikeUrl, normalizeUrl, parseBoolean, parseDate, parseLeadingNumber, parseNumber } from '../domain/values'
+import {
+  coerceValue,
+  dateToIso,
+  looksLikeUrl,
+  normalizeUrl,
+  parseBoolean,
+  parseDate,
+  parseLeadingNumber,
+  parseNumber,
+  parsePrice,
+  toCents,
+  AMOUNT,
+} from '../domain/values'
 import { normalizeGtin } from '../shared/product-facts.ts'
 import { GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory } from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
@@ -449,16 +462,16 @@ export function rowToProduct(row: (Cell | null)[], draft: SheetDraft, projectId:
         p[col.target] = appendText(p[col.target], text)
         break
       case 'price': {
-        const n = typeof cell.v === 'number' ? cell.v : parseNumber(text)
+        const n = typeof cell.v === 'number' ? toCents(cell.v) : parsePrice(text)
         if (n !== null) p.price = n
         else {
-          p.price = parseLeadingNumber(text)
+          p.price = parseLeadingNumber(text, true)
           p.priceNote = text
         }
         break
       }
       case 'purchasePrice': {
-        const n = typeof cell.v === 'number' ? cell.v : parseNumber(text)
+        const n = typeof cell.v === 'number' ? toCents(cell.v) : parsePrice(text)
         if (n !== null) p.purchase.price = n
         else keep()
         if (p.purchase.status === 'none') p.purchase.status = 'purchased'
@@ -517,7 +530,7 @@ export function rowToProduct(row: (Cell | null)[], draft: SheetDraft, projectId:
         const id = propIds.get(col.index)
         if (!id) break
         const raw = cell.v instanceof Date ? cell.v : typeof cell.v === 'number' || typeof cell.v === 'boolean' ? cell.v : text
-        const coerced = coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw)
+        const coerced = coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw, activeDecimal())
         if (coerced.value !== null) p.values[id] = coerced.value
         break
       }
@@ -539,7 +552,7 @@ function candidateFor(text: string): Product['candidate'] | null {
 
 export interface PreviewRow {
   name: string
-  price: string
+  price: string | number | null
   url: string
   candidate: Product['candidate']
   favorite: boolean
@@ -554,7 +567,7 @@ export function previewProducts(wb: WorkbookDraft, draft: SheetDraft): PreviewRo
     const p = rowToProduct(grid[r], draft, 'preview', propIds)
     return {
       name: [p.brand, p.model].filter(Boolean).join(' ') || '—',
-      price: p.priceNote || (p.price !== null ? String(p.price) : ''),
+      price: p.priceNote || p.price,
       url: p.url,
       candidate: p.candidate,
       favorite: p.favorite === true,
@@ -611,7 +624,7 @@ export function parseRuleText(rule: string): DraftCondition | null {
   if (bool !== null && (m[2] === '=' || m[2] === '≠') && !/^\d/.test(m[3])) {
     return { propertyName: name, op: bool === (m[2] === '=') ? 'isTrue' : 'isFalse', value: '' }
   }
-  const n = parseNumber(m[3])
+  const n = parseNumber(m[3], isPrice ? 'money' : activeDecimal())
   return { propertyName: isPrice ? null : name, op: ops[m[2]], value: n ?? m[3].trim() }
 }
 
@@ -700,10 +713,10 @@ function requirementFromRow(texts: string[], category: string): DraftRequirement
   if (prio && !rest.length) return null
 
   if (texts.length === 1 && AMOUNT_ONLY.test(first)) {
-    return newReq(category, 'Budget', first, 'important', { propertyName: null, op: 'lte', value: parseNumber(first.replace(/^max\.?\s*/i, ''))! })
+    return newReq(category, 'Budget', first, 'important', { propertyName: null, op: 'lte', value: parsePrice(first.replace(/^max\.?\s*/i, ''))! })
   }
   if (BUDGET_LABEL.test(first) && rest.length) {
-    const n = parseNumber(rest[0])
+    const n = parsePrice(rest[0])
     if (n !== null) return newReq(category, first.replace(/:$/, ''), rest.join(' · '), 'important', { propertyName: null, op: 'lte', value: n })
   }
   return newReq(category, first.replace(/:$/, '').trim(), rest.join(' · '), 'important')
@@ -726,14 +739,18 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
           ? 'gte'
           : null
   if (!op) return null
-  const m = text.match(/(\d+(?:[.,]\d+)?)\s*(cm|mm|m|kg|g|l|w|€|eur|zoll|"|gb|tb|h|db)?/i)
-  if (!m) return null
-  const value = parseNumber(m[1])
+  const amount = text.match(AMOUNT)
+  if (!amount) return null
+  const value = parseNumber(amount[0], activeDecimal())
   if (value === null) return null
 
   const tokens = nameTokens(req.label)
   if (!tokens.length) return null
-  if (tokens.some((t) => /^(preis|budget|price|kosten)/.test(t))) return { propertyName: null, op, value }
+  if (tokens.some((t) => /^(preis|budget|price|kosten)/.test(t))) {
+    // The whole amount, "1.279,90" included.
+    const price = parsePrice(amount[0])
+    return price === null ? null : { propertyName: null, op, value: price }
+  }
 
   const candidates = columns
     .filter((c) => c.target === 'property' && c.propertyType === 'number')

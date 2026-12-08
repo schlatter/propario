@@ -1,4 +1,5 @@
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { parseNumber, plainNumber } from '../../domain/values'
 import { updateProduct } from '../../db/repo'
 import { MAX_PARTS, type Product, type ShapePart } from '../../db/types'
 import { addPart, formFromProfiles, moveCut, profileSteps, removePart, splitAt } from '../../domain/form'
@@ -156,12 +157,14 @@ export function ShapeEditor({
 
 /** A number in cm, taken over as soon as it is one between 1 and `max`; while typing anything may stand there. */
 function NumberField({ label, value, max, onCommit }: { label: string; value: number; max: number; onCommit: (n: number) => void }) {
-  const shown = String(Math.round(value * 10) / 10)
+  const { fmt } = useI18n()
+  const rounded = Math.round(value * 10) / 10
+  const shown = plainNumber(rounded, fmt.decimal)
   const [text, setText] = useState(shown)
   // A change from outside (a moved cut, a drawing read) shows at once.
-  useEffect(() => setText((t) => (Number(t.replace(',', '.')) === Math.round(value * 10) / 10 ? t : shown)), [shown, value])
-  const n = Number(text.replace(',', '.'))
-  const ok = text.trim() !== '' && Number.isFinite(n) && n >= 1 && n <= max + 0.001
+  useEffect(() => setText((t) => (parseNumber(t, fmt.decimal) === rounded ? t : shown)), [shown, rounded, fmt.decimal])
+  const n = parseNumber(text, fmt.decimal)
+  const ok = n !== null && n >= 1 && n <= max + 0.001
   return (
     <label>
       <span>{label}</span>
@@ -173,8 +176,8 @@ function NumberField({ label, value, max, onCommit }: { label: string; value: nu
         aria-invalid={!ok}
         onChange={(e) => {
           setText(e.target.value)
-          const v = Number(e.target.value.replace(',', '.'))
-          if (e.target.value.trim() !== '' && Number.isFinite(v) && v >= 1 && v <= max + 0.001) onCommit(v)
+          const v = parseNumber(e.target.value, fmt.decimal)
+          if (v !== null && v >= 1 && v <= max + 0.001) onCommit(v)
         }}
         onBlur={() => setText(shown)}
       />

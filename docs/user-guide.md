@@ -293,8 +293,9 @@ the comparison has none. You see every change before it is saved.
   links. Choose ChatGPT or Claude under _Open in_ once, and copying opens it too. Then paste its
   answer into _Its answer_:
   - a **table** → _Take its table_ shows every change before it is saved;
-  - **product links** → tick the ones you want and _Add_; Propario reads each page itself for
-    picture, price and dimensions, so these come from the shop, not from the AI.
+  - **product links**, when it has no table of products → tick the ones you want and _Add_;
+    Propario reads each page itself for picture, price and dimensions, so these come from the
+    shop, not from the AI.
 
   The copy also carries everyone's verdicts and the [taste](#requirements) they add up to, so
   new suggestions fit what you liked. Names stay in Propario: people appear as A, B …, and A is
@@ -303,8 +304,8 @@ the comparison has none. You see every change before it is saved.
   This works with any subscription, ChatGPT Plus or Claude Pro included, and costs nothing extra.
 
 - **With your AI connected** (Settings → _Your AI_): _Ask question_ and _Find new products_ ask it
-  right here – finding new products lets it search the web. The answer appears in the panel; if it
-  has a table, _Add or update products_ shows every change before it is saved. Nothing is sent
+  right here – finding new products lets it search the web. The answer appears in the panel; take its
+  table or links as above. Nothing is sent
   until you press one of the buttons.
 - To pick out products by their values – less than 40 cm deep, under €800 – the table's
   **Advanced** filter answers at once, without AI.
@@ -338,12 +339,28 @@ Your comparisons are stored on the server. Under **Backup**:
 
 Propario installs as an app: on Android choose **Install app**, on iPhone **Share → Add to Home
 Screen**. Installed, a product link shared from a shop app can go straight into a comparison:
-**Share → Propario**, then pick the comparison.
+**Share → Propario**, then pick the comparison. The title that comes with it names the product
+when the shop page does not.
 
 On a phone the table keeps the product column narrow and runs from edge to edge, so more fields
 stay in view; the quick filters fold behind the filter button next to the filter field.
 
 <img src="images/phone-details-light.png" width="280" alt="A product's details on a phone: its picture, price, dimensions and fields.">
+
+## Add from any shop page
+
+A share only carries the link. The **Add to Propario** bookmark has your own browser read the
+product page you are on: price, picture and data sheet, also from a shop that refuses your server
+or shows it a captcha. Get it under **Settings → Add from any shop page**:
+
+- **Computer:** drag _Add to Propario_ to the bookmarks bar.
+- **Phone:** select **Copy bookmark address**, save any page as a bookmark, edit it, name it _Add to Propario_ and
+  paste what you copied as its address. On a product page, type the name into the address bar and
+  tap the bookmark. Not every phone browser runs such bookmarks.
+
+On a product page, click it and pick the comparison. Only empty fields are filled; a product that
+is already there gets what it is still missing. The bookmark sends only the page's product parts,
+to your Propario and nowhere else; your server then copies the pictures from the shop.
 
 ## When something does not work
 

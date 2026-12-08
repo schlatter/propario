@@ -15,7 +15,7 @@ import { useSession } from '../../session'
 import { places } from '../../domain/duel'
 import { Medal } from '../../ui/Medal'
 import { reviewSummary } from '../../domain/reviews'
-import { coerceValue, daysSince, hostOf, isTyped, parseNumber, safeHref, STALE_DAYS } from '../../domain/values'
+import { coerceValue, daysSince, hostOf, isTyped, parsePrice, safeHref, STALE_DAYS, written } from '../../domain/values'
 import { useI18n, type Formatters } from '../../i18n'
 import type { Messages } from '../../i18n/en'
 import { applyProductPage, productImage, readProductPage } from '../../images'
@@ -126,7 +126,7 @@ export function ProductTable({
   const me = session.state.status === 'signed-in' ? session.state.user.name : ''
   const meId = session.state.status === 'signed-in' ? session.state.user.id : ''
   const fields = useMemo(() => queryFields(properties, (p) => data.summaries.get(p.id), me, meId), [properties, data.summaries, me, meId])
-  const compiled = useMemo(() => compileQuery<Product>(query, fields), [query, fields])
+  const compiled = useMemo(() => compileQuery<Product>(query, fields, fmt.decimal), [query, fields, fmt.decimal])
   /** Columns filtered by their requirements' verdict (the values themselves stay as they are). */
   const [reqFilter, setReqFilter] = useState<Record<string, 'pass' | 'fail'>>({})
   /** How many filters narrow the table now (shown on the folded filter button). */
@@ -275,10 +275,10 @@ export function ProductTable({
             <EditableCell
               kind="number"
               label={m.field.price}
-              value={p.price !== null ? String(p.price) : ''}
+              value={fmt.amount(p.price)}
               spoken={[p.price !== null ? fmt.money(p.price) : p.priceNote, stale ? m.product.priceStale : '', note?.text ?? ''].filter(Boolean).join(' ')}
               onCommit={(v) => {
-                const n = parseNumber(v)
+                const n = parsePrice(v)
                 void updateProduct(p, n === null && v.trim() ? { price: null, priceNote: v.trim() } : { price: n })
               }}
               display={
@@ -603,7 +603,7 @@ export function ProductTable({
 
   /** "≤ 40" for the header of a column with requirement rules. */
   const ruleLabel = (reqs: Requirement[]) =>
-    reqs.map((r) => `${OP_SYMBOL[r.condition!.op]}${r.condition!.value !== undefined ? ` ${r.condition!.value}` : ''}`).join(' · ')
+    reqs.map((r) => `${OP_SYMBOL[r.condition!.op]}${r.condition!.value !== undefined ? ` ${written(r.condition!.value, fmt.decimal)}` : ''}`).join(' · ')
   const cycleFilter = (col: string) =>
     setReqFilter((f) => {
       const next = { ...f }
@@ -1328,7 +1328,7 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
   const v = product.values[prop.id]
   const typed = v === undefined || isTyped(prop, v)
   const commit = (text: string) => {
-    const c = coerceValue(prop.type, text)
+    const c = coerceValue(prop.type, text, fmt.decimal)
     void setProductValue(product, prop.id, c.value)
   }
   if (prop.type === 'boolean' && typed) {
@@ -1388,7 +1388,7 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
     <EditableCell
       kind={typed ? kind : 'text'}
       label={prop.name}
-      value={v === undefined || v === null ? '' : String(v)}
+      value={written(v, fmt.decimal)}
       options={prop.options}
       raw={!typed}
       className={`${prop.type === 'number' ? 'num' : ''}${prop.type === 'text' ? ' wrap' : ''}`}

@@ -89,8 +89,8 @@ describe('the products as a table, there and back', () => {
 describe('an answer from one’s own AI', () => {
   it('shows the prose without emphasis marks or the table, and counts the table’s products', () => {
     const answer = 'Take **Arvika**.\n\nTwo more:\n\n| Link | Model |\n| --- | --- |\n| https://a.example | Dora |\n| https://b.example | Edda |\n\nGood luck!'
-    expect(splitAnswer(answer)).toEqual({ prose: 'Take Arvika.\n\nTwo more:\n\nGood luck!', rows: 2, requirements: 0 })
-    expect(splitAnswer('Arvika fits best.')).toEqual({ prose: 'Arvika fits best.', rows: 0, requirements: 0 })
+    expect(splitAnswer(answer)).toEqual({ prose: 'Take Arvika.\n\nTwo more:\n\nGood luck!', rows: 2, requirements: 0, linked: true })
+    expect(splitAnswer('Arvika fits best.')).toEqual({ prose: 'Arvika fits best.', rows: 0, requirements: 0, linked: false })
   })
 })
 
@@ -101,6 +101,36 @@ describe('product links in an answer', () => {
       'Also https://shop.example/dora again, and https://www.known.example/arvika/ (you have it).'
     expect(answerLinks(text, [{ url: 'https://known.example/arvika' }, { url: '' }])).toEqual(['https://shop.example/dora', 'https://shop.example/edda'])
     expect(answerLinks('No links here.', [])).toEqual([])
+  })
+
+  /** A chat's answer as copied: pictures and shop icons between the sentences, escaped links. */
+  const copied =
+    '[Dora lamp](https://images.openai.com/static-rsc-4/abc?purpose=inline)\n\n**Dora**\n\n' +
+    '[image](https://www.google.com/s2/favicons?domain=https://shop.example\\&sz=32)\n\n![Dora](https://cdn.example/dora.jpg?w=200)\n'
+
+  it('never offers pictures or shop icons as products', () => {
+    expect(answerLinks(`${copied}\nhttps://shop.example/p?id=1\\&c\\_x=2`, [])).toEqual(['https://shop.example/p?id=1&c_x=2'])
+  })
+
+  it('offers no links beside a table of products, and reads the table’s links unescaped', () => {
+    const table = '| Link | Model |\n| --- | --- |\n| [https://shop.example/dora?c=EUR](https://shop.example/dora?c=EUR\\&utm_source=chatgpt.com) | Dora |'
+    const answer = `${copied}\nMore at https://shop.example/all\n\n${table}`
+    expect(answerLinks(answer, [])).toEqual([])
+    expect(textToGrids(answer)[0][1][0]?.link).toBe('https://shop.example/dora?c=EUR&utm_source=chatgpt.com')
+  })
+
+  it('still offers links beside a table that holds no products', () => {
+    const links = 'Dora: https://shop.example/dora\n\n'
+    for (const table of ['| Feature | Dora |\n| --- | --- |\n| Width | 40 |', '| Pros | Cons |\n| --- | --- |\n| small | dim |'])
+      expect(answerLinks(links + table, [])).toEqual(['https://shop.example/dora'])
+    expect(answerLinks('https://shop.example/s2/favicons-lamp', [])).toHaveLength(1)
+  })
+
+  it('knows a table of products without leading pipes, and one without addresses', () => {
+    const bare = 'https://shop.example/dora\n\nModel | Link\n--- | ---\nDora | https://shop.example/dora'
+    expect(splitAnswer(bare)).toMatchObject({ rows: 1, linked: true })
+    expect(answerLinks(bare, [])).toEqual([])
+    expect(splitAnswer('| Model | Price |\n| --- | --- |\n| Dora | 40 |')).toMatchObject({ rows: 1, linked: false })
   })
 
   it('gives each person’s verdicts under a letter, the asker first, and the taste they add up to', () => {

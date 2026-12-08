@@ -10,15 +10,17 @@
  * It ends with the products as a table the AI can answer with: pasted back into "Add or update
  * products" (src/import/merge.ts), its rows update the products they name and add new ones.
  */
+import { toCents, written, decimalOf } from './values'
 import type { Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { Formatters } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { isFavorite, statusOf } from './verdict.ts'
-import { linkKey, withoutTracking } from './links.ts'
+import { linkKey, unescapeLinks, withoutTracking } from './links.ts'
 import { displayName, exclusionText, formatValue } from './display.ts'
 import { evaluate, OP_SYMBOL, type Summary } from './requirements.ts'
 import { reviewSummary } from './reviews.ts'
-import { reqTargetFor } from '../import/synonyms.ts'
+import { productTargetFor, reqTargetFor } from '../import/synonyms.ts'
+import { markdownGrids } from '../import/table-text.ts'
 import { leanText, rowName, taste, type Lean, type Taste } from './taste.ts'
 
 interface Input {
@@ -95,7 +97,7 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
     const c = r.condition
     if (!c) return ''
     const target = c.target.kind === 'price' ? m.field.price : (d.propMap.get(c.target.propertyId)?.name ?? '?')
-    return ` – ${target} ${OP_SYMBOL[c.op]}${c.value !== undefined && c.value !== '' ? ` ${c.value}` : ''}`
+    return ` – ${target} ${OP_SYMBOL[c.op]}${c.value !== undefined && c.value !== '' ? ` ${written(c.value, fmt.decimal)}` : ''}`
   }
   if (d.rules.length) {
     lines.push(`## ${m.product.requirements}`)
@@ -227,14 +229,14 @@ export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messa
   )
     // Link, name and price always; the rest only when some product has it.
     .filter(([key]) => ['url', 'brand', 'model', 'price'].includes(key) || d.products.some((p) => p[key]))
-    .map(([key, label]) => [label, (p: Product) => (key === 'price' ? (p.price === null ? '' : String(p.price)) : String(p[key] ?? ''))])
+    .map(([key, label]) => [label, (p: Product) => (key === 'price' ? (p.price === null ? '' : String(toCents(p.price))) : String(p[key] ?? ''))])
   const fields: [string, (p: Product) => string][] = d.properties.map((prop) => [
     prop.unit && !prop.name.toLowerCase().includes(prop.unit.toLowerCase()) ? `${prop.name} (${prop.unit})` : prop.name,
     (p) => {
       const v = p.values?.[prop.id]
       if (v === null || v === undefined) return ''
       if (typeof v === 'boolean') return v ? m.common.yes : m.common.no
-      return String(v)
+      return written(v, decimalOf(m.locale))
     },
   ])
   const verdicts: [string, (p: Product) => string][] = d.products.some((p) => verdictsOf(p, people, m))
@@ -245,49 +247,58 @@ export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messa
   return [row(cols.map(([h]) => h)), `|${cols.map(() => ' --- |').join('')}`, ...d.products.map((p) => row(cols.map(([, get]) => get(p))))]
 }
 
+/** A column that says which product a row is. */
+const NAMES_PRODUCT = new Set(['url', 'brand', 'model'])
+
 /**
  * An AI's answer as the panel shows it: the prose to read – without Markdown's emphasis marks and
- * without its tables – and how many product rows and requirement rows its tables have (a table
- * with a priority column holds requirements). The tables themselves are read only by "Add or
- * update products".
+ * without its tables – and what its tables hold. A table with a priority column holds
+ * requirements, one with a link, brand or model column products (`linked`: with addresses to
+ * read); any other table, such as pros and cons, is neither. The tables themselves are read only
+ * by "Add or update products".
  */
-export function splitAnswer(text: string): { prose: string; rows: number; requirements: number } {
-  const lines = text.split('\n')
-  const isRow = (l: string) => l.trim().startsWith('|')
-  const prose = lines
-    .filter((l) => !isRow(l))
+export function splitAnswer(text: string): { prose: string; rows: number; requirements: number; linked: boolean } {
+  const prose = text
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('|'))
     .join('\n')
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
   let rows = 0
   let requirements = 0
-  // Each run of table lines is one table: its first line the header, |---| lines no data.
-  for (let i = 0; i < lines.length; i++) {
-    if (!isRow(lines[i]) || (i > 0 && isRow(lines[i - 1]))) continue
-    let end = i
-    while (end + 1 < lines.length && isRow(lines[end + 1])) end++
-    const header = lines[i].split('|').map((c) => c.trim())
-    const data = lines.slice(i + 1, end + 1).filter((l) => !/^\|[\s:|-]+\|$/.test(l.trim())).length
-    if (header.some((c) => reqTargetFor(c) === 'priority')) requirements += data
-    else rows += data
+  let linked = false
+  for (const [header, ...data] of markdownGrids(text)) {
+    const names = header.map((c) => c?.w ?? '')
+    if (names.some((n) => reqTargetFor(n) === 'priority')) requirements += data.length
+    else if (names.some((n) => NAMES_PRODUCT.has(productTargetFor(n) ?? ''))) {
+      rows += data.length
+      linked ||= data.some((row) => row.some((c) => /^https?:\/\//i.test(c?.link ?? c?.w ?? '')))
+    }
   }
-  return { prose, rows, requirements }
+  return { prose, rows, requirements, linked }
 }
 
 const MAX_LINKS = 20
 
+/** A picture or a site's icon, as a chat puts them between its sentences: never a product page. */
+const PICTURE = /^https?:\/\/(images\.openai\.com\/|[^?#]*\/s2\/favicons\?|[^?#]*\.(avif|gif|jpe?g|png|svg|webp)([?#]|$))/i
+
 /**
  * The product links an answer names in its text – as it does after searching the web – that the
- * comparison does not have yet: each once, without trailing punctuation, at most 20. Which of
- * them are products the person decides; Propario then reads each page itself. Tracking
- * parameters (utm_source=chatgpt.com …) are dropped.
+ * comparison does not have yet: each once, without trailing punctuation or pictures, at most 20.
+ * None when the answer has a table of products: that is what to take, and adding links beside it
+ * would make each product twice. Which of them are products the person decides; Propario then
+ * reads each page itself. Tracking parameters (utm_source=chatgpt.com …) are dropped.
  */
 export function answerLinks(text: string, known: { url: string }[]): string[] {
   const have = new Set(known.filter((p) => p.url).map((p) => linkKey(p.url)))
   const out = new Map<string, string>()
-  for (const [raw] of text.matchAll(/https?:\/\/[^\s<>"'()[\]|]+/gi)) {
+  const { prose, rows } = splitAnswer(text)
+  if (rows) return []
+  for (const [raw] of unescapeLinks(prose).matchAll(/https?:\/\/[^\s<>"'()[\]|]+/gi)) {
     const url = raw.replace(/[.,;:!?*_]+$/, '')
+    if (PICTURE.test(url)) continue
     const key = linkKey(url)
     if (!have.has(key) && !out.has(key)) out.set(key, withoutTracking(url))
     if (out.size >= MAX_LINKS) break
