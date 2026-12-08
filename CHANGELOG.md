@@ -6,6 +6,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Pasting an AI's answer** no longer adds products twice: with a table of products, only the
+  table is taken, and pictures and shop icons in the text are never offered as products. Links in
+  the table that were copied with backslashes (`\&`) now open the right page.
 - **Add from any shop page:** the _Add to Propario_ bookmark (in _Settings_) has your own browser
   read the product page you are on: price, picture and data sheet, also where the shop refuses
   your server. Then pick the comparison.

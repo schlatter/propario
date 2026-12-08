@@ -290,8 +290,9 @@ the comparison has none. You see every change before it is saved.
   links. Choose ChatGPT or Claude under _Open in_ once, and copying opens it too. Then paste its
   answer into _Its answer_:
   - a **table** → _Take its table_ shows every change before it is saved;
-  - **product links** → tick the ones you want and _Add_; Propario reads each page itself for
-    picture, price and dimensions, so these come from the shop, not from the AI.
+  - **product links**, when it has no table of products → tick the ones you want and _Add_;
+    Propario reads each page itself for picture, price and dimensions, so these come from the
+    shop, not from the AI.
 
   The copy also carries everyone's verdicts and the [taste](#requirements) they add up to, so
   new suggestions fit what you liked. Names stay in Propario: people appear as A, B …, and A is
@@ -300,8 +301,8 @@ the comparison has none. You see every change before it is saved.
   This works with any subscription, ChatGPT Plus or Claude Pro included, and costs nothing extra.
 
 - **With your AI connected** (Settings → _Your AI_): _Ask question_ and _Find new products_ ask it
-  right here – finding new products lets it search the web. The answer appears in the panel; if it
-  has a table, _Add or update products_ shows every change before it is saved. Nothing is sent
+  right here – finding new products lets it search the web. The answer appears in the panel; take its
+  table or links as above. Nothing is sent
   until you press one of the buttons.
 - To pick out products by their values – less than 40 cm deep, under €800 – the table's
   **Advanced** filter answers at once, without AI.

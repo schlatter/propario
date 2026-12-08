@@ -11,18 +11,18 @@ import type { ProjectData } from './useProjectData'
 
 /**
  * What an AI's answer offers to take into the comparison – whether it came from one's own AI or
- * was pasted back: its table, opened in the preview of "Add or update products", and the product
- * links in its text, to tick and add – each page is then read by Propario itself, so pictures,
- * prices and dimensions come from the shop, not from the AI.
+ * was pasted back: its table, opened in the preview of "Add or update products", or, without a
+ * table of products, the product links in its text, to tick and add – each page is then read by
+ * Propario itself, so pictures, prices and dimensions come from the shop, not from the AI.
  */
 export function TakeAnswer({ data, text, canEdit, pasted }: { data: ProjectData; text: string; canEdit: boolean; pasted?: boolean }) {
   const { m } = useI18n()
   const toast = useToast()
   const navigate = useNavigate()
   const id = useId()
-  const { rows, requirements, prose } = splitAnswer(text)
+  const { rows, requirements, linked } = splitAnswer(text)
   const tables = rows + requirements
-  const links = answerLinks(prose, data.products)
+  const links = answerLinks(text, data.products)
   /** Links the person unticked. */
   const [skip, setSkip] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -57,6 +57,7 @@ export function TakeAnswer({ data, text, canEdit, pasted }: { data: ProjectData;
       {tables > 0 && (
         <>
           <p className="muted small">{m.ai.answerTable(rows, requirements)}</p>
+          {rows > 0 && !linked && <p className="muted small">{m.ai.tableWithoutLinks}</p>}
           <button type="button" className="btn primary" onClick={() => navigate(`/p/${data.project.id}/merge`, { state: { text, read: true } })}>
             <Glyph name="upload" /> {m.ai.readAnswer}
           </button>

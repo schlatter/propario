@@ -26,6 +26,9 @@ export function withoutTracking(url: string): string {
   }
 }
 
+/** A link as it was meant: text copied as Markdown writes `\\&` and `\\_` for `&` and `_`. */
+export const unescapeLinks = (text: string) => text.replace(/\\([&_=?#~*-])/g, '$1')
+
 export const sameLink = (a: string, b: string) => !!a && !!b && linkKey(a) === linkKey(b)
 
 /**
@@ -48,7 +51,7 @@ export function sharedLink(shared: { url?: string | null; text?: string | null; 
 export function linksIn(text: string): string[] {
   const seen = new Set<string>()
   const links: string[] = []
-  const plain = text.replace(/\\([&_=?#~*-])/g, '$1')
+  const plain = unescapeLinks(text)
   for (const raw of plain.match(/https?:\/\/[^\s<>"'()[\]\\]+/gi) ?? []) {
     const url = raw.replace(/[.,;:!?]+$/, '')
     const key = linkKey(url)
