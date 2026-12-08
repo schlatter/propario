@@ -6,6 +6,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Selecting several products** works as on a computer: Shift-click takes everything from the
+  row picked last to this one, Ctrl-click (⌘ on a Mac) on a row picks it without opening or editing anything.
+
 ## 0.32.1 — 2026-12-07
 
 - **The overview of requirements** fills its box instead of stopping halfway.
