@@ -6,6 +6,12 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Add from any shop page:** the _Add to Propario_ bookmark (in _Settings_) has your own browser
+  read the product page you are on: price, picture and data sheet, also where the shop refuses
+  your server. Then pick the comparison.
+- **Shared titles:** a product shared from a shop app keeps the shared title as its name when the
+  shop page cannot be read.
+
 ## 0.32.1 — 2026-12-07
 
 - **The overview of requirements** fills its box instead of stopping halfway.

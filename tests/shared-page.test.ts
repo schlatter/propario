@@ -1,0 +1,174 @@
+/** The "Add to Propario" bookmark: what it takes from an open page, and what Propario reads of it. */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bookmarklet, readSharedPage, sharedName } from '../src/domain/shared-page'
+import { extractImageCandidates, extractProductFacts } from '../src/shared/page-facts'
+import reader from '../src/page-reader.js?raw'
+
+/** Runs the bookmark on a page and returns the address it opens. */
+function run(html: string): string {
+  document.documentElement.innerHTML = html
+  const open = vi.spyOn(window, 'open').mockReturnValue(window)
+  const code = bookmarklet(reader, 'https://propario.example/share')
+  new Function(decodeURIComponent(code.slice('javascript:'.length)))()
+  return open.mock.calls[0][0] as string
+}
+
+const hashOf = (address: string) => address.slice(address.indexOf('#'))
+const sent = (page: object) => `#page=${encodeURIComponent(JSON.stringify(page))}`
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('the bookmark on a shop page', () => {
+  const page = `<head>
+    <title>Regal Cleo | Nordhaus Shop</title>
+    <meta name="csrf-token" content="secret-token">
+    <meta property="og:image" content="/img/cleo.jpg">
+    <script type="application/ld+json">{"@type":"Product","name":"Regal Cleo","brand":"Nordhaus",
+      "offers":{"price":"129.90","priceCurrency":"EUR"}}</script>
+  </head><body>
+    <header><table><tr><td>Konto</td><td>Ada Lovelace</td></tr></table></header>
+    <p>Hallo Ada</p>
+    <table><tr><th class="x" data-id="7">Breite</th><td><span title="t">60 cm</span></td></tr></table>
+    <dl><dt>Material</dt><dd>Eiche</dd></dl>
+  </body>`
+
+  it('gives price, name, brand, picture and data sheet', () => {
+    const address = run(page)
+    expect(address.startsWith('https://propario.example/share#page=')).toBe(true)
+    const got = readSharedPage(hashOf(address))!
+    expect(got.url).toBe(location.href)
+    expect(got.facts).toMatchObject({ name: 'Regal Cleo', brand: 'Nordhaus', price: 129.9 })
+    expect(got.facts.images).toEqual([new URL('/img/cleo.jpg', location.href).href])
+    expect(got.facts.specs).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'Breite', value: '60 cm' }), expect.objectContaining({ name: 'Material', value: 'Eiche' })]),
+    )
+  })
+
+  it('leaves the rest of the page behind', () => {
+    const all = decodeURIComponent(run(page))
+    for (const private_ of ['secret-token', 'Ada', 'data-id', 'title=']) expect(all).not.toContain(private_)
+  })
+
+  it('leaves behind what others wrote and what someone fills in', () => {
+    const all = decodeURIComponent(
+      run(`<head>
+        <script type="application/ld+json">{"@type":"Person","name":"Ada Lovelace"}</script>
+        <script type="application/ld+json">{"@type":"Product","name":"Cleo","review":[{"author":{"@type":"Person","name":"Grace"},"reviewBody":"Mine wobbles"}]}</script>
+      </head><body>
+        <table><tr><td>Lieferadresse</td><td><textarea>Ada, Lange Str. 1</textarea></td></tr></table>
+        <dl><dt>E-Mail</dt><dd><input value="x"> ada@example.org</dd></dl>
+        <div itemscope itemtype="https://schema.org/Product">
+          <div itemprop="review"><span itemprop="name">Grace Hopper</span></div>
+          <span itemprop="reviewBody">Mine wobbles</span>
+        </div>
+      </body>`),
+    )
+    expect(all).toContain('Cleo')
+    for (const private_ of ['Ada', 'Grace', 'wobbles', 'ada@']) expect(all).not.toContain(private_)
+  })
+
+  it('reads Amazon’s own markup, microdata and named dimensions', () => {
+    const got = readSharedPage(
+      hashOf(
+        run(`<body>
+          <span id="productTitle"> Lampe Nova </span>
+          <div class="twister-plus-buying-options-price-data">{"desktop_buybox_group_1":[{"displayPrice":"39,99 €","priceAmount":39.99,"currencySymbol":"€"}]}</div>
+          <img data-old-hires="https://img.shop.example/nova.jpg">
+          <div itemscope itemtype="https://schema.org/Product">
+            <span itemprop="brand">Nordhaus</span>
+            <p>Mit einer Höhe von 45 cm.</p>
+          </div>
+        </body>`),
+      ),
+    )!
+    expect(got.facts).toMatchObject({ name: 'Lampe Nova', price: 39.99, brand: 'Nordhaus', images: ['https://img.shop.example/nova.jpg'] })
+    expect(got.facts.specs).toContainEqual(expect.objectContaining({ name: 'Höhe', value: '45', unit: 'cm' }))
+  })
+
+  const inProduct = (inner: string) => `<body><div itemscope itemtype="https://schema.org/Product">${inner}</div></body>`
+  it.each([
+    inProduct('<p>Sitzhöhe: 45 cm, Maximalgewicht: 120 kg</p>'),
+    inProduct('<p>Höhe: 45 cm</p><script>var v = "Höhe: 90 cm"</script>'),
+    inProduct('<ul><li>Höhe: 45 cm</li><li>Farbe rot</li></ul>'),
+    inProduct('<h1>Regal Cleo</h1><div itemprop="brand" itemscope><span itemprop="name">Nordhaus</span></div>'),
+    inProduct('<div itemprop="offers" itemscope><div>ab</div><span itemprop="seller" itemscope><span itemprop="name">Shop GmbH</span></span></div>'),
+    '<head><meta property="og:image" itemprop="image" content="https://s.example/main.jpg"><meta name="twitter:image" content="https://s.example/logo.jpg"></head>',
+  ])('reads what the server reads from %s', (html) => {
+    const got = readSharedPage(hashOf(run(html)))!.facts
+    const server = extractProductFacts(document.documentElement.innerHTML)
+    expect({ ...got, images: undefined }).toEqual({ ...server, images: undefined })
+    expect(got.images ?? []).toEqual(extractImageCandidates(html, location.href))
+  })
+
+  it('takes only the data sheet from a page’s preloaded state', () => {
+    const state = {
+      user: { name: 'Ada' },
+      apolloState: {
+        'GraphqlProductFeatureGroups:42': { featureGroups: [{ features: [{ __ref: 'Feature:1' }] }] },
+        'Feature:1': { name: 'Display', value: '6,5', unit: 'Zoll' },
+        Basket: { owner: 'Ada' },
+      },
+    }
+    const address = run(`<head><script type="application/ld+json">{"@type":"Product","sku":"42","name":"Galaxy"}</script></head>
+      <body><script>window.__PRELOADED_STATE__ = ${JSON.stringify(state)};</script></body>`)
+    expect(decodeURIComponent(address)).not.toContain('Ada')
+    expect(readSharedPage(hashOf(address))!.facts.specs).toContainEqual({ name: 'Display', value: '6,5', unit: 'Zoll' })
+  })
+})
+
+describe('what arrives at the share address', () => {
+  it('is refused when it is no page of the web', () => {
+    for (const hash of [
+      '',
+      '#page=%',
+      '#page=null',
+      sent({ url: 'javascript:alert(1)', html: '' }),
+      sent({ url: 'data:text/html,x', html: '' }),
+      sent({ url: 'https://shop.example/x' }),
+      `#page=${'x'.repeat(2_000_001)}`,
+    ])
+      expect(readSharedPage(hash)).toBeNull()
+  })
+
+  it('keeps no password from the address and no picture that is no web address', () => {
+    const got = readSharedPage(
+      sent({ url: 'https://ada:pw@shop.example/x', title: 'Cleo | Shop', html: '<meta property="og:image" content="javascript:alert(1)">' }),
+    )!
+    expect(got.url).toBe('https://shop.example/x')
+    expect(got.facts).toEqual({})
+  })
+
+  it('is read quickly however it is crafted', () => {
+    const nasty = [
+      '<meta '.repeat(50_000),
+      `<meta ${'a'.repeat(300_000)}>`,
+      `<script ${'type=application/ld+json '.repeat(12_000)}`,
+      '<script type=application/ld+json>'.repeat(9_000),
+      '<tr>'.repeat(75_000),
+      '<dt>'.repeat(75_000),
+      '<tr><td><li></td><td><li></td></tr>'.repeat(8_000),
+      '<'.repeat(300_000),
+      `<meta property="og:title" content="a${' '.repeat(300_000)}b">`,
+      `<meta name="description" content="Breite${' '.repeat(300_000)}">`,
+      '<div itemtype="https://schema.org/Product">' + '<b itemprop="x">'.repeat(18_000),
+      '<span id="productTitle">'.repeat(12_000),
+    ]
+    for (const [i, html] of nasty.entries()) {
+      const start = performance.now()
+      readSharedPage(sent({ url: 'https://shop.example/x', title: ' '.repeat(100_000), html }))
+      expect(performance.now() - start, `case ${i}`).toBeLessThan(6000)
+    }
+    // Generous for a loaded CI machine; without bounded patterns these take many times as long.
+  }, 60_000)
+
+  it('survives a character that does not exist', () => {
+    expect(() => sharedName('Cleo &#x110000;')).not.toThrow()
+  })
+
+  it('names a product by its shared title, but not by a link', () => {
+    expect(sharedName('Regal Cleo | Shop GmbH')).toBe('Regal Cleo')
+    expect(sharedName('Schau: https://shop.example/x')).toBeUndefined()
+    expect(sharedName('www.shop.example/p/1')).toBeUndefined()
+    expect(sharedName(null)).toBeUndefined()
+  })
+})
