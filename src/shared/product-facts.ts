@@ -27,12 +27,14 @@ export interface ProductFacts {
   color?: string
   description?: string
   specs?: Spec[]
+  /** "Label: value" lines of the page's text: only for fields a comparison already has. */
+  lines?: { name: string; value: string }[]
   /** The page's pictures (gallery), best first – for a second picture such as a dimension drawing. */
   images?: string[]
 }
 
 /** Limits for text from a page: generous for real data, small enough to keep records and headers lean. */
-export const FACT_LIMITS = { name: 200, brand: 100, category: 100, color: 60, description: 1000, specs: 60, specName: 80, specValue: 200, unit: 20 }
+export const FACT_LIMITS = { name: 200, brand: 100, category: 100, color: 60, description: 1000, specs: 60, lines: 40, specName: 80, specValue: 200, unit: 20 }
 
 /** GTIN-8/12/13/14 with a valid check digit (EAN-13 is GTIN-13). */
 export function isValidGtin(s: string): boolean {
@@ -97,6 +99,16 @@ export function cleanFacts(raw: unknown): ProductFacts {
       if (specs.length === FACT_LIMITS.specs) break
     }
     if (specs.length) out.specs = specs
+  }
+  if (Array.isArray(r.lines)) {
+    const lines: { name: string; value: string }[] = []
+    for (const x of r.lines.slice(0, FACT_LIMITS.lines)) {
+      if (!x || typeof x !== 'object') continue
+      const name = plain((x as Record<string, unknown>).name, FACT_LIMITS.specName)
+      const value = plain((x as Record<string, unknown>).value, FACT_LIMITS.specValue)
+      if (name && value) lines.push({ name, value })
+    }
+    if (lines.length) out.lines = lines
   }
   return out
 }

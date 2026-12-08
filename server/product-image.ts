@@ -38,15 +38,20 @@ export class ImageFetchError extends Error {
   }
 }
 
+const MEASURED = /breite|höhe|tiefe|gewicht|maße|abmessung|width|height|depth|weight|size|dimension/i
+
 /**
- * Facts for the `X-Product-Facts` header: base64url JSON, at most about 6 KB. Table specs go
- * first when it is too long, then the description – structured data is the most reliable.
+ * Facts for the `X-Product-Facts` header: base64url JSON, at most about 6 KB. Text lines and then
+ * table specs go first when it is too long, then the description – structured data is the most reliable.
  */
 export function encodeFacts(facts: ProductFacts): string {
   const enc = (f: ProductFacts) => Buffer.from(JSON.stringify(f)).toString('base64url')
   let f: ProductFacts = facts
   let out = enc(f)
-  if (out.length > 6000) f = { ...f, specs: f.specs?.filter((s) => !s.table) }
+  if (out.length > 6000) f = { ...f, lines: undefined }
+  // Of the table lines, size and weight stay longest.
+  if ((out = enc(f)).length > 6000) f = { ...f, specs: f.specs?.filter((s) => !s.table || MEASURED.test(s.name)) }
+  if ((out = enc(f)).length > 6000) f = { ...f, specs: f.specs?.filter((s) => !s.table) }
   if ((out = enc(f)).length > 6000) f = { ...f, description: undefined }
   if ((out = enc(f)).length > 6000) f = { ...f, images: f.images?.slice(0, 3) }
   while ((out = enc(f)).length > 6000 && f.specs?.length) f = { ...f, specs: f.specs.slice(0, -5) }
