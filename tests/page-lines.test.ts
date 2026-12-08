@@ -71,6 +71,10 @@ describe('labelled lines in a page’s text', () => {
     expect([facts.specs, facts.lines, facts.color]).toEqual([undefined, undefined, undefined])
   })
 
+  it('ends a comment where a browser does, also at "--!>"', () => {
+    expect(extractProductFacts('<!-- x --!><p>Breite: 9 cm</p><!-- y -->').specs).toEqual([{ name: 'Breite', value: '9 cm', table: true }])
+  })
+
   it('keeps reading after a part that is elsewhere, and a wrapper that only has reviews', () => {
     const html = '<div class="product has-reviews"><aside><div>x</div></aside><p>Breite: 9 cm</p></div>'
     expect(extractProductFacts(html).specs).toEqual([{ name: 'Breite', value: '9 cm', table: true }])

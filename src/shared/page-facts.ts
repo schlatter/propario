@@ -423,7 +423,7 @@ export function proseDimensions(text: string): { name: string; value: string; un
 
 /** Markup that is not shown, whose text is not even markup. */
 const UNSHOWN = [/<!--/, /<script\b/, /<style\b/, /<template\b/, /<noscript\b/, /<svg\b/].map(
-  (open) => [open, new RegExp(open.source === '<!--' ? '-->' : `</${open.source.slice(1, -2)}>`)] as const,
+  (open) => [open, new RegExp(open.source === '<!--' ? '--!?>' : `</${open.source.slice(1, -2)}>`)] as const,
 )
 const BLOCK = /^(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)$/i
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i
