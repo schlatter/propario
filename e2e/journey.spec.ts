@@ -1805,10 +1805,15 @@ test('after an update, a long-open app reloads itself instead of going blank', a
 test('a start that hangs or fails says where, reports it, and resetting the browser helps', async () => {
   const page = await ada.context.newPage()
   // The server does not answer: after a while the page says which step hangs and reports it.
+  // The page's clock jumps over the wait instead of the test sitting through it.
+  await page.clock.install()
+  const asked = page.waitForRequest('**/api/session')
   await page.route('**/api/session', () => {})
-  const reported = page.waitForRequest('**/api/client-error', { timeout: 20_000 })
+  const reported = page.waitForRequest('**/api/client-error')
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Propario is not starting' })).toBeVisible({ timeout: 20_000 })
+  await asked
+  await page.clock.fastForward(10_000) // STUCK_AFTER in src/ui/StartProblem.tsx
+  await expect(page.getByRole('heading', { name: 'Propario is not starting' })).toBeVisible()
   await expect(page.getByText('It stopped while checking the sign-in.')).toBeVisible()
   const request = await reported
   expect(request.postDataJSON()).toMatchObject({ kind: 'stuck', step: 'session' })

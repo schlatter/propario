@@ -17,7 +17,8 @@ jobs:
   verify:
     name: Format, types, tests, end-to-end
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A normal run takes about 3 minutes, so a hang fails soon.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,7 +28,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # No --with-deps: the runner image has Chromium's libraries, and apt mirrors can stall for minutes.
+      - run: npx playwright install --only-shell chromium
+        timeout-minutes: 3
       - run: npm run verify
       - run: npm audit --omit=dev --audit-level=high
 
