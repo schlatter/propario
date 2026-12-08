@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.33.0',
+    notes: {
+      en: [
+        'Add from any shop page: the “Add to Propario” bookmark (Settings) reads the page you are on.',
+        'Prices, sizes and weights are read and written the way your language writes numbers.',
+        'Select several products with Shift-click and Ctrl-click (⌘ on a Mac).',
+        'Pasting an AI’s answer with a table no longer adds products twice.',
+      ],
+      de: [
+        'Von jeder Shopseite: Das Lesezeichen „Zu Propario hinzufügen“ (Einstellungen) liest die Seite.',
+        'Preise, Maße und Gewichte werden so gelesen und geschrieben, wie man Zahlen auf Deutsch schreibt.',
+        'Mehrere Produkte auswählen mit Umschalt- und Strg-Klick (⌘ auf dem Mac).',
+        'Eine KI-Antwort mit Tabelle einzufügen legt Produkte nicht mehr doppelt an.',
+      ],
+    },
+  },
+  {
     version: '0.32.0',
     notes: {
       en: [

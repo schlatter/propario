@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.33.0 — 2026-12-08
+
 - **Selecting several products** works as on a computer: Shift-click takes everything from the
   row picked last to this one, Ctrl-click (⌘ on a Mac) on a row picks it without opening or editing anything.
 - **Pasting an AI's answer** no longer adds products twice: with a table of products, only the
