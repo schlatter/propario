@@ -6,6 +6,12 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Much more from a shop page, without AI:** size and weight are now also read from lines in the
+  description ("Maße (B x H x T): …", "Product weight: …"), and material, colour and other
+  "Label: value" lines fill the fields your comparison has. Variant pickers are no longer taken
+  as values, and brand and model are named more cleanly. Set up the _Add to Propario_ bookmark
+  again so that it, too, takes size, weight, material and colour from the text.
+
 ## 0.33.1 — 2026-12-08
 
 - **A crafted shop page no longer stalls the server:** pages built to be slow to read, which
