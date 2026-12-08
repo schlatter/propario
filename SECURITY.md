@@ -105,6 +105,17 @@ switch turns a protection off, development included.
   part number, a euro amount and bounded single-line text pass, on the server and again in the
   browser (`src/shared/product-facts.ts`); the header carrying them is capped at about 6 KB.
   They fill only empty fields and are shown as plain text.
+- The _Add to Propario_ bookmark (`src/page-reader.js`) runs in the person's browser on the shop
+  page they opened. It takes the parts describing the product (product metadata and structured
+  data without reviews, authors or orders; data-sheet rows outside header, side bars and pop-ups
+  and never ones with input fields; dimensions named in the product's text), the page's title and
+  its address – as when a link is pasted, only tracking parameters and a password are removed
+  from it. All of it travels after the `#` of `/share`, which browsers send to no server; the
+  browser's history keeps that address, and the shop's own scripts, among which the bookmark
+  runs, could see it. Any site can open such an address, so it is untrusted: the same parser and
+  checks as a page the server read, bounded in size and time, only http(s) links, and nothing is
+  saved before the person picks a comparison. Pictures are still copied by the server through the
+  guard above.
 - Offers and outside ratings are checked entry by entry: exactly the known fields, numbers,
   http(s) links, ISO dates, at most 50 entries per product (`checkItems` in `src/shared/records.ts`).
 - Links to other sites are built from a fixed list in the code (`src/domain/lookup.ts`) with

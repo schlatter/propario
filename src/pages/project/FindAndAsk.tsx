@@ -5,7 +5,7 @@ import { isDemo } from '../../demo'
 import { useSettings } from '../../hooks'
 import { comparisonForAi, splitAnswer } from '../../domain/ai-export'
 import { searchLinks, searchTerm, type LookupLink } from '../../domain/lookup'
-import { parseNumber } from '../../domain/values'
+import { parsePrice } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useMe } from '../../session'
 import { useToast } from '../../ui/Dialog'
@@ -57,7 +57,7 @@ export function FindAndAsk({ data, canEdit, onOpen }: { data: ProjectData; canEd
 
   const show = () => {
     setQuery(searchTerm(project.name, data.products))
-    setMaxPrice(project.budget ? String(project.budget) : '')
+    setMaxPrice(project.budget ? fmt.amount(project.budget) : '')
     setOpen(true)
     // Asked each time the panel opens: switching on and connecting happen in Settings.
     if (!useAi) setAi(null)
@@ -102,7 +102,7 @@ export function FindAndAsk({ data, canEdit, onOpen }: { data: ProjectData; canEd
     }
   }
   const parts = answer && 'text' in answer ? splitAnswer(answer.text) : null
-  const links = searchLinks(query, parseNumber(maxPrice))
+  const links = searchLinks(query, parsePrice(maxPrice))
 
   const tabs = [
     { key: 'search' as const, label: m.ai.tabSearch },

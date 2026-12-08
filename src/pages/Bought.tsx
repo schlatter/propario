@@ -5,7 +5,7 @@ import { db } from '../db/db'
 import { downloadBlob, fileStamp, safeFileName } from '../db/backup'
 import type { Product, Project } from '../db/types'
 import { displayName } from '../domain/display'
-import { daysSince } from '../domain/values'
+import { daysSince, decimalOf } from '../domain/values'
 import { boughtForAi, boughtTable } from '../export/bought'
 import { homeboxCsv } from '../export/homebox'
 import type { ExportFormat } from '../hooks'
@@ -60,7 +60,7 @@ export function BoughtPage() {
   const exportTable = async (format: ExportFormat) => {
     const { rowsToWorkbook, workbookToBlob } = await import('../export/xlsx')
     const wb = rowsToWorkbook(boughtTable(items, m), m.bought.title)
-    downloadBlob(workbookToBlob(wb, format as 'xlsx' | 'ods' | 'csv'), `propario-${safeFileName(m.bought.title)}-${fileStamp()}.${format}`)
+    downloadBlob(workbookToBlob(wb, format as 'xlsx' | 'ods' | 'csv', decimalOf(m.locale)), `propario-${safeFileName(m.bought.title)}-${fileStamp()}.${format}`)
   }
 
   return (

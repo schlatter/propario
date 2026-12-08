@@ -3615,12 +3615,28 @@ main.project-page {
   }
 }
 
+/* What only a mouse or only a finger can do. */
+.coarse-only {
+  display: none;
+}
+@media (pointer: coarse) {
+  .coarse-only {
+    display: revert;
+  }
+  .fine-only {
+    display: none !important;
+  }
+  .coarse-only ~ .row .btn {
+    min-height: 44px;
+  }
+}
+
 /* Share target: what came in, and the comparisons to put it in. */
 .share-what {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0 0 20px;
+  margin: 8px 0 20px;
 }
 .share-choose {
   font-size: 16px;

@@ -10,6 +10,7 @@
  * It ends with the products as a table the AI can answer with: pasted back into "Add or update
  * products" (src/import/merge.ts), its rows update the products they name and add new ones.
  */
+import { toCents, written, decimalOf } from './values'
 import type { Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { Formatters } from '../i18n'
 import type { Messages } from '../i18n/en'
@@ -96,7 +97,7 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
     const c = r.condition
     if (!c) return ''
     const target = c.target.kind === 'price' ? m.field.price : (d.propMap.get(c.target.propertyId)?.name ?? '?')
-    return ` – ${target} ${OP_SYMBOL[c.op]}${c.value !== undefined && c.value !== '' ? ` ${c.value}` : ''}`
+    return ` – ${target} ${OP_SYMBOL[c.op]}${c.value !== undefined && c.value !== '' ? ` ${written(c.value, fmt.decimal)}` : ''}`
   }
   if (d.rules.length) {
     lines.push(`## ${m.product.requirements}`)
@@ -228,14 +229,14 @@ export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messa
   )
     // Link, name and price always; the rest only when some product has it.
     .filter(([key]) => ['url', 'brand', 'model', 'price'].includes(key) || d.products.some((p) => p[key]))
-    .map(([key, label]) => [label, (p: Product) => (key === 'price' ? (p.price === null ? '' : String(p.price)) : String(p[key] ?? ''))])
+    .map(([key, label]) => [label, (p: Product) => (key === 'price' ? (p.price === null ? '' : String(toCents(p.price))) : String(p[key] ?? ''))])
   const fields: [string, (p: Product) => string][] = d.properties.map((prop) => [
     prop.unit && !prop.name.toLowerCase().includes(prop.unit.toLowerCase()) ? `${prop.name} (${prop.unit})` : prop.name,
     (p) => {
       const v = p.values?.[prop.id]
       if (v === null || v === undefined) return ''
       if (typeof v === 'boolean') return v ? m.common.yes : m.common.no
-      return String(v)
+      return written(v, decimalOf(m.locale))
     },
   ])
   const verdicts: [string, (p: Product) => string][] = d.products.some((p) => verdictsOf(p, people, m))

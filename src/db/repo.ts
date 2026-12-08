@@ -18,7 +18,7 @@ import { asMoved } from '../domain/move'
 import { favoritePatch } from '../domain/verdict'
 import type { DraftCondition } from '../import/excel'
 import { DIMENSION_UNIT, planFacts } from '../domain/page-import'
-import { activeMessages } from '../i18n/active'
+import { activeDecimal, activeMessages } from '../i18n/active'
 import type { ProductFacts } from '../shared/product-facts.ts'
 
 /** All records belonging to one project. Used for duplicate, export and import. */
@@ -423,7 +423,7 @@ export async function addRequirementsWithRules(
 ): Promise<void> {
   for (const d of drafts) {
     const properties = await db.properties.where('projectId').equals(projectId).toArray()
-    const rule = planRule(d.label, d.condition ?? null, properties, d.unit)
+    const rule = planRule(d.label, d.condition ?? null, properties, d.unit, activeDecimal())
     let condition: Condition | null = null
     if (rule) {
       const t = rule.target

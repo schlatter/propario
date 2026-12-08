@@ -176,9 +176,10 @@ export async function uploadImage(projectId: string, blob: Blob): Promise<string
  * Download, shrink and store the image for one product. `from` defaults to the image URL, then
  * the product link. What the page says about the product fills its empty fields (see
  * src/domain/page-import.ts) – also when the page has no usable picture. Returns the facts and
- * what was taken from them; on failure the ImageError carries the same.
+ * what was taken from them; on failure the ImageError carries the same. `name` is what the product
+ * was shared as: used when the page names none.
  */
-export async function loadProductImage(p: Product, from?: string, signal?: AbortSignal): Promise<{ facts: ProductFacts; filled: string[] }> {
+export async function loadProductImage(p: Product, from?: string, signal?: AbortSignal, name?: string): Promise<{ facts: ProductFacts; filled: string[] }> {
   const target = from ?? (safeHref(p.imageUrl) || safeHref(p.url))
   if (!target) throw new ImageError('invalid-url')
   let got: Awaited<ReturnType<typeof fetchRemoteImage>>
@@ -187,7 +188,9 @@ export async function loadProductImage(p: Product, from?: string, signal?: Abort
   } catch (e) {
     if (e instanceof ImageError) {
       // A page that refuses to be read still has an address that names the product.
-      const facts = e.facts ?? (target === safeHref(p.url) ? factsFromUrl(target) : undefined)
+      const read = e.facts ?? (target === safeHref(p.url) ? factsFromUrl(target) : undefined)
+      // The shared title names the product better than its address does.
+      const facts = name && !e.facts?.name ? { ...read, name } : read
       if (facts && (facts.name || facts.specs?.length)) e.filled = await takeFacts(p, facts)
     }
     throw e
@@ -199,9 +202,31 @@ export async function loadProductImage(p: Product, from?: string, signal?: Abort
     if (!next) throw new ImageError('full')
     return { ...next, imageUrl: c.imageUrl || got.source }
   })
-  const filled = await takeFacts(p, got.facts)
+  const filled = await takeFacts(p, name && !got.facts.name ? { ...got.facts, name } : got.facts)
   void addFurtherFromPage(p, got.facts.images ?? [], got.source)
   return { facts: got.facts, filled }
+}
+
+/**
+ * Takes what the person's browser read from a shop page (src/domain/shared-page.ts): empty fields
+ * filled, and – for a product without a picture – the server copies it from its address, so a
+ * shop that refuses its pages to the server still gives product and picture. Returns what was taken.
+ */
+export async function takeSharedPage(p: Product, facts: ProductFacts): Promise<string[]> {
+  const filled = await takeFacts(p, facts)
+  if (picturesOf(p).image) return filled
+  for (const url of (facts.images ?? []).slice(0, 3)) {
+    try {
+      const got = await fetchRemoteImage(url)
+      const image = await uploadImage(p.projectId, await shrinkImage(got.blob))
+      await changePictures(p, (c) => (picturesOf(c).image ? null : { image, imageUrl: c.imageUrl || got.source }))
+      void addFurtherFromPage(p, facts.images ?? [], url)
+      return [...filled, 'image']
+    } catch {
+      /* try the next one; without any, a picture can still be pasted */
+    }
+  }
+  return filled
 }
 
 /**

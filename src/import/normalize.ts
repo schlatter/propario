@@ -1,4 +1,5 @@
 /** Text helpers shared by the importer. */
+import { parseNumber, type Decimal } from '../domain/values.ts'
 
 export function norm(s: string): string {
   return s
@@ -111,12 +112,16 @@ export const GTE = /(^|\s)(min|mind|minimal\w*|mindestens|ab|über|größer|mehr
  * field "Tiefe" in cm, rule ≤ 40. Only the name is sure; unit, direction and limit are taken
  * when the text states them.
  */
-export function fieldFromRequirement(label: string, description = ''): { name: string; unit: string; op?: 'lte' | 'gte'; value?: number } {
+export function fieldFromRequirement(
+  label: string,
+  description = '',
+  decimal: Decimal = '.',
+): { name: string; unit: string; op?: 'lte' | 'gte'; value?: number } {
   const tokens = nameTokens(label)
   const name = tokens.length ? tokens.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join(' ') : label.trim()
   const text = `${label} ${description}`
   const op = LTE.test(label) || (!GTE.test(label) && LTE.test(description)) ? 'lte' : GTE.test(text) ? 'gte' : undefined
-  const m = text.match(/(\d+(?:[.,]\d+)?)\s*(cm|mm|m|kg|g|l|w|kw|zoll|db)?(?![\w])/i)
-  const value = m ? Number(m[1].replace(',', '.')) : undefined
+  const m = text.match(/(\d(?:[\d.,]*\d)?)\s*(cm|mm|m|kg|g|l|w|kw|zoll|db)?(?![\w])/i)
+  const value = m ? (parseNumber(m[1], decimal) ?? undefined) : undefined
   return { name, unit: (m?.[2] ?? '').toLowerCase(), ...(op ? { op } : {}), ...(value !== undefined && Number.isFinite(value) ? { value } : {}) }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { coerceValue, parseBoolean, parseDate, parseNumber, safeHref } from '../src/domain/values'
+import { coerceValue, parseBoolean, parseDate, parseNumber, parseLeadingNumber, parsePrice, safeHref } from '../src/domain/values'
+import { makeFormatters } from '../src/i18n'
 
 describe('parseNumber', () => {
   it.each([
@@ -49,5 +50,45 @@ describe('safeHref', () => {
   it('only allows http(s)', () => {
     expect(safeHref('www.example.org/x')).toBe('https://www.example.org/x')
     expect(safeHref('javascript:alert(1)')).toBeNull()
+  })
+})
+
+describe('prices in German and English', () => {
+  it.each([
+    ['1.279', 1279],
+    ['1,279', 1279],
+    ['1.279,90 €', 1279.9],
+    ['€1,279.90', 1279.9],
+    ['1279,9', 1279.9],
+    ['1279.90', 1279.9],
+    ['1.234.567', 1234567],
+    ['1.279,-', 1279],
+    ['49,– €', 49],
+    ['0,350', 0.35],
+    ['12,5', 12.5],
+    ['830 – 900 €', null],
+    ['1 279 €', 1279],
+    ['1’279 CHF', 1279],
+  ])('reads %s as %s', (typed, price) => expect(parsePrice(typed)).toBe(price))
+
+  it.each(['ab 1 279 €', 'ab 1’279 CHF', "ca. 1'279", 'ab 1.279,- €', 'ab 1279 €'])('takes the whole amount from %s', (note) =>
+    expect(parseLeadingNumber(note, true)).toBe(1279),
+  )
+
+  it('leaves other numbers as they were: a length may have three decimals', () => expect(parseNumber('1.279')).toBe(1.279))
+
+  const text = (s: string) => s.replace(/\s/g, ' ')
+  it.each([
+    ['de-DE', 1279.9, '1.279,90 €', '1279,90'],
+    ['en-GB', 1279.9, '€1,279.90', '1279.90'],
+    ['de-DE', 1279, '1.279 €', '1279'],
+    ['en-GB', 0.5, '€0.50', '0.50'],
+  ])('%s shows %s as %s and in a field as %s', (tag, n, shown, typed) => {
+    const fmt = makeFormatters(tag)
+    expect(text(fmt.money(n))).toBe(shown)
+    expect(fmt.amount(n)).toBe(typed)
+    // What a field shows is read back as the same price.
+    expect(parsePrice(fmt.amount(n))).toBe(n)
+    expect(parsePrice(fmt.money(n))).toBe(n)
   })
 })

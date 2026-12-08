@@ -2,6 +2,7 @@
  * The interface language outside React (e.g. names of fields created while importing). The
  * provider in index.tsx starts from the same choice and saves changes under the same key.
  */
+import { decimalOf, type Decimal } from '../domain/values'
 import { de } from './de'
 import { en, type Messages } from './en'
 
@@ -20,3 +21,4 @@ export function initialLocale(): Locale {
 }
 
 export const activeMessages = (): Messages => LOCALES[initialLocale()]
+export const activeDecimal = (): Decimal => decimalOf(activeMessages().locale)

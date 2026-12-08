@@ -13,12 +13,33 @@ export function parseBoolean(raw: unknown): boolean | null {
   return null
 }
 
+/** The decimal sign of a language. */
+export type Decimal = ',' | '.'
+export const decimalOf = (locale: string): Decimal => (locale.startsWith('de') ? ',' : '.')
+
+/** A number as one types it: the language's decimal sign, no thousands separator. */
+export const plainNumber = (n: number, decimal: Decimal) => (decimal === ',' ? String(n).replace('.', ',') : String(n))
+/** A rule's or field's value written out. */
+export const written = (v: unknown, decimal: Decimal) => (typeof v === 'number' ? plainNumber(v, decimal) : String(v ?? ''))
+
+/**
+ * A number from text of unknown language (a value kept as text): null when German and English
+ * would read it differently, so nothing is judged on a guess.
+ */
+export function eitherNumber(raw: unknown): number | null {
+  const n = parseNumber(raw, '.')
+  return n === parseNumber(raw, ',') ? n : null
+}
+
 /**
  * Reads one number from user or Excel text, German or English notation:
  * "1.234,50 €", "1,234.50", "0,35", "12.5 kg", "424 €". Returns null if the
  * text contains more than one number or other words (e.g. "830 – 900 €").
+ * `as` settles what the two notations read differently: with ',' (German) "1.279" is a thousand
+ * and more and "1,279" has decimals, with '.' (English) the other way round; 'money': `parsePrice`.
  */
-export function parseNumber(raw: unknown): number | null {
+export function parseNumber(raw: unknown, as: Decimal | 'money' = '.'): number | null {
+  const money = as === 'money'
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
   if (typeof raw !== 'string') return null
   let s = raw.trim().replace(/ /g, ' ')
@@ -27,8 +48,16 @@ export function parseNumber(raw: unknown): number | null {
   s = s.replace(/^(€|eur|\$|usd|chf)\s*/i, '').replace(/\s*(€|eur|euro|\$|usd|chf)$/i, '')
   s = s.replace(/\s*[a-zA-Zäöüß°%²³µ/]+(\([a-zA-Z]+\))?$/, '')
   s = s.replace(/\s/g, '').replace(/^~/, '')
-  if (!/^[-+]?[\d.,']+$/.test(s)) return null
-  s = s.replace(/'/g, '')
+  // "1.279,-" and "49,–": no cents.
+  if (money) s = s.replace(/,[-–—]+$/, '')
+  if (!/^[-+]?[\d.,'’]+$/.test(s)) return null
+  s = s.replace(/['’]/g, '')
+  if (money && /^[-+]?[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(s)) s = s.replace(/[.,]/g, '')
+  if (as === ',') {
+    if (/^[-+]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.')
+    // One comma and no dot: decimals. Several can only group, as in English.
+    else if (/^[^.,]*,[^.,]*$/.test(s)) s = s.replace(',', '.')
+  }
   const lastDot = s.lastIndexOf('.')
   const lastComma = s.lastIndexOf(',')
   if (lastDot >= 0 && lastComma >= 0) {
@@ -37,7 +66,7 @@ export function parseNumber(raw: unknown): number | null {
     s = s.split(thou).join('').replace(dec, '.')
   } else if (lastComma >= 0) {
     // "1,500" or "1,500,000" = thousands; "0,35" or "12,5" = decimal comma
-    s = /^[-+]?\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.')
+    s = /^[-+]?[1-9]\d{0,2}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.')
   } else if (lastDot >= 0 && /^[-+]?\d{1,3}(\.\d{3}){2,}$/.test(s)) {
     s = s.replace(/\./g, '')
   }
@@ -46,10 +75,24 @@ export function parseNumber(raw: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/**
+ * A price, German or English: "1.279,90", "1,279.90", "1279,9". Money never has three decimals,
+ * so a single dot or comma before three digits groups thousands in both: "1.279" is not 1.28 €.
+ */
+export const parsePrice = (raw: unknown) => parseNumber(raw, 'money')
+
+/** An amount inside a text, thousands grouped by space or apostrophe included: "1 279", "1’279,90". */
+export const AMOUNT = /\d{1,3}(?:[\s'’]\d{3})+(?!\d)(?:[.,]\d{1,2})?|\d(?:[\d.,'’]*\d)?/
+
+/** To whole cents: a price has no more. */
+export const toCents = (n: number) => Math.round(n * 100) / 100
+
 /** Leading number of a text such as "700 (450)" or "ab 1,7" – used only where a best guess is acceptable. */
-export function parseLeadingNumber(raw: string): number | null {
-  const m = raw.trim().match(/^(?:ab|ca\.?|~)?\s*([-+]?\d[\d.,']*)/i)
-  return m ? parseNumber(m[1]) : null
+export function parseLeadingNumber(raw: string, money = false): number | null {
+  const start = /^(?:ab|ca\.?|~)?\s*([-+]?)/i.exec(raw.trim())!
+  const rest = raw.trim().slice(start[0].length)
+  const m = money ? AMOUNT.exec(rest) : /^\d[\d.,']*/.exec(rest)
+  return m && m.index === 0 ? parseNumber(start[1] + m[0], money ? 'money' : '.') : null
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -144,15 +187,15 @@ export function hostOf(url: string): string {
  * Converts input for a property of the given type. Returns `{ ok: false }`
  * when the text does not fit; callers then keep the raw text instead of losing it.
  */
-export function coerceValue(type: PropertyType, raw: unknown): { ok: boolean; value: PropertyValue } {
+export function coerceValue(type: PropertyType, raw: unknown, decimal: Decimal = '.'): { ok: boolean; value: PropertyValue } {
   if (raw === null || raw === undefined || raw === '') return { ok: true, value: null }
   switch (type) {
     case 'number': {
-      const n = parseNumber(raw)
+      const n = parseNumber(raw, decimal)
       return n === null ? { ok: false, value: String(raw) } : { ok: true, value: n }
     }
     case 'rating': {
-      const n = parseNumber(raw)
+      const n = parseNumber(raw, decimal)
       return n !== null && n >= 0 && n <= 5 ? { ok: true, value: Math.round(n) } : { ok: false, value: String(raw) }
     }
     case 'boolean': {

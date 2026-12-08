@@ -9,6 +9,8 @@ export interface Spec {
   name: string
   value: string
   unit?: string
+  /** A number from the page's structured data: its dot is the decimal sign, whatever the page's language. */
+  exact?: boolean
   /** Read from an HTML table rather than the page's structured data: less certain, used only where it fits a field. */
   table?: boolean
 }
@@ -91,7 +93,7 @@ export function cleanFacts(raw: unknown): ProductFacts {
       const value = plain(o.value, FACT_LIMITS.specValue)
       if (!name || !value) continue
       const unit = plain(o.unit, FACT_LIMITS.unit)
-      specs.push({ name, value, ...(unit ? { unit } : {}), ...(o.table === true ? { table: true } : {}) })
+      specs.push({ name, value, ...(unit ? { unit } : {}), ...(o.table === true ? { table: true } : {}), ...(o.exact === true ? { exact: true } : {}) })
       if (specs.length === FACT_LIMITS.specs) break
     }
     if (specs.length) out.specs = specs
