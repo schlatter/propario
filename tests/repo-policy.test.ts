@@ -74,8 +74,11 @@ describe('staged changes (pre-commit)', () => {
     stage('Küche.xlsx', 'x')
     expect(policy().stderr).toContain('Küche.xlsx')
     git('rm', '-q', '--cached', 'Küche.xlsx')
-    stage('a"b.txt', 'x')
-    expect(policy().stderr).toContain('unusual name')
+    for (const name of ['a"b.txt', 'a.xlsx ', 'a.xlsx.']) {
+      stage(name, 'x')
+      expect(policy().stderr, name).toContain('unusual name')
+      git('rm', '-q', '--cached', name)
+    }
   })
 })
 
@@ -85,6 +88,11 @@ describe('every tracked file (CI)', () => {
     expect(policy('--tree')).toMatchObject({ ok: true, stderr: '' })
     commit('backup.DB', 'x')
     expect(policy('--tree').stderr).toContain('backup.DB')
+  })
+
+  it('fails closed when it finds no tracked files', () => {
+    git('rm', '-q', '--cached', '.gitignore')
+    expect(policy('--tree')).toMatchObject({ ok: false, stderr: expect.stringContaining('no tracked files') })
   })
 })
 

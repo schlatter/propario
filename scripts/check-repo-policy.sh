@@ -75,9 +75,9 @@ check_paths() {
 	while IFS= read -r file; do
 		[ -n "$file" ] || continue
 		[ "$file" = .env.example ] && continue
-		# Git quotes a name with quotes, backslashes or control characters; the rules below would
-		# not see its real ending, so such a name is refused.
-		if [[ $file == \"* ]]; then
+		# Git quotes a name with quotes, backslashes or control characters, and a trailing space or
+		# dot hides an ending too: the rules below would not see the real one, so it is refused.
+		if [[ $file == \"* || $file == *[.\ ] ]]; then
 			fail "$file has an unusual name; rename it$1."
 			continue
 		fi
