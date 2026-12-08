@@ -67,6 +67,14 @@ describe('the bookmark on a shop page', () => {
     for (const private_ of ['Ada', 'Grace', 'wobbles', 'ada@']) expect(all).not.toContain(private_)
   })
 
+  it('keeps nothing hidden in a data-sheet cell', () => {
+    const address = run(
+      `<body><table><tr><td>Breite</td><td><noscript><img src="a.png?id=12"></noscript><template><b data-token="T123">x</b><!-- note --></template>60 cm<!-- other --></td></tr></table></body>`,
+    )
+    for (const hidden of ['id=12', 'T123', 'note', 'other']) expect(decodeURIComponent(address)).not.toContain(hidden)
+    expect(readSharedPage(hashOf(address))!.facts.specs).toContainEqual(expect.objectContaining({ name: 'Breite', value: '60 cm' }))
+  })
+
   it('reads Amazon’s own markup, microdata and named dimensions', () => {
     const got = readSharedPage(
       hashOf(

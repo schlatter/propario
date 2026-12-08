@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { written } from '../domain/values'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { db } from '../db/db'
@@ -590,7 +591,9 @@ function SheetEditor({
                       {r.condition && (
                         <span className="pill pass">
                           {r.condition.propertyName ?? m.field.price} {OP_SYMBOL[r.condition.op]}{' '}
-                          {r.condition.propertyName === null && typeof r.condition.value === 'number' ? fmt.money(r.condition.value) : r.condition.value}
+                          {r.condition.propertyName === null && typeof r.condition.value === 'number'
+                            ? fmt.money(r.condition.value)
+                            : written(r.condition.value, fmt.decimal)}
                         </span>
                       )}
                     </td>

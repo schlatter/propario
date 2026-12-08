@@ -105,16 +105,18 @@ function ldText(v: any): string {
 }
 
 /** A QuantitativeValue (`{ value, unitCode }`) or a plain "60 cm" as a spec. */
-function ldQuantity(name: string, v: any): { name: string; value: string; unit?: string } | null {
+function ldQuantity(name: string, v: any): { name: string; value: string; unit?: string; exact?: boolean } | null {
   if (v === undefined || v === null || v === '') return null
   if (typeof v === 'object' && !Array.isArray(v)) {
     const value = ldText(v.value)
     if (!value) return null
     const unit = UNIT_CODES[String(v.unitCode ?? '').toUpperCase()] ?? ldText(v.unitText)
-    return { name, value, ...(unit ? { unit } : {}) }
+    // A number, or one with a unit code, is written for machines.
+    const exact = typeof v.value === 'number' || (!!v.unitCode && /^\d+(\.\d+)?$/.test(value))
+    return { name, value, ...(unit ? { unit } : {}), ...(exact ? { exact } : {}) }
   }
   const value = ldText(v)
-  return value ? { name, value } : null
+  return value ? { name, value, ...(typeof v === 'number' ? { exact: true } : {}) } : null
 }
 
 const stripTags = (s: string) => s.replace(/<[^<>]*>/g, ' ')
@@ -178,7 +180,7 @@ function ldFacts(node: any, raw: Record<string, any>, depth = 0): void {
  * cache also holds accessories and recommendations, so only the features this product's groups
  * point to are read.
  */
-export function apolloFeatures(html: string, sku: string | undefined): { name: string; value: string; unit?: string }[] {
+export function apolloFeatures(html: string, sku: string | undefined): { name: string; value: string; unit?: string; exact?: boolean }[] {
   if (!sku) return []
   const m = html.match(/<script>window\.__PRELOADED_STATE__\s*=\s*([\s\S]*?);?\s*<\/script>/)
   if (!m) return []
@@ -191,14 +193,14 @@ export function apolloFeatures(html: string, sku: string | undefined): { name: s
   const cache = state?.apolloState
   const groups = cache?.[`GraphqlProductFeatureGroups:${sku}`]?.featureGroups
   if (!Array.isArray(groups)) return []
-  const out: { name: string; value: string; unit?: string }[] = []
+  const out: { name: string; value: string; unit?: string; exact?: boolean }[] = []
   for (const group of groups) {
     for (const ref of Array.isArray(group?.features) ? group.features : []) {
       const f = typeof ref?.__ref === 'string' ? cache[ref.__ref] : ref
       const name = typeof f?.name === 'string' ? f.name.trim() : ''
       const value = typeof f?.value === 'string' || typeof f?.value === 'number' ? String(f.value).trim() : ''
       if (!name || !value || out.some((o) => o.name === name)) continue
-      out.push({ name, value, ...(typeof f.unit === 'string' && f.unit ? { unit: f.unit } : {}) })
+      out.push({ name, value, ...(typeof f.unit === 'string' && f.unit ? { unit: f.unit } : {}), ...(typeof f.value === 'number' ? { exact: true } : {}) })
     }
   }
   return out

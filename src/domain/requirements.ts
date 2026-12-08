@@ -1,5 +1,5 @@
 import type { Condition, Priority, Product, Project, PropertyDef, Requirement } from '../db/types'
-import { parseBoolean, parseNumber } from './values'
+import { eitherNumber, parseBoolean, parseNumber } from './values'
 
 export type CheckResult = 'pass' | 'fail' | 'unknown'
 
@@ -36,8 +36,8 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
         if (b === null) return null
         return (raw === b) === (c.op === 'eq')
       }
-      const a = parseNumber(raw)
-      const b = parseNumber(c.value, c.target.kind === 'price')
+      const a = eitherNumber(raw)
+      const b = parseNumber(c.value, c.target.kind === 'price' ? 'money' : '.')
       const equal =
         a !== null && b !== null
           ? a === b
@@ -54,8 +54,8 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
         const r = raw.localeCompare(String(c.value))
         return c.op === 'lte' ? r <= 0 : c.op === 'lt' ? r < 0 : c.op === 'gte' ? r >= 0 : r > 0
       }
-      const a = parseNumber(raw)
-      const b = parseNumber(c.value, c.target.kind === 'price')
+      const a = eitherNumber(raw)
+      const b = parseNumber(c.value, c.target.kind === 'price' ? 'money' : '.')
       if (a === null || b === null) return null
       if (c.op === 'lte') return a <= b
       if (c.op === 'lt') return a < b

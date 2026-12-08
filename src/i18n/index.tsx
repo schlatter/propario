@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { decimalOf, type Decimal } from '../domain/values'
 import { type Messages } from './en'
 import { initialLocale, LOCALES, STORAGE_KEY, type Locale } from './active'
 
@@ -17,6 +18,8 @@ export interface Formatters {
   /** A price as typed into a field: the language's decimal sign, no thousands separator, no €. */
   amount: (n: number | null | undefined) => string
   number: (n: number) => string
+  /** The language's decimal sign, for reading and writing what is typed (src/domain/values.ts). */
+  decimal: Decimal
   date: (iso: string) => string
   dateTime: (iso: string) => string
   relative: (iso: string) => string
@@ -36,6 +39,7 @@ export function makeFormatters(tag: string): Formatters {
     money: (n) => (n === null || n === undefined ? '' : money.format(n)),
     amount: (n) => (n === null || n === undefined ? '' : amount.format(n)),
     number: (n) => num.format(n),
+    decimal: decimalOf(tag),
     date: (iso) => {
       const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00`) : new Date(iso)
       return isNaN(d.getTime()) ? iso : date.format(d)

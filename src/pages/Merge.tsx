@@ -4,6 +4,7 @@
  * and what changes; only what stays ticked is saved. Requirements come after the products, so
  * their checks find the fields the products brought.
  */
+import { written } from '../domain/values'
 import { statusOf } from '../domain/verdict'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
@@ -126,7 +127,7 @@ export function MergePage() {
   const takenReqs = reqs.filter((_, i) => !skipReqs.has(i))
   const shown = !!plan || reqs.length > 0
   const ruleText = (r: DraftRequirement) =>
-    r.condition ? `${r.condition.propertyName ?? m.field.price} ${OP_SYMBOL[r.condition.op]} ${r.condition.value}`.trim() : ''
+    r.condition ? `${r.condition.propertyName ?? m.field.price} ${OP_SYMBOL[r.condition.op]} ${written(r.condition.value, fmt.decimal)}`.trim() : ''
 
   const apply = async () => {
     setBusy(true)

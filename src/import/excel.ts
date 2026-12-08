@@ -3,6 +3,7 @@
  * project bundles (commit). Hand-maintained sheets differ, so every decision
  * made here is shown in the import wizard and can be corrected there.
  */
+import { activeDecimal } from '../i18n/active'
 import * as XLSX from 'xlsx'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../db/factories'
 import type { Condition, ConditionOp, Priority, Product, PropertyDef, PropertyType } from '../db/types'
@@ -529,7 +530,7 @@ export function rowToProduct(row: (Cell | null)[], draft: SheetDraft, projectId:
         const id = propIds.get(col.index)
         if (!id) break
         const raw = cell.v instanceof Date ? cell.v : typeof cell.v === 'number' || typeof cell.v === 'boolean' ? cell.v : text
-        const coerced = coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw)
+        const coerced = coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw, activeDecimal())
         if (coerced.value !== null) p.values[id] = coerced.value
         break
       }
@@ -623,7 +624,7 @@ export function parseRuleText(rule: string): DraftCondition | null {
   if (bool !== null && (m[2] === '=' || m[2] === '≠') && !/^\d/.test(m[3])) {
     return { propertyName: name, op: bool === (m[2] === '=') ? 'isTrue' : 'isFalse', value: '' }
   }
-  const n = parseNumber(m[3], isPrice)
+  const n = parseNumber(m[3], isPrice ? 'money' : activeDecimal())
   return { propertyName: isPrice ? null : name, op: ops[m[2]], value: n ?? m[3].trim() }
 }
 
@@ -738,16 +739,16 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
           ? 'gte'
           : null
   if (!op) return null
-  const m = text.match(/(\d+(?:[.,]\d+)?)\s*(cm|mm|m|kg|g|l|w|€|eur|zoll|"|gb|tb|h|db)?/i)
-  if (!m) return null
-  const value = parseNumber(m[1])
+  const amount = text.match(AMOUNT)
+  if (!amount) return null
+  const value = parseNumber(amount[0], activeDecimal())
   if (value === null) return null
 
   const tokens = nameTokens(req.label)
   if (!tokens.length) return null
   if (tokens.some((t) => /^(preis|budget|price|kosten)/.test(t))) {
     // The whole amount, "1.279,90" included.
-    const price = parsePrice(text.match(AMOUNT)![0])
+    const price = parsePrice(amount[0])
     return price === null ? null : { propertyName: null, op, value: price }
   }
 

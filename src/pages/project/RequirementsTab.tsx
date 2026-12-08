@@ -4,7 +4,7 @@ import { PRIORITIES, type Condition, type ConditionOp, type Priority, type Requi
 import { productName } from '../../domain/display'
 import { evaluate } from '../../domain/requirements'
 import { fieldFromRequirement } from '../../import/normalize'
-import { parseNumber, parsePrice } from '../../domain/values'
+import { parseNumber, parsePrice, written } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
@@ -317,7 +317,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
   }
 
   // A field this requirement asks about but the comparison lacks ("Maximale Tiefe 40 cm" → Tiefe, cm).
-  const wanted = fieldFromRequirement(req.label, req.description)
+  const wanted = fieldFromRequirement(req.label, req.description, fmt.decimal)
   const hasWanted = data.properties.some((p) => p.name.toLowerCase() === wanted.name.toLowerCase())
   const createField = async () => {
     const field = await addProperty(req.projectId, { name: wanted.name, type: 'number', unit: wanted.unit })
@@ -370,11 +370,11 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
             {c.op !== 'isTrue' && c.op !== 'isFalse' && (
               <CommitInput
                 className="cell-input num"
-                value={c.value === undefined ? '' : c.target.kind === 'price' && typeof c.value === 'number' ? fmt.amount(c.value) : String(c.value)}
+                value={c.target.kind === 'price' && typeof c.value === 'number' ? fmt.amount(c.value) : written(c.value, fmt.decimal)}
                 aria-label={named(m.requirements.ruleValue)}
                 type={prop?.type === 'date' ? 'date' : 'text'}
                 onCommit={(v) => {
-                  const n = parseNumber(v, c.target.kind === 'price')
+                  const n = parseNumber(v, c.target.kind === 'price' ? 'money' : fmt.decimal)
                   void set({ condition: { ...c, value: ops === NUMERIC_OPS && n !== null ? n : v } })
                 }}
               />

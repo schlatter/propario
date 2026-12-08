@@ -18,12 +18,19 @@
     parts.push(s)
     size += s.length
   }
-  // Text and structure only: no attributes, comments or scripts.
-  const bare = (el) =>
-    el.innerHTML
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, '')
-      .replace(/<(\/?[a-z][a-z0-9-]*)\b[^>]*>/gi, '<$1>')
+  // Text and structure only: no attributes, comments or scripts. Taken from a copy in a document
+  // of its own, so the page stays as it is and nothing in the copy loads.
+  const inert = d.implementation.createHTMLDocument('')
+  const bare = (el) => {
+    const copy = inert.importNode(el, true)
+    for (const n of Array.from(copy.querySelectorAll('script, style, svg, noscript, template'))) n.remove()
+    const comments = inert.createTreeWalker(copy, 128)
+    const found = []
+    while (comments.nextNode()) found.push(comments.currentNode)
+    for (const n of found) n.remove()
+    for (const n of Array.from(copy.querySelectorAll('*'))) for (const a of Array.from(n.attributes)) n.removeAttribute(a.name)
+    return copy.innerHTML
+  }
   // Not the product: the site's own frame, side bars and pop-ups.
   const outside = (el) => el.closest('header, nav, footer, aside, dialog, [role="dialog"]')
 

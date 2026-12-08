@@ -9,7 +9,7 @@ import { changeOffers, changeReviews } from '../../db/repo'
 import { REVIEW_SCALES, type Offer, type Product, type Review, type ReviewScale } from '../../db/types'
 import { bestOffer, offerTotal } from '../../domain/offers'
 import { KNOWN_SOURCES, reviewSummary, score } from '../../domain/reviews'
-import { hostOf, normalizeUrl, parseNumber, parsePrice, safeHref, todayIso } from '../../domain/values'
+import { hostOf, normalizeUrl, parseNumber, parsePrice, safeHref, todayIso, written } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { newId } from '../../shared/ids.ts'
 import { Glyph } from '../../ui/Glyph'
@@ -153,7 +153,7 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
 }
 
 export function ReviewsSection({ product: p, lookups = [] }: { product: Product; lookups?: LookupLink[] }) {
-  const { m } = useI18n()
+  const { m, fmt } = useI18n()
   const reviews = p.reviews ?? []
   const change = (id: string, patch: Partial<Review>) => changeReviews(p, (list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const product = reviewSummary(reviews, 'product')
@@ -214,8 +214,8 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
                 inputMode="decimal"
                 aria-label={m.review.value(n)}
                 placeholder={m.review.valuePlaceholder[r.scale]}
-                value={r.value !== null ? String(r.value) : ''}
-                onCommit={(v) => change(r.id, { value: parseNumber(v) })}
+                value={written(r.value, fmt.decimal)}
+                onCommit={(v) => change(r.id, { value: parseNumber(v, fmt.decimal) })}
               />
             </Mini>
             <Mini label={m.review.scaleLabel(n)}>
@@ -239,7 +239,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
                 aria-label={m.review.count(n)}
                 value={r.count !== null ? String(r.count) : ''}
                 onCommit={(v) => {
-                  const c = parseNumber(v)
+                  const c = parseNumber(v, 'money') // a count: dots and commas only group
                   void change(r.id, { count: c !== null && c >= 0 ? Math.round(c) : null })
                 }}
               />

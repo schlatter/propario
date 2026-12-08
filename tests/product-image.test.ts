@@ -144,9 +144,9 @@ describe('extractProductFacts', () => {
       color: 'Eiche',
       description: 'Ein schöner Schrank.',
       specs: [
-        { name: 'Width', value: '600', unit: 'mm' },
+        { name: 'Width', value: '600', unit: 'mm', exact: true },
         { name: 'Höhe', value: '180', unit: 'cm' },
-        { name: 'Türen', value: '2' },
+        { name: 'Türen', value: '2', exact: true },
       ],
     })
   })

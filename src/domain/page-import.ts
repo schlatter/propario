@@ -15,7 +15,7 @@
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
 import { norm, splitUnit } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
-import { coerceValue, parseNumber } from './values.ts'
+import { coerceValue, parseNumber, type Decimal } from './values.ts'
 
 export type Dimension = 'width' | 'height' | 'depth' | 'weight'
 type Group = Dimension | 'color' | 'material'
@@ -55,16 +55,16 @@ export function convert(n: number, from: string, to: string): number | null {
  * "60,5 cm", "ca. 51 kg", "Gesamtgewicht ca. 51 kg" → the number at the end with its unit; the
  * spec's own unit wins over one in the text. A value with more than one number is not guessed.
  */
-function quantity(spec: Spec): { n: number; unit: string } | null {
+function quantity(spec: Spec, decimal: Decimal): { n: number; unit: string } | null {
   if ((spec.value.match(/\d[\d.,]*/g) ?? []).length !== 1) return null
   const m = spec.value.match(/(?:^|\s)(?:ca\.?\s*)?(\d[\d.,]*)\s*([a-zA-Zµ]+)?\s*$/)
   if (!m) return null
-  const n = parseNumber(m[1])
+  const n = parseNumber(m[1], spec.exact ? '.' : decimal)
   return n === null ? null : { n, unit: (spec.unit || m[2] || '').toLowerCase() }
 }
 
 const LETTER: Record<string, Dimension> = { b: 'width', w: 'width', h: 'height', t: 'depth', d: 'depth' }
-const NUM = String.raw`(\d+(?:[.,]\d+)?)`
+const NUM = String.raw`(\d+(?:[.,]\d+)*)`
 
 /**
  * "Maße (B x H x T): 60 x 180 x 55 cm" or "B 60 x H 180 x T 55 cm" → width, height, depth. The
@@ -86,6 +86,22 @@ export function splitDimensions(spec: Spec): Spec[] {
   const values = nums.slice(1).filter(Boolean)
   if (letters.length !== values.length) return []
   return letters.map((l, i) => ({ name: LETTER[l.toLowerCase()], value: values[i], unit })).filter((s) => s.name)
+}
+
+/**
+ * How a page writes numbers, judged by its size and weight lines only ("WLAN 802.11 g" says
+ * nothing): English when they show it – a decimal point, or "1,200 mm" – and never German.
+ * Otherwise German, as the shops mostly read are: "1.200 mm" is 1200, not 1.2.
+ */
+export function pageDecimal(specs: Spec[]): Decimal {
+  const measures = specs
+    .filter((s) => !s.exact)
+    .filter((s) => DIMENSIONS.includes(meaning(s.name) as Dimension) || COMBINED.test(norm(splitUnit(s.name).name)))
+    .map((s) => `${s.value} ${s.unit || splitUnit(s.name).unit}`)
+  const has = (pattern: RegExp) => measures.some((t) => pattern.test(t))
+  const german = has(/\d,\d{1,2}(?!\d)/) || has(/\d\.\d{3}\s*(mm|g)\b/i)
+  const english = has(/\d\.\d{1,2}(?!\d)/) || has(/\d,\d{3}\s*(mm|g)\b/i)
+  return english && !german ? '.' : ','
 }
 
 /** Data-sheet lines about the shop rather than the product: never kept as extras. */
@@ -142,6 +158,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
     specs.push(s)
     if (COMBINED.test(norm(splitUnit(s.name).name)) || /\d\s*[x×]\s*\d/.test(s.value)) specs.push(...splitDimensions(s).map((d) => ({ ...d, table: s.table })))
   }
+  const decimal = pageDecimal(specs)
   // A colour only named in the data sheet still becomes the variant.
   const color = facts.color ?? specs.find((s) => meaning(s.name) === 'color')?.value
   if (!facts.color && color) take('variant', color)
@@ -153,7 +170,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   for (const s of specs) {
     const key = meaning(s.name) as Dimension
     if (!DIMENSIONS.includes(key)) continue
-    const q = quantity(s)
+    const q = quantity(s, decimal)
     const v = q && convert(q.n, q.unit, DIMENSION_UNIT[key])
     if (v !== null && v !== undefined && v > 0) stated.set(key, [...(stated.get(key) ?? []), v])
   }
@@ -168,12 +185,12 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
     if (done.has(key)) continue
     if (contradicted.has(key as Dimension)) continue
     // A dimension of 0 is a placeholder, not a value.
-    if (DIMENSIONS.includes(key as Dimension) && !((quantity(s)?.n ?? 0) > 0)) continue
+    if (DIMENSIONS.includes(key as Dimension) && !((quantity(s, decimal)?.n ?? 0) > 0)) continue
     const prop = properties.find((x) => meaning(x.name) === key)
     if (prop) {
       done.add(key)
       if (!empty(p.values?.[prop.id])) continue
-      const v = valueFor(prop, s)
+      const v = valueFor(prop, s, decimal)
       if (v !== null) {
         values[prop.id] = v
         filled.push(prop.name)
@@ -181,7 +198,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
       continue
     }
     if ((DIMENSIONS as string[]).includes(key)) {
-      const q = quantity(s)
+      const q = quantity(s, decimal)
       const v = q && convert(q.n, q.unit, DIMENSION_UNIT[key as Dimension])
       if (v !== null && v !== undefined && v > 0) {
         done.add(key)
@@ -201,15 +218,15 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
 }
 
 /** A spec's value for a field, or null when it does not fit without guessing. */
-function valueFor(prop: PropertyDef, s: Spec): PropertyValue {
+function valueFor(prop: PropertyDef, s: Spec, decimal: Decimal): PropertyValue {
   if (prop.type === 'number') {
-    const q = quantity(s)
+    const q = quantity(s, decimal)
     if (!q) return null
     if (!prop.unit) return q.unit ? null : q.n
     if (!q.unit) return null
     return convert(q.n, q.unit, prop.unit)
   }
   if (prop.type === 'select') return prop.options.find((o) => o.toLowerCase() === s.value.toLowerCase()) ?? null
-  const c = coerceValue(prop.type, s.unit ? `${s.value} ${s.unit}` : s.value)
+  const c = coerceValue(prop.type, s.unit ? `${s.value} ${s.unit}` : s.value, s.exact ? '.' : decimal)
   return c.ok ? c.value : null
 }
