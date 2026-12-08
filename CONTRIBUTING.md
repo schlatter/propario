@@ -107,6 +107,9 @@ npm run test:visual:update  # keeps new pictures for the looks test (after npm r
 npm run build:demo   # the website's demo: only the demo, for /propario/demo/ (src/site.ts)
 ```
 
+The end-to-end server takes a port of its own per checkout (4200–4999), so worktrees can test at
+the same time. If two get the same one (`EADDRINUSE`), choose another: `E2E_PORT=5100 npm run test:e2e`.
+
 The website is `site/` plus that demo: `scripts/build-site.sh <folder>` puts them together, and
 `.github/workflows/pages.yml` publishes them on every change to `main`. The demo build keeps its
 routes after the `#`, takes every file from under its base (`asset()` in `src/site.ts`) and never

@@ -1,4 +1,15 @@
 import { defineConfig } from '@playwright/test'
+import { createHash } from 'node:crypto'
+
+// One port per checkout, so worktrees can run their tests side by side; E2E_PORT if two collide.
+const defaultPort =
+  4200 +
+  (createHash('sha256')
+    .update(import.meta.dirname)
+    .digest()
+    .readUInt16BE(0) %
+    800)
+process.env.E2E_ORIGIN = `http://localhost:${Number(process.env.E2E_PORT || defaultPort)}`
 
 /** End-to-end tests run against the production server and build (`npm run test:e2e` builds first). */
 export default defineConfig({
@@ -8,7 +19,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: process.env.E2E_ORIGIN,
     locale: 'en-GB',
     viewport: { width: 390, height: 844 },
   },
