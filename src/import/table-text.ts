@@ -2,8 +2,9 @@
  * Tables written as text, as an AI answers or a spreadsheet saves them: a Markdown table (also in
  * the middle of prose), CSV/TSV with comma, semicolon or tab, or JSON (a list of objects). Each
  * becomes the same grid an Excel sheet becomes, so the column mapping in ./excel.ts reads them
- * all. Pure and dependency-free.
+ * all. Pure, without libraries.
  */
+import { unescapeLinks } from '../domain/links.ts'
 import type { Cell, Grid } from './excel'
 
 const MAX_CHARS = 2_000_000
@@ -31,11 +32,12 @@ function cell(raw: unknown): Cell | null {
   // [text](https://…) and <https://…> as Markdown writes links.
   const md = w.match(/^\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/)
   if (md) {
-    link = md[2]
-    w = md[1].trim() || md[2]
+    link = unescapeLinks(md[2])
+    w = md[1].trim() || link
   } else {
     const angle = w.match(/^<(https?:\/\/[^>\s]+)>$/)
     if (angle) w = angle[1]
+    if (/^https?:\/\/\S+$/i.test(w)) w = unescapeLinks(w)
   }
   return { v: w, w, link }
 }
@@ -96,7 +98,8 @@ function splitRow(line: string): string[] {
   )
 }
 
-function markdownGrids(src: string): Grid[] {
+/** Only the Markdown tables: what an answer in prose can be trusted to mean as a table. */
+export function markdownGrids(src: string): Grid[] {
   const lines = src.split(/\r?\n/)
   const grids: Grid[] = []
   for (let i = 0; i + 1 < lines.length; i++) {

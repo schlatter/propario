@@ -507,6 +507,7 @@ export const en = {
     copiedOpen: (chat: string) => `Copied – paste it into ${chat}, which opens now.`,
     pasteAnswer: 'Its answer',
     readAnswer: 'Take its table',
+    tableWithoutLinks: 'No links in its table, so no pictures. Ask your AI for the full addresses.',
     noTable: 'No table and no product links in it. Ask your AI for the table from the copy, or for the products’ links.',
     linksFound: (n: number) => `Links in the answer (${n})`,
     linksHint: 'Tick the products. Propario reads each page for picture, price and dimensions.',

@@ -509,6 +509,7 @@ export const de: Messages = {
     copiedOpen: (chat) => `Kopiert – füg es in ${chat} ein, das sich jetzt öffnet.`,
     pasteAnswer: 'Ihre Antwort',
     readAnswer: 'Tabelle übernehmen',
+    tableWithoutLinks: 'Keine Links in der Tabelle, also keine Bilder. Bitte deine KI um die vollen Adressen.',
     noTable: 'Darin sind weder eine Tabelle noch Produktlinks. Bitte deine KI um die Tabelle aus der Kopie oder um die Links der Produkte.',
     linksFound: (n) => `Links in der Antwort (${n})`,
     linksHint: 'Hak die Produkte an. Propario liest jede Seite für Bild, Preis und Maße.',

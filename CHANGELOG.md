@@ -6,6 +6,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Pasting an AI's answer** no longer adds products twice: with a table of products, only the
+  table is taken, and pictures and shop icons in the text are never offered as products. Links in
+  the table that were copied with backslashes (`\&`) now open the right page.
+
 ## 0.32.1 — 2026-12-07
 
 - **The overview of requirements** fills its box instead of stopping halfway.
