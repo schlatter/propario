@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.34.0',
+    notes: {
+      en: [
+        'More from a shop page without AI: size, weight, material and colour from its text.',
+        'Set up the “Add to Propario” bookmark again (Settings) so it reads these too.',
+        'The large picture view has the pictures menu: update, add, set for 3D, make main, remove.',
+        'The released image also runs on arm64, such as a Raspberry Pi 4 or 5.',
+      ],
+      de: [
+        'Mehr von einer Shopseite ohne KI: Maße, Gewicht, Material und Farbe aus ihrem Text.',
+        'Richte das Lesezeichen „Zu Propario hinzufügen“ (Einstellungen) neu ein, damit es das auch liest.',
+        'Die große Bildansicht hat das Bilder-Menü: aktualisieren, hinzufügen, für 3D, Hauptbild, entfernen.',
+        'Das veröffentlichte Image läuft auch auf arm64, etwa einem Raspberry Pi 4 oder 5.',
+      ],
+    },
+  },
+  {
     version: '0.33.0',
     notes: {
       en: [
