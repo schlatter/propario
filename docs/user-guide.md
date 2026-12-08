@@ -105,7 +105,8 @@ seen – older than a week is marked), dimensions and every field, and the secti
 
 - **Pictures:** swipe or use the arrows; paste a picture anywhere in the details with Ctrl+V.
   _Update pictures_ adds, removes or picks the main picture; _Set for 3D_ marks a picture as the
-  front, side or a dimension drawing.
+  front, side or a dimension drawing. A tap opens the pictures large, with the same menu for the
+  picture shown.
 - **Offers:** what different shops ask. The cheapest total including shipping becomes the price.
   With a shop link, _Cashback (shop)_ opens an overview of cashback portals to look the shop up
   there; nothing of the product goes along.

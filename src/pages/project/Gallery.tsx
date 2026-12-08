@@ -3,9 +3,10 @@
  * or the thumbnails. Every picture fits the stage whole, upright or wide. A tap on the picture
  * enlarges it around the tapped spot (also how a phone zooms in); the enlarged picture scrolls. The
  * first picture is the main one, marked with a star; the star makes another picture the main one,
- * which then moves to the front – as in classified-ad apps.
+ * which then moves to the front – as in classified-ad apps. Where one may edit, the pictures menu
+ * from the details sits at the bottom, for the picture shown.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Modal } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { useI18n } from '../../i18n'
@@ -17,6 +18,8 @@ export function Gallery({
   open,
   onClose,
   onMakeMain,
+  menu,
+  notes,
 }: {
   pictures: string[]
   name: string
@@ -25,6 +28,10 @@ export function Gallery({
   onClose: () => void
   /** Makes picture `i` the main one (moves it to the front); absent when one may not edit. */
   onMakeMain?: (i: number) => void
+  /** The pictures menu for picture `i`; `show` moves to a picture. Absent when one may not edit. */
+  menu?: (i: number, show: (i: number) => void) => ReactNode
+  /** What the menu's last job said. */
+  notes?: ReactNode
 }) {
   const { m } = useI18n()
   const [index, setIndex] = useState(start)
@@ -51,6 +58,9 @@ export function Gallery({
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      // Not while a dialog opened from here sits on top (setting a picture's view uses the arrows).
+      const from = e.target instanceof Element ? e.target.closest('dialog') : null
+      if (from && !from.classList.contains('gallery')) return
       e.preventDefault()
       e.stopPropagation()
       go(e.key === 'ArrowLeft' ? -1 : 1)
@@ -152,28 +162,41 @@ export function Gallery({
             </button>
           )}
         </div>
-        {count > 1 && (
-          <div className="gallery-strip" role="group" aria-label={m.gallery.all}>
-            {pictures.map((src, i) => (
-              <button
-                key={src}
-                type="button"
-                className={`gallery-thumb${i === at ? ' current' : ''}`}
-                aria-current={i === at}
-                aria-label={m.gallery.alt(name, i + 1, count) + (i === 0 ? ` – ${m.gallery.isMain}` : '')}
-                onClick={() => {
+        {notes && <div className="gallery-notes">{notes}</div>}
+        {(count > 1 || menu) && (
+          <div className="gallery-foot">
+            {count > 1 && (
+              <div className="gallery-strip" role="group" aria-label={m.gallery.all}>
+                {pictures.map((src, i) => (
+                  <button
+                    key={src}
+                    type="button"
+                    className={`gallery-thumb${i === at ? ' current' : ''}`}
+                    aria-current={i === at}
+                    aria-label={m.gallery.alt(name, i + 1, count) + (i === 0 ? ` – ${m.gallery.isMain}` : '')}
+                    onClick={() => {
+                      setIndex(i)
+                      setZoom(null)
+                    }}
+                  >
+                    <img src={src} alt="" referrerPolicy="no-referrer" draggable={false} />
+                    {i === 0 && (
+                      <span className="gallery-main-mark" aria-hidden="true">
+                        <Glyph name="star" />
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+            {menu && (
+              <div className="gallery-menu">
+                {menu(at, (i) => {
                   setIndex(i)
                   setZoom(null)
-                }}
-              >
-                <img src={src} alt="" referrerPolicy="no-referrer" draggable={false} />
-                {i === 0 && (
-                  <span className="gallery-main-mark" aria-hidden="true">
-                    <Glyph name="star" />
-                  </span>
-                )}
-              </button>
-            ))}
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>

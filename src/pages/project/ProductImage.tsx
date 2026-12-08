@@ -125,11 +125,97 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
   /** The picture whose side and part are being set (src/pages/project/PictureViewDialog.tsx). */
   const [marking, setMarking] = useState<string | null>(null)
   /** Picture `i` becomes the main one; the former main one stays as a further picture. By path, not position: the list may have changed meanwhile. */
-  const makeMain = (i: number) => {
-    void makeMainPicture(p, pictures[i])
-    show(0)
+  const makeMain = (i: number) => void makeMainPicture(p, pictures[i])
+  const remove = async (i: number) => {
+    // The last picture gone: nothing is left to show large.
+    if (pictures.length === 1) setGallery(null)
+    await removePicture(p, pictures[i])
   }
-  const remove = (i: number) => removePicture(p, pictures[i])
+  /**
+   * The pictures menu, for picture `i`: in the drawer and, the same, in the gallery.
+   * `onMain` follows the picture that became the main one; `floating` opens it where there is room.
+   */
+  const picturesMenu = (i: number, onMain: () => void, floating?: boolean) => (
+    <Menu
+      label={m.image.menuLabel}
+      className="btn sm"
+      floating={floating}
+      trigger={
+        <>
+          <Glyph name="image" /> {m.image.menu}
+        </>
+      }
+    >
+      {(close) => {
+        const act = (job: () => void) => () => {
+          close()
+          job()
+        }
+        return (
+          <>
+            {link && (
+              <button type="button" disabled={busy} onClick={act(() => void run(() => loadProductImage(p, link)))}>
+                <Glyph name="refresh" /> {stored ? m.image.reload : m.image.fromLink}
+              </button>
+            )}
+            {/* Choosing never replaces: without a picture it becomes the main one, otherwise it is added. */}
+            {(!stored || further.length < MAX_PICTURES) && (
+              <button type="button" title={m.image.addFurtherHint} onClick={act(() => file.current?.click())}>
+                <Glyph name={stored ? 'plus' : 'upload'} /> {stored ? m.image.addFurther : m.image.chooseFile}
+              </button>
+            )}
+            {stored && (
+              <button type="button" onClick={act(() => setMarking(pictures[i]))}>
+                <Glyph name="crop" /> {m.pictureView.open}
+              </button>
+            )}
+            {stored && i > 0 && (
+              <button type="button" onClick={act(() => (makeMain(i), onMain()))}>
+                <Glyph name="star" /> {m.gallery.makeMain}
+              </button>
+            )}
+            {stored && (
+              <button type="button" className="danger" onClick={act(() => void remove(i))}>
+                <Glyph name="trash" /> {pictures.length > 1 ? m.image.removeFurther(i) : m.image.remove}
+              </button>
+            )}
+            {/* The tip speaks of the details; in the gallery they are out of sight. */}
+            {!floating && <p className="menu-note">{m.image.pasteHint}</p>}
+          </>
+        )
+      }}
+    </Menu>
+  )
+  /** What the last picture job said: in the drawer and in the gallery, where it was started. */
+  const notes = (
+    <>
+      {filled && (
+        <p className="small" role="status">
+          {filled.length ? m.pageImport.filled(filledLabels(filled, m)) : m.pageImport.nothing}
+        </p>
+      )}
+      {pagePrice !== null && (
+        <p className="small row" role="status">
+          {m.image.pagePrice(fmt.money(pagePrice))}
+          <button
+            type="button"
+            className="btn sm"
+            onClick={async () => {
+              await updateProduct(p, { price: pagePrice })
+              setPagePrice(null)
+            }}
+          >
+            {m.image.takePrice}
+          </button>
+        </p>
+      )}
+      {error && (
+        <p className="small pimg-error" role="alert">
+          {m.image.error[error]}
+        </p>
+      )}
+    </>
+  )
   const openGallery = () => {
     if (!src) return
     setZoom(false)
@@ -248,53 +334,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
         )}
         <span className="spacer" />
         {actions}
-        <Menu
-          label={m.image.menuLabel}
-          className="btn sm"
-          trigger={
-            <>
-              <Glyph name="image" /> {m.image.menu}
-            </>
-          }
-        >
-          {(close) => {
-            const act = (job: () => void) => () => {
-              close()
-              job()
-            }
-            return (
-              <>
-                {link && (
-                  <button type="button" disabled={busy} onClick={act(() => void run(() => loadProductImage(p, link)))}>
-                    <Glyph name="refresh" /> {stored ? m.image.reload : m.image.fromLink}
-                  </button>
-                )}
-                {/* Choosing never replaces: without a picture it becomes the main one, otherwise it is added. */}
-                {(!stored || further.length < MAX_PICTURES) && (
-                  <button type="button" title={m.image.addFurtherHint} onClick={act(() => file.current?.click())}>
-                    <Glyph name={stored ? 'plus' : 'upload'} /> {stored ? m.image.addFurther : m.image.chooseFile}
-                  </button>
-                )}
-                {stored && (
-                  <button type="button" onClick={act(() => setMarking(pictures[at]))}>
-                    <Glyph name="crop" /> {m.pictureView.open}
-                  </button>
-                )}
-                {stored && at > 0 && (
-                  <button type="button" onClick={act(() => makeMain(at))}>
-                    <Glyph name="star" /> {m.gallery.makeMain}
-                  </button>
-                )}
-                {stored && (
-                  <button type="button" className="danger" onClick={act(() => void remove(at))}>
-                    <Glyph name="trash" /> {pictures.length > 1 ? m.image.removeFurther(at) : m.image.remove}
-                  </button>
-                )}
-                <p className="menu-note">{m.image.pasteHint}</p>
-              </>
-            )
-          }}
-        </Menu>
+        {picturesMenu(at, () => show(0))}
         {link && (
           // The shop page, at hand: it is where the product is bought and checked.
           <a className="btn sm primary product-link" href={link} target="_blank" rel="noopener noreferrer">
@@ -315,33 +355,30 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
           }}
         />
       </div>
-      {filled && (
-        <p className="small" role="status">
-          {filled.length ? m.pageImport.filled(filledLabels(filled, m)) : m.pageImport.nothing}
-        </p>
-      )}
-      {pagePrice !== null && (
-        <p className="small row" role="status">
-          {m.image.pagePrice(fmt.money(pagePrice))}
-          <button
-            type="button"
-            className="btn sm"
-            onClick={async () => {
-              await updateProduct(p, { price: pagePrice })
-              setPagePrice(null)
-            }}
-          >
-            {m.image.takePrice}
-          </button>
-        </p>
-      )}
-      {error && (
-        <p className="small pimg-error" role="alert">
-          {m.image.error[error]}
-        </p>
-      )}
+      {/* Said once, where the person is: in the gallery while it is open. */}
+      {gallery === null && notes}
       {marking && <PictureViewDialog product={p} src={marking} size={size} onClose={() => setMarking(null)} />}
-      <Gallery pictures={pictures} name={name} start={gallery ?? 0} open={gallery !== null} onClose={() => setGallery(null)} onMakeMain={makeMain} />
+      <Gallery
+        pictures={pictures}
+        name={name}
+        start={gallery ?? 0}
+        open={gallery !== null && pictures.length > 0}
+        onClose={() => setGallery(null)}
+        onMakeMain={(i) => (makeMain(i), show(0))}
+        menu={(i, showAt) => picturesMenu(i, () => (showAt(0), show(0)), true)}
+        notes={
+          (busy || filled || pagePrice !== null || error) && (
+            <>
+              {busy && (
+                <p className="small" role="status">
+                  {m.image.working}
+                </p>
+              )}
+              {notes}
+            </>
+          )
+        }
+      />
     </div>
   )
 }
