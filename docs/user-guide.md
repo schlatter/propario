@@ -205,6 +205,9 @@ their judgements together.
   product into your room.
 - **Selected products** have a bar at the bottom: the balance compares them, its ⋯ updates their
   details, loads missing pictures, exports just them or deletes them, and ✕ clears the selection.
+  On a computer, Ctrl-click (⌘ on a Mac) anywhere on a row selects it, and Shift-click, on the
+  row or its checkbox, does the same to everything from the row you picked last to this one: it
+  selects them, or unselects them if this one was selected.
 
 ![Three sideboards side by side, drawn to scale against the width the requirements allow.](images/side-by-side-light.png)
 

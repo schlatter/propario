@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Selecting several products** works as on a computer: Shift-click takes everything from the
+  row picked last to this one, Ctrl-click (⌘ on a Mac) on a row picks it without opening or editing anything.
 - **Pasting an AI's answer** no longer adds products twice: with a table of products, only the
   table is taken, and pictures and shop icons in the text are never offered as products. Links in
   the table that were copied with backslashes (`\&`) now open the right page.
