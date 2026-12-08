@@ -38,7 +38,14 @@ open the data written before, and the server then refuses to start and says so.
 `docker compose up -d` builds the image from the source. To run a released image instead,
 replace `build: .` and `image: propario` in `compose.yaml` with one fixed version from the
 [releases](https://github.com/schlatter/propario/releases), for example
-`image: ghcr.io/schlatter/propario:0.18.0`.
+`image: ghcr.io/schlatter/propario:0.18.0`. It runs on amd64 and arm64 (a Raspberry Pi 4 or 5
+with a 64-bit system, ARM servers). To check that an image was built by this repository's release
+workflow, from the commit the release names, before you run it (with the
+[GitHub CLI](https://cli.github.com)):
+
+```sh
+gh attestation verify oci://ghcr.io/schlatter/propario:0.18.0 -R schlatter/propario
+```
 
 The container runs read-only, without capabilities and as an unprivileged user; `compose.yaml`
 sets this up and is a good starting point for your own setup.

@@ -6,6 +6,11 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **The released image runs on arm64** as well as amd64: a Raspberry Pi 4 or 5 or an ARM server
+  can run Propario without building it.
+- **Each released image can be checked** before it runs: `gh attestation verify` shows it was
+  built by Propario's release workflow from the named commit (see docs/self-hosting.md).
+
 ## 0.33.1 — 2026-12-08
 
 - **A crafted shop page no longer stalls the server:** pages built to be slow to read, which

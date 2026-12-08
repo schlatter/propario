@@ -33,6 +33,8 @@ jobs:
         timeout-minutes: 3
       - run: npm run verify
       - run: npm audit --omit=dev --audit-level=high
+      # Every package from the npm registry carries the registry's valid signature.
+      - run: npm audit signatures
 
   secrets:
     name: Secret scan (gitleaks)
@@ -46,6 +48,9 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The pre-commit hook can be skipped; this cannot. Private words stay on the owner's machine.
+      - name: Repo policy (no databases, spreadsheets, keys or private folders)
+        run: scripts/check-repo-policy.sh --tree
 
   container:
     name: Container builds and starts
@@ -55,7 +60,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build -t propario:ci .
+      # Both platforms of a release build here; the health check runs the native one.
+      - run: docker build --platform linux/amd64,linux/arm64 -t propario:ci .
       - name: Start read-only and wait for the health check
         run: |
           docker run -d --name propario --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \

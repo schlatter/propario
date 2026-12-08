@@ -67,6 +67,25 @@ describe('staged changes (pre-commit)', () => {
     stage('data.sqlite', 'x')
     expect(policy().ok).toBe(false)
   })
+
+  it('sees the real ending of a name git would quote', () => {
+    stage('Küche.txt', 'x')
+    expect(policy().ok).toBe(true)
+    stage('Küche.xlsx', 'x')
+    expect(policy().stderr).toContain('Küche.xlsx')
+    git('rm', '-q', '--cached', 'Küche.xlsx')
+    stage('a"b.txt', 'x')
+    expect(policy().stderr).toContain('unusual name')
+  })
+})
+
+describe('every tracked file (CI)', () => {
+  it('lets a clean tree through and refuses a database anywhere in it', () => {
+    commit('a.md', 'Fine.\n')
+    expect(policy('--tree')).toMatchObject({ ok: true, stderr: '' })
+    commit('backup.DB', 'x')
+    expect(policy('--tree').stderr).toContain('backup.DB')
+  })
 })
 
 describe('outgoing commits (pre-push)', () => {
