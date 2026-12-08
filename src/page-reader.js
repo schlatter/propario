@@ -119,6 +119,42 @@
     add('</div>')
   }
 
+  // Size, weight, material and colour written as lines of text (labelledSpecs in page-facts.ts):
+  // only a label followed by a colon or a number, so that "Breite Straße" stays where it is.
+  const body = inert.importNode(d.body, true)
+  const skip = 'header, nav, footer, aside, dialog, [role="dialog"], input, textarea, select, [contenteditable]'
+  for (const n of Array.from(body.querySelectorAll(skip))) n.remove()
+  // Nor what others wrote and what else is for sale (ELSEWHERE_NAME in page-facts.ts).
+  const elsewhere = /(^|\s)(woocommerce-|product-)?(reviews?|author|related|recommend|upsell|cross-?sell|bewertung)/i
+  for (const n of Array.from(body.querySelectorAll('[class], [id], [itemprop]')))
+    if (['class', 'id', 'itemprop'].some((a) => elsewhere.test(n.getAttribute(a) || ''))) n.remove()
+  const label =
+    /^[\s•·*✔✓–-]{0,5}((gesamt|außen|aussen|artikel|produkt|netto|product|overall|net)[- ]?)?(breite|höhe|hoehe|tiefe|gewicht|width|height|depth|weight|maße|masse|abmessung(en)?|größe|groesse|size|dimensions|format|material|farbe|colou?r)( ?\([^()]{0,30}\))?\s{0,3}(:|(ca\.? ?)?([bhtwdl] ?:? ?)?\d)/i
+  const found = []
+  const seen = new Set()
+  let foreign = false
+  for (const raw of bare(body)
+    .replace(/\s+/g, ' ')
+    .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
+    .replace(/<[^<>]*>|&nbsp;/g, ' ')
+    .split('\n')) {
+    const line = raw.replace(/\s+/g, ' ').trim()
+    if (!line || found.length >= 40) continue
+    if (line.length <= 200 && label.test(line)) {
+      const key = `${foreign} ${line}`
+      if (!seen.has(key)) found.push(line)
+      seen.add(key)
+      continue
+    }
+    // What follows a heading such as "Verpackung" is not the product's. Only that it does is
+    // said, in our words: the page's own line stays here.
+    const heading = line.length <= 60 && !/\d/.test(line) && /verpackung|packag|paket|karton|display|bildschirm|screen|sitz/i.test(line)
+    if (heading || foreign) found.push(heading ? 'Verpackung' : '–')
+    foreign = heading
+  }
+  // Already escaped: this is the text as innerHTML wrote it.
+  for (const line of found) add(`<p>${line}</p>`)
+
   const url = `${target}#page=${encodeURIComponent(JSON.stringify({ url: location.href, title: d.title.slice(0, 300), html: parts.join('\n') }))}`
   if (!window.open(url, '_blank')) location.href = url
 })()

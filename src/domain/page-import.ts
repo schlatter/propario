@@ -18,16 +18,42 @@ import type { ProductFacts, Spec } from '../shared/product-facts.ts'
 import { coerceValue, parseNumber, type Decimal } from './values.ts'
 
 export type Dimension = 'width' | 'height' | 'depth' | 'weight'
-type Group = Dimension | 'color' | 'material'
+type Group = Dimension | 'color' | 'material' | 'display' | 'power'
 
 /** Names that mean the same, after `norm` and without a unit. */
 const GROUPS: Record<Group, string[]> = {
-  width: ['breite', 'width', 'b', 'gesamtbreite', 'außenbreite', 'aussenbreite', 'artikelbreite', 'produktbreite'],
-  height: ['höhe', 'hoehe', 'height', 'h', 'gesamthöhe', 'gesamthoehe', 'außenhöhe', 'aussenhoehe', 'artikelhöhe', 'produkthöhe'],
-  depth: ['tiefe', 'depth', 't', 'd', 'gesamttiefe', 'außentiefe', 'aussentiefe', 'artikeltiefe', 'produkttiefe'],
-  weight: ['gewicht', 'weight', 'nettogewicht', 'net weight', 'artikelgewicht', 'produktgewicht', 'eigengewicht', 'gewicht netto'],
+  width: ['breite', 'width', 'b', 'gesamtbreite', 'außenbreite', 'aussenbreite', 'artikelbreite', 'produktbreite', 'product width', 'overall width'],
+  height: [
+    'höhe',
+    'hoehe',
+    'height',
+    'h',
+    'gesamthöhe',
+    'gesamthoehe',
+    'außenhöhe',
+    'aussenhoehe',
+    'artikelhöhe',
+    'produkthöhe',
+    'product height',
+    'overall height',
+  ],
+  depth: ['tiefe', 'depth', 't', 'd', 'gesamttiefe', 'außentiefe', 'aussentiefe', 'artikeltiefe', 'produkttiefe', 'product depth', 'overall depth'],
+  weight: [
+    'gewicht',
+    'weight',
+    'nettogewicht',
+    'net weight',
+    'artikelgewicht',
+    'produktgewicht',
+    'eigengewicht',
+    'gewicht netto',
+    'produkt gewicht',
+    'product weight',
+  ],
   color: ['farbe', 'color', 'colour', 'farbton', 'hauptfarbe', 'farbe laut hersteller', 'herstellerfarbe'],
   material: ['material', 'materialien', 'hauptmaterial', 'werkstoff'],
+  display: ['anzeige', 'display'],
+  power: ['stromversorgung', 'energieversorgung', 'power supply'],
 }
 const DIMENSIONS: Dimension[] = ['width', 'height', 'depth', 'weight']
 export const DIMENSION_UNIT: Record<Dimension, string> = { width: 'cm', height: 'cm', depth: 'cm', weight: 'kg' }
@@ -51,6 +77,8 @@ export function convert(n: number, from: string, to: string): number | null {
   return table ? Math.round(((n * table[f]) / table[t]) * 1000) / 1000 : null
 }
 
+const UNIT_WORDS: Record<string, string> = { millimeter: 'mm', zentimeter: 'cm', centimeter: 'cm', meter: 'm', gramm: 'g', kilogramm: 'kg', kilogram: 'kg' }
+
 /**
  * "60,5 cm", "ca. 51 kg", "Gesamtgewicht ca. 51 kg" → the number at the end with its unit; the
  * spec's own unit wins over one in the text. A value with more than one number is not guessed.
@@ -60,7 +88,8 @@ function quantity(spec: Spec, decimal: Decimal): { n: number; unit: string } | n
   const m = spec.value.match(/(?:^|\s)(?:ca\.?\s*)?(\d[\d.,]*)\s*([a-zA-Zµ]+)?\s*$/)
   if (!m) return null
   const n = parseNumber(m[1], spec.exact ? '.' : decimal)
-  return n === null ? null : { n, unit: (spec.unit || m[2] || '').toLowerCase() }
+  const unit = (spec.unit || m[2] || splitUnit(spec.name).unit || '').toLowerCase()
+  return n === null ? null : { n, unit: UNIT_WORDS[unit] ?? unit }
 }
 
 const LETTER: Record<string, Dimension> = { b: 'width', w: 'width', h: 'height', t: 'depth', d: 'depth' }
@@ -73,19 +102,38 @@ const NUM = String.raw`(\d+(?:[.,]\d+)*)`
 export function splitDimensions(spec: Spec): Spec[] {
   const text = `${spec.name} ${spec.value}`
   // The unit: given with the line, at the end of the value, or in its name ("Stellfläche in cm").
-  const unit = (spec.unit || spec.value.match(/(mm|cm|m)\s*$/i)?.[1] || splitUnit(spec.name).unit || '').toLowerCase()
+  const unit = (spec.unit || spec.value.replace(/\([^()]*\)\s*$/, '').match(/(mm|cm|m)\s*$/i)?.[1] || splitUnit(spec.name).unit || '').toLowerCase()
   if (!(unit in LENGTH)) return []
   if (!unit) return []
-  const labelled = [...spec.value.matchAll(new RegExp(String.raw`\b([BHTWD])\s*:?\s*${NUM}`, 'gi'))]
-  if (labelled.length >= 2) return labelled.map((m) => ({ name: LETTER[m[1].toLowerCase()], value: m[2], unit })).filter((s) => s.name)
-  const order = text.match(/\b([BHTWD])\s*[x×*/]\s*([BHTWD])(?:\s*[x×*/]\s*([BHTWD]))?\b/i)
+  const labelled = [...spec.value.matchAll(new RegExp(String.raw`\b([BHTWDL])\s*:?\s*${NUM}`, 'gi'))]
+  if (labelled.length >= 2)
+    return named(
+      labelled.map((m) => m[1]),
+      labelled.map((m) => m[2]),
+      unit,
+    )
+  const order = text.match(/\b([BHTWDL])\s*[x×*/]\s*([BHTWDL])(?:\s*[x×*/]\s*([BHTWDL]))?\b/i)
   // Numbers separated by x, × or / ("60 x 180 x 55", "198/66/39").
   const nums = spec.value.match(new RegExp(String.raw`${NUM}\s*(?:${unit})?\s*[x×*/]\s*${NUM}(?:\s*(?:${unit})?\s*[x×*/]\s*${NUM})?`, 'i'))
   if (!order || !nums) return []
   const letters = order.slice(1).filter(Boolean)
   const values = nums.slice(1).filter(Boolean)
   if (letters.length !== values.length) return []
-  return letters.map((l, i) => ({ name: LETTER[l.toLowerCase()], value: values[i], unit })).filter((s) => s.name)
+  return named(letters, values, unit)
+}
+
+/**
+ * Letters to dimensions. "L" counts only in "L × B × H" (or W): there it is the width and B the
+ * depth. Anywhere else a length may be either, and nothing is guessed.
+ */
+function named(letters: string[], values: string[], unit: string): Spec[] {
+  let map = LETTER
+  const set = letters.map((l) => l.toLowerCase())
+  if (set.includes('l')) {
+    if (!set.includes('h') || !(set.includes('b') || set.includes('w')) || set.includes('t') || set.includes('d')) return []
+    map = { l: 'width', b: 'depth', w: 'depth', h: 'height' }
+  }
+  return set.map((l, i) => ({ name: map[l], value: values[i], unit })).filter((s) => s.name)
 }
 
 /**
@@ -108,7 +156,8 @@ export function pageDecimal(specs: Spec[]): Decimal {
 const NOT_PRODUCT =
   /versand|liefer|zahlung|zahlart|preis|kontakt|hersteller|garantie|rückgabe|ruckgabe|retoure|widerruf|hinweis|bewertung|service|shipping|delivery|payment|price|contact|manufacturer|warranty|return|review|cookie|zweck|anbieter|datenschutz|laufzeit|speicherdauer|purpose|provider|privacy|expiry|artikelnr|sku/i
 
-const COMBINED = /^(maße|masse|abmessungen|abmessung|dimensions|dimension|größe|groesse|size|maße b x h x t|außenmaße|aussenmasse)$/
+const COMBINED =
+  /^((produkt|artikel|außen|aussen)[- ]?|(product|overall) )?(maße|masse|abmessungen|abmessung|dimensions|dimension|größe|groesse|size|format|maße b x h x t)$/
 
 export interface FactPlan {
   /** Changes to the product's own fields and values (keyed by existing field id). */
@@ -120,6 +169,21 @@ export interface FactPlan {
 }
 
 const empty = (v: PropertyValue | undefined) => v === undefined || v === null || v === ''
+
+/** The page's product name without the brand before or after it ("Arvika 2 • Nordhaus"). */
+function withoutBrand(name: string, brand: string): string {
+  const b = brand.toLowerCase()
+  if (!b) return name
+  let out = name
+  if (out.toLowerCase().startsWith(`${b} `))
+    out = out
+      .slice(b.length)
+      .replace(/^\s*[-–:]\s+/, '')
+      .trim()
+  const tail = [' • ', ' - ', ' – ', ' · '].find((sep) => out.toLowerCase().endsWith(`${sep}${b}`))
+  if (tail) out = out.slice(0, -(tail.length + b.length)).trim()
+  return out || name
+}
 
 /**
  * `refreshPrice`: on an explicit update the shop's current price replaces an older one – prices
@@ -146,8 +210,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   take('brand', facts.brand)
   // The model is the page's product name without a leading brand ("Nordhaus Arvika 2" → "Arvika 2").
   const brand = (p.brand || facts.brand || '').trim()
-  const model = facts.name && brand && facts.name.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? facts.name.slice(brand.length).trim() : facts.name
-  take('model', model)
+  take('model', facts.name && withoutBrand(facts.name, brand))
   take('productType', facts.category)
   take('variant', facts.color)
   take('description', facts.description)
@@ -188,9 +251,11 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
     if (DIMENSIONS.includes(key as Dimension) && !((quantity(s, decimal)?.n ?? 0) > 0)) continue
     const prop = properties.find((x) => meaning(x.name) === key)
     if (prop) {
+      const v = empty(p.values?.[prop.id]) ? valueFor(prop, s, decimal) : null
+      // A size or weight that cannot be read leaves the field to a later line ("1,2 Zentner", then
+      // "1.2 kg"); differing ones were dropped above. For anything else the first line decides.
+      if (v === null && empty(p.values?.[prop.id]) && DIMENSIONS.includes(key as Dimension)) continue
       done.add(key)
-      if (!empty(p.values?.[prop.id])) continue
-      const v = valueFor(prop, s, decimal)
       if (v !== null) {
         values[prop.id] = v
         filled.push(prop.name)
@@ -211,6 +276,17 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
       done.add(key)
       extra[s.name] = s.unit ? `${s.value} ${s.unit}` : s.value
     }
+  }
+  // Other lines of the page's text only fill a field of that name; they are never kept by themselves.
+  for (const line of facts.lines ?? []) {
+    const key = meaning(line.name)
+    const prop = properties.find((x) => meaning(x.name) === key)
+    if (!prop || done.has(key) || DIMENSIONS.includes(key as Dimension) || !empty(p.values?.[prop.id])) continue
+    const v = valueFor(prop, line, decimal)
+    if (v === null) continue
+    done.add(key)
+    values[prop.id] = v
+    filled.push(prop.name)
   }
   if (Object.keys(values).length) patch.values = values
   if (Object.keys(extra).length) patch.extra = { ...(p.extra ?? {}), ...extra }

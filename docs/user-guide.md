@@ -78,7 +78,9 @@ Both stay as you left them on this device.
 
 **Add a product** with **+ Product** next to the filter field (on a phone the round **+** at the bottom, left of _Find and ask_): type a name, or paste a shop link and press Enter.
 With a link, Propario reads the page once and fills what it states about the product – picture,
-name, brand, price, dimensions, data sheet. Shops that refuse automated access are respected;
+name, brand, price, dimensions, data sheet. A line such as "Material: oak" also fills your field of
+that name. Dimensions need their order stated ("W x H x D"); a bare "15 x 9 x 4 cm" is kept for you
+to read, not guessed. Shops that refuse automated access are respected;
 Propario then takes what the address itself says, and you can paste or drop a picture
 yourself.
 

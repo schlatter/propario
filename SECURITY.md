@@ -101,14 +101,17 @@ switch turns a protection off, development included.
   only, checked at connection time (DNS rebinding) and after every redirect, time and size
   limits, no cookies, SVG refused, signed-in users only.
 - Facts read from a product page (GTIN, part number, price, name, brand, category, colour,
-  description, data sheet) are untrusted: only a GTIN with a valid check digit, a short plain
+  description, data sheet, "Label: value" lines) are untrusted: only a GTIN with a valid check digit, a short plain
   part number, a euro amount and bounded single-line text pass, on the server and again in the
   browser (`src/shared/product-facts.ts`); the header carrying them is capped at about 6 KB.
   They fill only empty fields and are shown as plain text.
 - The _Add to Propario_ bookmark (`src/page-reader.js`) runs in the person's browser on the shop
   page they opened. It takes the parts describing the product (product metadata and structured
   data without reviews, authors or orders; data-sheet rows outside header, side bars and pop-ups
-  and never ones with input fields; dimensions named in the product's text), the page's title and
+  and never ones with input fields; dimensions named in the product's text; lines of the page's
+  text that begin with a label for size, weight, material or colour and a colon or number,
+  outside the same parts and, as far as the page marks them, reviews and other products), the
+  page's title and
   its address – as when a link is pasted, only tracking parameters and a password are removed
   from it. All of it travels after the `#` of `/share`, which browsers send to no server; the
   browser's history keeps that address, and the shop's own scripts, among which the bookmark

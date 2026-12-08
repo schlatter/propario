@@ -26,7 +26,7 @@ describe('the bookmark on a shop page', () => {
     <script type="application/ld+json">{"@type":"Product","name":"Regal Cleo","brand":"Nordhaus",
       "offers":{"price":"129.90","priceCurrency":"EUR"}}</script>
   </head><body>
-    <header><table><tr><td>Konto</td><td>Ada Lovelace</td></tr></table></header>
+    <header><table><tr><td>Konto</td><td>Ada</td></tr></table></header>
     <p>Hallo Ada</p>
     <table><tr><th class="x" data-id="7">Breite</th><td><span title="t">60 cm</span></td></tr></table>
     <dl><dt>Material</dt><dd>Eiche</dd></dl>
@@ -52,13 +52,13 @@ describe('the bookmark on a shop page', () => {
   it('leaves behind what others wrote and what someone fills in', () => {
     const all = decodeURIComponent(
       run(`<head>
-        <script type="application/ld+json">{"@type":"Person","name":"Ada Lovelace"}</script>
+        <script type="application/ld+json">{"@type":"Person","name":"Ada"}</script>
         <script type="application/ld+json">{"@type":"Product","name":"Cleo","review":[{"author":{"@type":"Person","name":"Grace"},"reviewBody":"Mine wobbles"}]}</script>
       </head><body>
         <table><tr><td>Lieferadresse</td><td><textarea>Ada, Lange Str. 1</textarea></td></tr></table>
         <dl><dt>E-Mail</dt><dd><input value="x"> ada@example.org</dd></dl>
         <div itemscope itemtype="https://schema.org/Product">
-          <div itemprop="review"><span itemprop="name">Grace Hopper</span></div>
+          <div itemprop="review"><span itemprop="name">Grace</span></div>
           <span itemprop="reviewBody">Mine wobbles</span>
         </div>
       </body>`),
@@ -104,8 +104,23 @@ describe('the bookmark on a shop page', () => {
   ])('reads what the server reads from %s', (html) => {
     const got = readSharedPage(hashOf(run(html)))!.facts
     const server = extractProductFacts(document.documentElement.innerHTML)
-    expect({ ...got, images: undefined }).toEqual({ ...server, images: undefined })
+    // `lines` – any other "Label: value" text – is deliberately the server's alone: the bookmark
+    // sends nothing from the open page that does not name a size, weight, material or colour.
+    expect({ ...got, images: undefined, lines: undefined }).toEqual({ ...server, images: undefined, lines: undefined })
     expect(got.images ?? []).toEqual(extractImageCandidates(html, location.href))
+  })
+
+  it('sends of the page’s text only labelled lines about the product', () => {
+    const address = run(`<body>
+      <div>Lieferung an Ada</div><div>Breite Straße 12</div>
+      <!-- <div>Size: customer Grace</div> -->
+      <div class="product-reviews"><p>Size: M, sagt Grace</p></div>
+      <ul><li>Breite 60 cm</li><li>Material: Eiche</li></ul>
+      <h3>Verpackung für Ada</h3><p>Höhe: 90 cm</p>
+    </body>`)
+    const sent = decodeURIComponent(address.split('#page=')[1])
+    expect(sent).not.toMatch(/Ada|Grace|Straße/)
+    expect(readSharedPage(hashOf(address))!.facts.specs?.map((s) => `${s.name}=${s.value}`)).toEqual(['Breite=60 cm', 'Material=Eiche'])
   })
 
   it('takes only the data sheet from a page’s preloaded state', () => {
