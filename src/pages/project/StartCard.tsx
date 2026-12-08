@@ -4,7 +4,7 @@ import { addRequirementsWithRules, deleteProject, loadBundle, updateProject } fr
 import { linksIn, sameLink } from '../../domain/links'
 import { startNeeded, startSteps, untouched } from '../../domain/start'
 import { factsFromUrl } from '../../domain/url-facts'
-import { hostOf, normalizeUrl, parseNumber } from '../../domain/values'
+import { hostOf, normalizeUrl, parsePrice } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
@@ -86,7 +86,7 @@ const LEAVE_DELAY = 300
  * offer. Its other priorities wait in the requirements tab, for whoever needs them.
  */
 export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen: (id: string) => void; onClose: () => void }) {
-  const { m } = useI18n()
+  const { m, fmt } = useI18n()
   const toast = useToast()
   const { project, products, requirements } = data
   const steps = startSteps(project, products)
@@ -195,9 +195,9 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
                 <CommitInput
                   className="input num"
                   inputMode="decimal"
-                  value={project.budget != null ? String(project.budget) : ''}
+                  value={fmt.amount(project.budget)}
                   onCommit={(v) => {
-                    const n = parseNumber(v)
+                    const n = parsePrice(v)
                     void updateProject(project.id, { budget: n !== null && n >= 0 ? n : null })
                   }}
                 />

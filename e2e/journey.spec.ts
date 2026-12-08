@@ -1164,7 +1164,7 @@ test('Ada moves rows and decides by swiping', async () => {
   // "Share → Propario" from another app: the link lands in the chosen comparison, once.
   const shared = '/share?title=Regal%20Cleo&text=Schau%20mal%3A%20https%3A%2F%2Fshop.example%2Fcleo-7.html'
   await page.goto(shared)
-  await expect(page.getByRole('heading', { name: 'Add a shared product' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add product' })).toBeVisible()
   await accessible(page, 'share target')
   await page.getByRole('button', { name: /Kitchen cabinet/ }).click()
   await expect(page.locator('dialog.drawer')).toBeVisible()
@@ -1176,10 +1176,40 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(page.locator('dialog.drawer')).toBeVisible()
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close' }).click()
   await expect.poll(() => page.locator('table.grid tbody tr').count()).toBe(before)
-  // Tidy up for the steps that follow.
-  await page.getByRole('checkbox', { name: 'Select for comparison: shop.example' }).check()
+  // The shop cannot be read, so the shared title names the product. Tidy up for the steps that follow.
+  await page.getByRole('checkbox', { name: /Select for comparison: .*Regal Cleo/ }).check()
   await deleteSelected(page)
   await page.getByRole('button', { name: 'Delete for good' }).click()
+
+  // The "Add to Propario" bookmark: taken from Settings, run on a shop page, its product lands
+  // in the chosen comparison with what the browser read there.
+  const comparison = page.url()
+  await page.goto('/settings')
+  const bookmark = await page.getByRole('link', { name: 'Add to Propario' }).getAttribute('href')
+  expect(bookmark).toMatch(/^javascript:/)
+  await accessible(page, 'settings with the bookmark')
+  const shop = await page.context().newPage()
+  await shop.route('https://shop.example/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<title>Regal Mira</title><script type="application/ld+json">{"@type":"Product","name":"Regal Mira","offers":{"price":"79","priceCurrency":"EUR"}}</script>`,
+    }),
+  )
+  await shop.goto('https://shop.example/mira.html')
+  const opened = page.context().waitForEvent('page')
+  await shop.evaluate(decodeURIComponent(bookmark!.slice('javascript:'.length)))
+  const taken = await opened
+  await expect(taken.getByText('shop.example · €79')).toBeVisible()
+  await taken.getByRole('button', { name: /Kitchen cabinet/ }).click()
+  await expect(taken.locator('dialog.drawer')).toBeVisible()
+  await expect(taken.locator('dialog.drawer').getByRole('textbox', { name: 'Model' })).toHaveValue('Regal Mira')
+  await taken.locator('dialog.drawer').getByRole('button', { name: 'Close' }).click()
+  await taken.getByRole('checkbox', { name: /Select for comparison: .*Mira/ }).check()
+  await deleteSelected(taken)
+  await taken.getByRole('button', { name: 'Delete for good' }).click()
+  await taken.close()
+  await shop.close()
+  await page.goto(comparison)
 
   // One "Export" entry opens the formats.
   await page.getByRole('button', { name: 'More', exact: true }).first().click()

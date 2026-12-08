@@ -335,12 +335,28 @@ Your comparisons are stored on the server. Under **Backup**:
 
 Propario installs as an app: on Android choose **Install app**, on iPhone **Share → Add to Home
 Screen**. Installed, a product link shared from a shop app can go straight into a comparison:
-**Share → Propario**, then pick the comparison.
+**Share → Propario**, then pick the comparison. The title that comes with it names the product
+when the shop page does not.
 
 On a phone the table keeps the product column narrow and runs from edge to edge, so more fields
 stay in view; the quick filters fold behind the filter button next to the filter field.
 
 <img src="images/phone-details-light.png" width="280" alt="A product's details on a phone: its picture, price, dimensions and fields.">
+
+## Add from any shop page
+
+A share only carries the link. The **Add to Propario** bookmark has your own browser read the
+product page you are on: price, picture and data sheet, also from a shop that refuses your server
+or shows it a captcha. Get it under **Settings → Add from any shop page**:
+
+- **Computer:** drag _Add to Propario_ to the bookmarks bar.
+- **Phone:** select **Copy bookmark address**, save any page as a bookmark, edit it, name it _Add to Propario_ and
+  paste what you copied as its address. On a product page, type the name into the address bar and
+  tap the bookmark. Not every phone browser runs such bookmarks.
+
+On a product page, click it and pick the comparison. Only empty fields are filled; a product that
+is already there gets what it is still missing. The bookmark sends only the page's product parts,
+to your Propario and nowhere else; your server then copies the pictures from the shop.
 
 ## When something does not work
 

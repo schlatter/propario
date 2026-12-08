@@ -4,7 +4,7 @@ import { EXCLUSION_CATEGORIES, STATUSES, type ExclusionCategory, type Product, t
 import { displayName } from '../../domain/display'
 import { lookupLinks } from '../../domain/lookup'
 import { evaluate, OP_SYMBOL } from '../../domain/requirements'
-import { daysSince, hostOf, normalizeUrl, parseNumber, safeHref, STALE_DAYS, todayIso } from '../../domain/values'
+import { daysSince, hostOf, normalizeUrl, parsePrice, safeHref, STALE_DAYS, todayIso, written } from '../../domain/values'
 import { isValidGtin, normalizeGtin } from '../../shared/product-facts.ts'
 import { useSettings } from '../../hooks'
 import { useI18n } from '../../i18n'
@@ -301,9 +301,9 @@ function DrawerContent({
                   id="product-price"
                   className="input"
                   inputMode="decimal"
-                  value={p.price !== null ? String(p.price) : ''}
+                  value={fmt.amount(p.price)}
                   aria-describedby={priceAge !== null ? 'price-date' : undefined}
-                  onCommit={(v) => set({ price: parseNumber(v) })}
+                  onCommit={(v) => set({ price: parsePrice(v) })}
                 />
                 <span className="affix" aria-hidden="true">
                   €
@@ -479,7 +479,8 @@ function DrawerContent({
                       {r.condition && (
                         <span className="muted small">
                           {' '}
-                          · {r.condition.target.kind === 'price' ? m.field.price : prop?.name} {OP_SYMBOL[r.condition.op]} {r.condition.value ?? ''}
+                          · {r.condition.target.kind === 'price' ? m.field.price : prop?.name} {OP_SYMBOL[r.condition.op]}{' '}
+                          {written(r.condition.value, fmt.decimal) ?? ''}
                         </span>
                       )}
                     </span>
@@ -620,8 +621,8 @@ function DrawerContent({
                   <CommitInput
                     className="input"
                     inputMode="decimal"
-                    value={p.purchase.price !== null ? String(p.purchase.price) : ''}
-                    onCommit={(v) => set({ purchase: { ...p.purchase, price: parseNumber(v) } })}
+                    value={fmt.amount(p.purchase.price)}
+                    onCommit={(v) => set({ purchase: { ...p.purchase, price: parsePrice(v) } })}
                   />
                 </Field>
                 <Field label={m.field.purchaseRetailer}>

@@ -1,4 +1,5 @@
 import { isFavorite, statusOf } from '../domain/verdict'
+import { written, decimalOf, plainNumber, type Decimal } from '../domain/values'
 import * as XLSX from 'xlsx'
 import type { ProjectBundle } from '../db/repo'
 import type { PropertyDef } from '../db/types'
@@ -14,7 +15,7 @@ export function ruleText(b: ProjectBundle, m: Messages, reqIndex: number): strin
   const name = c.target.kind === 'price' ? m.field.price : prop ? (prop.unit ? `${prop.name} (${prop.unit})` : prop.name) : '?'
   if (c.op === 'isTrue' || c.op === 'isFalse') return `${name} = ${c.op === 'isTrue' ? m.common.yes : m.common.no}`
   if (c.op === 'contains') return `${name} ${m.op.contains} ${c.value ?? ''}`
-  return `${name} ${OP_SYMBOL[c.op]} ${c.value ?? ''}`
+  return `${name} ${OP_SYMBOL[c.op]} ${written(c.value, decimalOf(m.locale))}`
 }
 
 function propHeader(p: PropertyDef) {
@@ -128,9 +129,18 @@ const SPREADSHEET_TYPES = {
   csv: 'text/csv;charset=utf-8',
 }
 
+/** A csv holds text only, so its numbers carry the language's decimal sign, as it is read back. */
+function csvOf(sheet: XLSX.WorkSheet, decimal: Decimal): string {
+  const cells = Object.entries(sheet).map(([at, c]) => {
+    const cell = c as XLSX.CellObject
+    return [at, !at.startsWith('!') && cell.t === 'n' ? { t: 's', v: plainNumber(cell.v as number, decimal) } : c]
+  })
+  return XLSX.utils.sheet_to_csv(Object.fromEntries(cells))
+}
+
 /** The workbook as a file; csv holds the first sheet (the products) with a BOM, so spreadsheets read umlauts. */
-export function workbookToBlob(wb: XLSX.WorkBook, format: keyof typeof SPREADSHEET_TYPES = 'xlsx'): Blob {
-  if (format === 'csv') return new Blob(['\ufeff' + XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]])], { type: SPREADSHEET_TYPES.csv })
+export function workbookToBlob(wb: XLSX.WorkBook, format: keyof typeof SPREADSHEET_TYPES = 'xlsx', decimal: Decimal = '.'): Blob {
+  if (format === 'csv') return new Blob(['\ufeff' + csvOf(wb.Sheets[wb.SheetNames[0]], decimal)], { type: SPREADSHEET_TYPES.csv })
   const out = XLSX.write(wb, { type: 'array', bookType: format }) as ArrayBuffer
   return new Blob([out], { type: SPREADSHEET_TYPES[format] })
 }

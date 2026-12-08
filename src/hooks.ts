@@ -1,3 +1,4 @@
+import { decimalOf } from './domain/values'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, getSettings } from './db/db'
 import type { Settings } from './db/types'
@@ -28,7 +29,7 @@ export async function exportComparison(projectId: string, format: ExportFormat, 
   if (!all) return
   const b = only ? onlyProducts(all, only) : all
   const { bundleToWorkbook, workbookToBlob } = await import('./export/xlsx')
-  downloadBlob(workbookToBlob(bundleToWorkbook(b, m), format), `${safeFileName(b.project.name)}-${fileStamp()}.${format}`)
+  downloadBlob(workbookToBlob(bundleToWorkbook(b, m), format, decimalOf(m.locale)), `${safeFileName(b.project.name)}-${fileStamp()}.${format}`)
 }
 
 export { db }

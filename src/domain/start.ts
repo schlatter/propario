@@ -4,6 +4,7 @@
  * The start card (src/pages/project/StartCard.tsx) shows them until it is closed or, on opening,
  * a candidate is in.
  */
+import type { Decimal } from './values.ts'
 import type { ConditionOp, Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { DraftCondition } from '../import/excel'
 import { fieldFromRequirement, norm, splitUnit } from '../import/normalize'
@@ -37,8 +38,8 @@ export const startNeeded = (s: StartSteps) => !s.product
  * requirement checked by hand. `unit` is used when the text ends with its number ("Width at most
  * 60"); a word after the number may be a unit Propario does not know, so then none is guessed.
  */
-export function ruleFromText(label: string, unit = ''): { name: string; unit: string; op: 'lte' | 'gte'; value: number } | null {
-  const f = fieldFromRequirement(label)
+export function ruleFromText(label: string, unit = '', decimal: Decimal = '.'): { name: string; unit: string; op: 'lte' | 'gte'; value: number } | null {
+  const f = fieldFromRequirement(label, '', decimal)
   if (!f.op || f.value === undefined || !f.name) return null
   return { name: f.name, unit: f.unit || (/\d\s*$/.test(label) ? unit : ''), op: f.op, value: f.value }
 }
@@ -78,7 +79,7 @@ const PRICE = /^(preis|price|budget|kosten|cost|gesamtpreis|max preis)$/
  * field asks for a new number field. Null: checked by hand. `unit` is the suggestion's unit for
  * a number typed without one.
  */
-export function planRule(label: string, condition: DraftCondition | null, properties: PropertyDef[], unit = ''): PlannedRule | null {
+export function planRule(label: string, condition: DraftCondition | null, properties: PropertyDef[], unit = '', decimal: Decimal = '.'): PlannedRule | null {
   const find = (name: string) => {
     const n = norm(name)
     return properties.find((p) => norm(p.name) === n || norm(`${p.name} (${p.unit})`) === n || norm(`${p.name} ${p.unit}`) === n)
@@ -92,7 +93,7 @@ export function planRule(label: string, condition: DraftCondition | null, proper
     const split = splitUnit(condition.propertyName)
     return { target: { kind: 'newField', name: split.name || condition.propertyName, unit: split.unit }, op: condition.op, value: condition.value }
   }
-  const rule = ruleFromText(label, unit)
+  const rule = ruleFromText(label, unit, decimal)
   if (!rule) return null
   if (PRICE.test(norm(rule.name))) return { target: { kind: 'price' }, op: rule.op, value: rule.value }
   const prop = properties.find((p) => p.type === 'number' && norm(p.name) === norm(rule.name))

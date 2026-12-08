@@ -9,6 +9,8 @@ import { ProjectLinks } from '../ui/ProjectLinks'
 import { AccountSection, MembersSection } from './Account'
 import { AiSection } from './AiSettings'
 import { useMe } from '../session'
+import { isDemo } from '../demo'
+import { BookmarkSection } from '../ui/Bookmark'
 
 export function SettingsPage() {
   const { m, locale, setLocale } = useI18n()
@@ -27,6 +29,9 @@ export function SettingsPage() {
       {me.isAdmin && <MembersSection />}
 
       <AiSection />
+
+      {/* The demo keeps its data in this tab; a bookmark would lead elsewhere. */}
+      {!isDemo() && <BookmarkSection />}
 
       <section className="panel stack">
         <h2>{m.settings.language}</h2>

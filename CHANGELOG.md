@@ -6,6 +6,18 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Add from any shop page:** the _Add to Propario_ bookmark (in _Settings_) has your own browser
+  read the product page you are on: price, picture and data sheet, also where the shop refuses
+  your server. Then pick the comparison.
+- **Shared titles:** a product shared from a shop app keeps the shared title as its name when the
+  shop page cannot be read.
+- **Prices read right in German and English:** cents always show as two digits (_1.279,90 €_),
+  fields use your language's decimal sign, and a typed or imported _1.279_ is one thousand two
+  hundred and seventy-nine euros, not 1.28 €.
+- **Sizes and weights too:** what you type, paste or import is read in your language (in German
+  _1,279 kg_ is a little over one kilogram, _1.279 mm_ over a metre), fields, rules and CSV files
+  are written that way, and shop pages are read in their own notation.
+
 ## 0.32.1 — 2026-12-07
 
 - **The overview of requirements** fills its box instead of stopping halfway.
