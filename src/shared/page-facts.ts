@@ -17,9 +17,55 @@ function decodeEntities(s: string): string {
   })
 }
 
+/*
+ * Pages are whatever a shop – or someone posing as one – sends, up to megabytes: reading one must
+ * take time in proportion to its size. So a tag's attributes never run past the next tag of the
+ * same kind, and a closing tag is searched for once, not again for every opening before it.
+ */
+
+/**
+ * What stands between each match of `open` and the next `close`, as a lazy `open(…?)close` finds
+ * it, without reading the same stretch again and again. Longer than `max` does not count. A caller
+ * that reads on past `after` says so with `resume`.
+ */
+function* between(html: string, open: RegExp, close: RegExp, max = Infinity) {
+  const from = new RegExp(open.source, 'gi')
+  const to = new RegExp(close.source, 'gi')
+  let end: RegExpExecArray | null = null
+  for (let start = from.exec(html); start; start = from.exec(html)) {
+    const body = from.lastIndex
+    if (!end || end.index < body) {
+      to.lastIndex = body
+      end = to.exec(html)
+      // None from here on: none for any later opening either.
+      if (!end) return
+    }
+    if (end.index - body > max) continue
+    const after = end.index + end[0].length
+    from.lastIndex = after
+    yield { body: html.slice(body, end.index), after, resume: (at: number) => void (from.lastIndex = at) }
+  }
+}
+
+/** Each opening tag named like `name` (a pattern) with its attributes, in one pass over the page. */
+function openTags(html: string, name: string) {
+  return html.matchAll(new RegExp(`<(${name})\\b((?:(?!<\\w)[^>]){0,5000})>`, 'gi'))
+}
+
+/** What follows `from` up to `</tag>`, when that closes within `max` characters. */
+function closedBy(html: string, from: number, tag: string, max: number): string | null {
+  const rest = html.slice(from, from + max + tag.length + 3)
+  const end = rest.search(new RegExp(`</${tag}>`, 'i'))
+  return end < 0 || end > max ? null : rest.slice(0, end)
+}
+
+const LD_JSON = /<script\b[^>]{0,500}?type\s*=\s*["']?application\/ld\+json["']?[^>]{0,500}>/
+const SCRIPT_END = /<\/script>/
+const META = /<meta\b(?:(?!<meta\b)[^>]){0,5000}>/
+
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const m of tag.matchAll(/([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) {
+  for (const m of tag.matchAll(/(?<![-\w:.])([a-zA-Z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) {
     out[m[1].toLowerCase()] = decodeEntities(m[2] ?? m[3] ?? m[4] ?? '')
   }
   return out
@@ -42,6 +88,8 @@ function ldImages(node: any, out: string[], depth = 0): void {
   for (const key of ['@graph', 'mainEntity', 'itemListElement', 'item', 'offers', 'object']) if (node[key]) ldImages(node[key], out, depth + 1)
 }
 
+const MAX_CANDIDATES = 100
+
 /** Candidate image URLs of an HTML page, best first, resolved against the page URL. */
 export function extractImageCandidates(html: string, pageUrl: string): string[] {
   const og: string[] = []
@@ -49,7 +97,7 @@ export function extractImageCandidates(html: string, pageUrl: string): string[] 
   const ld: string[] = []
   const hires: string[] = []
   const other: string[] = []
-  for (const m of html.matchAll(/<(meta|link)\b[^>]{0,5000}>/gi)) {
+  for (const m of html.matchAll(/<(meta|link)\b(?:(?!<(?:meta|link)\b)[^>]){0,5000}>/gi)) {
     const a = attrs(m[0])
     if (m[1].toLowerCase() === 'meta') {
       const key = (a.property || a.name || a.itemprop || '').toLowerCase()
@@ -60,9 +108,9 @@ export function extractImageCandidates(html: string, pageUrl: string): string[] 
       else if (key === 'image' && a.itemprop) other.push(value)
     } else if ((a.rel || '').toLowerCase() === 'image_src' && a.href) other.push(a.href)
   }
-  for (const m of html.matchAll(/<script\b[^>]{0,500}?type\s*=\s*["']?application\/ld\+json["']?[^>]{0,500}>([\s\S]*?)<\/script>/gi)) {
+  for (const { body } of between(html, LD_JSON, SCRIPT_END)) {
     try {
-      ldImages(JSON.parse(m[1].trim()), ld)
+      ldImages(JSON.parse(body.trim()), ld)
     } catch {
       /* broken JSON-LD is common; ignore */
     }
@@ -73,7 +121,8 @@ export function extractImageCandidates(html: string, pageUrl: string): string[] 
   for (const m of html.matchAll(/"hiRes"\s*:\s*"(https?:[^"]+)"/g)) hires.push(m[1].replace(/\\\//g, '/'))
   const seen = new Set<string>()
   const result: string[] = []
-  for (const raw of [...og, ...ld, ...hires, ...twitter, ...other]) {
+  // Each is resolved against the page's address, which may be long: a few are all anyone tries.
+  for (const raw of [...new Set([...og, ...ld, ...hires, ...twitter, ...other])].slice(0, MAX_CANDIDATES)) {
     let abs: URL
     try {
       abs = new URL(decodeEntities(raw.trim()), pageUrl)
@@ -169,7 +218,9 @@ function ldFacts(node: any, raw: Record<string, any>, depth = 0): void {
   for (const key of ['@graph', 'mainEntity', 'itemListElement', 'item', 'object']) if (node[key]) ldFacts(node[key], raw, depth + 1)
   if (node.hasVariant) {
     const variants = ([] as any[]).concat(node.hasVariant)
-    const own = node.sku !== undefined ? variants.filter((v) => v && String(v.sku) === String(node.sku)) : []
+    // Written out once: a crafted `sku` may be a long list, and there may be many variants.
+    const sku = node.sku === undefined ? undefined : String(node.sku)
+    const own = sku === undefined ? [] : variants.filter((v) => v && String(v.sku) === sku)
     ldFacts(own.length ? own : variants, raw, depth + 1)
   }
 }
@@ -182,11 +233,16 @@ function ldFacts(node: any, raw: Record<string, any>, depth = 0): void {
  */
 export function apolloFeatures(html: string, sku: string | undefined): { name: string; value: string; unit?: string; exact?: boolean }[] {
   if (!sku) return []
-  const m = html.match(/<script>window\.__PRELOADED_STATE__\s*=\s*([\s\S]*?);?\s*<\/script>/)
-  if (!m) return []
+  const [preloaded] = between(html, /<script>window\.__PRELOADED_STATE__\s*=/, SCRIPT_END)
+  if (!preloaded) return []
   let state: any
   try {
-    state = JSON.parse(m[1].replace(/:undefined\b/g, ':null'))
+    state = JSON.parse(
+      preloaded.body
+        .trim()
+        .replace(/;$/, '')
+        .replace(/:undefined\b/g, ':null'),
+    )
   } catch {
     return []
   }
@@ -194,12 +250,20 @@ export function apolloFeatures(html: string, sku: string | undefined): { name: s
   const groups = cache?.[`GraphqlProductFeatureGroups:${sku}`]?.featureGroups
   if (!Array.isArray(groups)) return []
   const out: { name: string; value: string; unit?: string; exact?: boolean }[] = []
+  const seen = new Set<string>()
+  const followed = new Set<string>()
   for (const group of groups) {
     for (const ref of Array.isArray(group?.features) ? group.features : []) {
+      // A feature pointed to again adds nothing, however long it is.
+      if (typeof ref?.__ref === 'string') {
+        if (followed.has(ref.__ref)) continue
+        followed.add(ref.__ref)
+      }
       const f = typeof ref?.__ref === 'string' ? cache[ref.__ref] : ref
       const name = typeof f?.name === 'string' ? f.name.trim() : ''
       const value = typeof f?.value === 'string' || typeof f?.value === 'number' ? String(f.value).trim() : ''
-      if (!name || !value || out.some((o) => o.name === name)) continue
+      if (!name || !value || seen.has(name)) continue
+      seen.add(name)
       out.push({ name, value, ...(typeof f.unit === 'string' && f.unit ? { unit: f.unit } : {}), ...(typeof f.value === 'number' ? { exact: true } : {}) })
     }
   }
@@ -224,7 +288,7 @@ export function tableSpecs(html: string): { name: string; value: string; table: 
     if (n && v && n.length <= 80 && out.length < 120) out.push({ name: n, value: v, table: true })
   }
   const pair = (name: string, value: string) => {
-    const items = [...value.matchAll(/<li\b[^>]{0,5000}>([\s\S]{0,5000}?)<\/li>/gi)].map((m) => m[1])
+    const items = [...between(value, /<li\b(?:(?!<li\b)[^>]){0,5000}>/, /<\/li>/, 5000)].map((li) => li.body)
     if (items.length < 2) return push(name, value)
     push(name, items[0])
     for (const item of items.slice(1)) {
@@ -232,12 +296,46 @@ export function tableSpecs(html: string): { name: string; value: string; table: 
       if (m) push(m[1], m[2])
     }
   }
-  for (const row of html.matchAll(/<tr\b[^>]{0,5000}>([\s\S]{0,20000}?)<\/tr>/gi)) {
-    const cells = [...row[1].matchAll(/<(th|td)\b[^>]{0,5000}>([\s\S]{0,20000}?)<\/\1>/gi)].map((c) => c[2])
+  for (const row of between(html, /<tr\b(?:(?!<tr\b)[^>]){0,5000}>/, /<\/tr>/, 20_000)) {
+    const cells = cellsOf(row.body)
     if (cells.length === 2) pair(cells[0], cells[1])
   }
-  for (const m of html.matchAll(/<dt\b[^>]{0,5000}>([\s\S]{0,5000}?)<\/dt>\s{0,200}<dd\b[^>]{0,5000}>([\s\S]{0,20000}?)<\/dd>/gi)) pair(m[1], m[2])
+  // A term counts with the definition right after it.
+  const terms = between(html, /<dt\b(?:(?!<dt\b)[^>]){0,5000}>/, /<\/dt>\s{0,200}<dd\b(?:(?!<dd\b)[^>]){0,5000}>/, 5000)
+  let end: RegExpExecArray | null = null
+  const ddEnd = /<\/dd>/gi
+  for (const term of terms) {
+    if (!end || end.index < term.after) {
+      ddEnd.lastIndex = term.after
+      end = ddEnd.exec(html)
+      if (!end) break
+    }
+    if (end.index - term.after > 20_000) continue
+    pair(term.body, html.slice(term.after, end.index))
+    term.resume(end.index + end[0].length)
+  }
   return out
+}
+
+/** The `<th>` and `<td>` contents of one table row, each closed by its own kind. */
+function cellsOf(row: string): string[] {
+  const open = /<(th|td)\b(?:(?!<t[hd]\b)[^>]){0,5000}>/gi
+  const cells: string[] = []
+  /** Where each kind closes next; -1 once it closes nowhere. */
+  const next: Record<string, number> = {}
+  for (let m = open.exec(row); m; m = open.exec(row)) {
+    const kind = m[1].toLowerCase()
+    const body = open.lastIndex
+    if (next[kind] === undefined || (next[kind] >= 0 && next[kind] < body)) {
+      const close = new RegExp(`</${kind}>`, 'gi')
+      close.lastIndex = body
+      next[kind] = close.exec(row)?.index ?? -1
+    }
+    if (next[kind] < 0) continue
+    cells.push(row.slice(body, next[kind]))
+    open.lastIndex = next[kind] + kind.length + 3
+  }
+  return cells
 }
 
 /** "Arvika | Shop GmbH" or "Arvika - Shop" (site name from og:site_name) → "Arvika". */
@@ -270,11 +368,18 @@ function microdataText(html: string): Record<string, string> {
   if (start < 0) return {}
   const scope = html.slice(start, start + 400_000)
   const out: Record<string, string> = {}
-  for (const m of scope.matchAll(/<(\w+)\b[^>]{0,5000}\bitemprop=["'](\w+)["'][^>]*>([\s\S]{0,2000}?)<\/\1>/gi)) {
-    const key = m[2].toLowerCase()
+  /** Where the element read last closes: what stands inside it is its text, not a value of its own. */
+  let done = 0
+  for (const m of openTags(scope, '\\w+')) {
+    const [tag, name, rest] = m
+    const prop = rest.match(/(?<![-\w])itemprop=["'](\w+)["']/i)
+    if (!prop || m.index < done) continue
+    const body = closedBy(scope, m.index + tag.length, name, 2000)
+    if (body === null) continue
+    done = m.index + tag.length + body.length + name.length + 3
+    const key = prop[1].toLowerCase()
     // A machine value in `content` ("1234.50") wins over the shown text ("1.234,50 €").
-    const content = attrs(m[0].slice(0, m[0].indexOf('>') + 1)).content
-    const text = (content ?? decodeEntities(stripTags(m[3]))).replace(/\s+/g, ' ').trim()
+    const text = (attrs(tag).content ?? decodeEntities(stripTags(body))).replace(/\s+/g, ' ').trim()
     if (text && !(key in out)) out[key] = text
   }
   return out
@@ -298,10 +403,13 @@ function productText(html: string): string {
 export function proseDimensions(text: string): { name: string; value: string; unit: string; table: true }[] {
   const out: { name: string; value: string; unit: string; table: true }[] = []
   const re = /\b(gesamt)?(breite|höhe|hoehe|tiefe|gewicht)\s*(?:von|:|beträgt|betraegt)?\s*(?:ca\.?\s*)?(\d+(?:[.,]\d+)?)\s*(mm|cm|m|kg|g)\b(?!\s*[-–])/gi
+  const seen = new Set<string>()
   for (const m of text.replace(/\s+/g, ' ').matchAll(re)) {
     const name = m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase()
     // Every mention counts (also repeated ones): differing values must show as a contradiction.
-    if (!out.some((s) => s.name === name && s.value === m[3])) out.push({ name, value: m[3], unit: m[4].toLowerCase(), table: true })
+    if (seen.has(`${name} ${m[3]}`)) continue
+    seen.add(`${name} ${m[3]}`)
+    out.push({ name, value: m[3], unit: m[4].toLowerCase(), table: true })
   }
   return out
 }
@@ -312,15 +420,15 @@ export function proseDimensions(text: string): { name: string; value: string; un
  */
 export function extractProductFacts(html: string): ProductFacts {
   const raw: Record<string, any> = {}
-  for (const m of html.matchAll(/<script\b[^>]{0,500}?type\s*=\s*["']?application\/ld\+json["']?[^>]{0,500}>([\s\S]*?)<\/script>/gi)) {
+  for (const { body } of between(html, LD_JSON, SCRIPT_END)) {
     try {
-      ldFacts(JSON.parse(m[1].trim()), raw)
+      ldFacts(JSON.parse(body.trim()), raw)
     } catch {
       /* broken JSON-LD is common; ignore */
     }
   }
   const meta: Record<string, string> = {}
-  for (const m of html.matchAll(/<meta\b[^>]{0,5000}>/gi)) {
+  for (const m of html.matchAll(new RegExp(META, 'gi'))) {
     const a = attrs(m[0])
     const key = (a.itemprop || a.property || a.name || '').toLowerCase()
     if (key && a.content && !(key in meta)) meta[key] = a.content
@@ -335,8 +443,13 @@ export function extractProductFacts(html: string): ProductFacts {
   const buybox = html.match(/"desktop_buybox_group_1"\s*:\s*\[\s*\{[^{}]*?"priceAmount"\s*:\s*(\d+(?:\.\d+)?)\s*,\s*"currencySymbol"\s*:\s*"€"/)
   if (raw.price === undefined && buybox) raw.price = Number(buybox[1])
   // Amazon: the title shown above the product (its pages have no og:title).
-  const shownTitle = html.match(/<span\b[^>]{0,5000}\bid=["']productTitle["'][^>]*>([\s\S]{1,1000}?)<\/span>/i)
-  if (shownTitle) raw.name ??= decodeEntities(stripTags(shownTitle[1])).replace(/\s+/g, ' ').trim() || undefined
+  for (const m of openTags(html, 'span')) {
+    if (!/\bid=["']productTitle["']/i.test(m[2])) continue
+    const shown = closedBy(html, m.index + m[0].length, 'span', 1000)
+    if (!shown) continue
+    raw.name ??= decodeEntities(stripTags(shown)).replace(/\s+/g, ' ').trim() || undefined
+    break
+  }
   // The page title before a generic itemprop "name" (often a breadcrumb step such as "Startseite"),
   // without the shop's name appended ("Regal Arvika | Shop GmbH").
   raw.name ??= stripSiteName(meta['og:title'] ?? meta.name ?? '', meta['og:site_name'])

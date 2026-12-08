@@ -6,6 +6,11 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.33.1 — 2026-12-08
+
+- **A crafted shop page no longer stalls the server:** pages built to be slow to read, which
+  could have held everyone up for a minute or more, are now read in about a second at most.
+
 ## 0.33.0 — 2026-12-08
 
 - **Selecting several products** works as on a computer: Shift-click takes everything from the
