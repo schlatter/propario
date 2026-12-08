@@ -11,6 +11,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
   your server. Then pick the comparison.
 - **Shared titles:** a product shared from a shop app keeps the shared title as its name when the
   shop page cannot be read.
+- **Prices read right in German and English:** cents always show as two digits (_1.279,90 €_),
+  fields use your language's decimal sign, and a typed or imported _1.279_ is one thousand two
+  hundred and seventy-nine euros, not 1.28 €.
 
 ## 0.32.1 — 2026-12-07
 

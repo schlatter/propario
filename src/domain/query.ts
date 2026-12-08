@@ -24,6 +24,8 @@ export interface QueryField {
   names: string[]
   kind: FieldKind
   get: (product: never) => unknown
+  /** A price: "1.279" is read as `parsePrice` does. */
+  money?: boolean
   /** Words that stand for a stored value ("ausgeschlossen" → "excluded"). */
   aliases?: Record<string, string>
 }
@@ -200,6 +202,7 @@ function coerce(field: QueryField, op: Op, raw: string): unknown {
   if (alias !== undefined) return alias
   if (op === '~' || op === '!~') return raw.toLowerCase()
   // "1.200" is a thousand and two hundred in German, not 1.2.
+  if (field.money) return parseNumber(raw, true)
   if (kind === 'number') return parseNumber(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw) ? raw.replace(/\./g, '') : raw)
   if (kind === 'boolean') return parseBoolean(raw)
   if (kind === 'date') return parseDate(raw)

@@ -9,7 +9,7 @@ import { changeOffers, changeReviews } from '../../db/repo'
 import { REVIEW_SCALES, type Offer, type Product, type Review, type ReviewScale } from '../../db/types'
 import { bestOffer, offerTotal } from '../../domain/offers'
 import { KNOWN_SOURCES, reviewSummary, score } from '../../domain/reviews'
-import { hostOf, normalizeUrl, parseNumber, safeHref, todayIso } from '../../domain/values'
+import { hostOf, normalizeUrl, parseNumber, parsePrice, safeHref, todayIso } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { newId } from '../../shared/ids.ts'
 import { Glyph } from '../../ui/Glyph'
@@ -99,8 +99,8 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
                 className="input num"
                 inputMode="decimal"
                 aria-label={m.offer.price(n)}
-                value={o.price !== null ? String(o.price) : ''}
-                onCommit={(v) => change(o.id, { price: parseNumber(v) })}
+                value={fmt.amount(o.price)}
+                onCommit={(v) => change(o.id, { price: parsePrice(v) })}
               />
             </Mini>
             <Mini label={m.offer.shipping(n)}>
@@ -108,8 +108,8 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
                 className="input num"
                 inputMode="decimal"
                 aria-label={m.offer.shipping(n)}
-                value={o.shipping !== null ? String(o.shipping) : ''}
-                onCommit={(v) => change(o.id, { shipping: parseNumber(v) })}
+                value={fmt.amount(o.shipping)}
+                onCommit={(v) => change(o.id, { shipping: parsePrice(v) })}
               />
             </Mini>
             <Mini label={m.offer.date(n)}>

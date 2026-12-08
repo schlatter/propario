@@ -15,7 +15,7 @@ import { useSession } from '../../session'
 import { places } from '../../domain/duel'
 import { Medal } from '../../ui/Medal'
 import { reviewSummary } from '../../domain/reviews'
-import { coerceValue, daysSince, hostOf, isTyped, parseNumber, safeHref, STALE_DAYS } from '../../domain/values'
+import { coerceValue, daysSince, hostOf, isTyped, parsePrice, safeHref, STALE_DAYS } from '../../domain/values'
 import { useI18n, type Formatters } from '../../i18n'
 import type { Messages } from '../../i18n/en'
 import { applyProductPage, productImage, readProductPage } from '../../images'
@@ -275,10 +275,10 @@ export function ProductTable({
             <EditableCell
               kind="number"
               label={m.field.price}
-              value={p.price !== null ? String(p.price) : ''}
+              value={fmt.amount(p.price)}
               spoken={[p.price !== null ? fmt.money(p.price) : p.priceNote, stale ? m.product.priceStale : '', note?.text ?? ''].filter(Boolean).join(' ')}
               onCommit={(v) => {
-                const n = parseNumber(v)
+                const n = parsePrice(v)
                 void updateProduct(p, n === null && v.trim() ? { price: null, priceNote: v.trim() } : { price: n })
               }}
               display={

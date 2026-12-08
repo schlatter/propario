@@ -10,6 +10,7 @@
  * It ends with the products as a table the AI can answer with: pasted back into "Add or update
  * products" (src/import/merge.ts), its rows update the products they name and add new ones.
  */
+import { toCents } from './values'
 import type { Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { Formatters } from '../i18n'
 import type { Messages } from '../i18n/en'
@@ -227,7 +228,7 @@ export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messa
   )
     // Link, name and price always; the rest only when some product has it.
     .filter(([key]) => ['url', 'brand', 'model', 'price'].includes(key) || d.products.some((p) => p[key]))
-    .map(([key, label]) => [label, (p: Product) => (key === 'price' ? (p.price === null ? '' : String(p.price)) : String(p[key] ?? ''))])
+    .map(([key, label]) => [label, (p: Product) => (key === 'price' ? (p.price === null ? '' : String(toCents(p.price))) : String(p[key] ?? ''))])
   const fields: [string, (p: Product) => string][] = d.properties.map((prop) => [
     prop.unit && !prop.name.toLowerCase().includes(prop.unit.toLowerCase()) ? `${prop.name} (${prop.unit})` : prop.name,
     (p) => {

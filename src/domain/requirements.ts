@@ -37,7 +37,7 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
         return (raw === b) === (c.op === 'eq')
       }
       const a = parseNumber(raw)
-      const b = parseNumber(c.value)
+      const b = parseNumber(c.value, c.target.kind === 'price')
       const equal =
         a !== null && b !== null
           ? a === b
@@ -55,7 +55,7 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
         return c.op === 'lte' ? r <= 0 : c.op === 'lt' ? r < 0 : c.op === 'gte' ? r >= 0 : r > 0
       }
       const a = parseNumber(raw)
-      const b = parseNumber(c.value)
+      const b = parseNumber(c.value, c.target.kind === 'price')
       if (a === null || b === null) return null
       if (c.op === 'lte') return a <= b
       if (c.op === 'lt') return a < b
