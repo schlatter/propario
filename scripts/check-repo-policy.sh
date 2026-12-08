@@ -9,6 +9,8 @@
 # 3. With --outgoing (pre-push): every commit not yet on a remote is checked the same way,
 #    including its message, and must carry GitHub noreply addresses as author and committer;
 #    tag messages and taggers too. That catches what the pre-commit check cannot see.
+# 4. With --tree (CI): every tracked file's path, as in 1. CI has no denylist and no outgoing
+#    commits, but it cannot be skipped like a hook.
 #
 # Only file names and commit ids are printed – the terms themselves must not end up in logs.
 set -euo pipefail
@@ -18,8 +20,9 @@ mode=staged
 case "${1:-}" in
 '') ;;
 --outgoing) mode=outgoing ;;
+--tree) mode=tree ;;
 *)
-	echo "usage: $0 [--outgoing]" >&2
+	echo "usage: $0 [--outgoing | --tree]" >&2
 	exit 2
 	;;
 esac
@@ -72,14 +75,27 @@ check_paths() {
 	while IFS= read -r file; do
 		[ -n "$file" ] || continue
 		[ "$file" = .env.example ] && continue
+		# Git quotes a name with quotes, backslashes or control characters, and a trailing space or
+		# dot hides an ending too: the rules below would not see the real one, so it is refused.
+		if [[ $file == \"* || $file == *[.\ ] ]]; then
+			fail "$file has an unusual name; rename it$1."
+			continue
+		fi
 		if [[ ${file,,} =~ $forbidden ]]; then
 			fail "'$file' must not be committed (personal data, database or secret material)$1."
 		fi
 	done
 }
 
+if [ "$mode" = tree ]; then
+	files=$(git -c core.quotePath=false ls-files)
+	[ -n "$files" ] || { echo "repo policy: no tracked files found" >&2; exit 1; }
+	check_paths '' <<<"$files"
+	exit "$failed"
+fi
+
 if [ "$mode" = staged ]; then
-	staged=$(git diff --cached --name-only --diff-filter=ACMR)
+	staged=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
 	[ -z "$staged" ] && exit 0
 	check_paths '' <<<"$staged"
 	hits=$(git diff --cached -U0 --diff-filter=ACMR -- . ':(exclude)package-lock.json' | added_lines | denylisted_files)
@@ -93,7 +109,7 @@ for commit in $commits; do
 	short=$(git rev-parse --short "$commit")
 	is_noreply "$(git show -s --format=%ae "$commit")" || fail "commit $short: author address is not a GitHub noreply address."
 	is_noreply "$(git show -s --format=%ce "$commit")" || fail "commit $short: committer address is not a GitHub noreply address."
-	check_paths " (commit $short)" <<<"$(git diff-tree --no-commit-id --name-only -r --root --diff-filter=ACMR "$commit")"
+	check_paths " (commit $short)" <<<"$(git -c core.quotePath=false diff-tree --no-commit-id --name-only -r --root --diff-filter=ACMR "$commit")"
 	hits=$(git diff-tree -p -U0 --root --diff-filter=ACMR "$commit" -- . ':(exclude)package-lock.json' | added_lines | denylisted_files)
 	[ -z "$hits" ] || fail "commit $short adds terms from $denylist in: ${hits//$'\n'/ }"
 	if has_term "$(git show -s --format=%B "$commit")"; then fail "commit $short has a term from $denylist in its message."; fi

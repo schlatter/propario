@@ -28,13 +28,17 @@ describe('supply chain', () => {
       .split('\n')
       .filter((l) => /^FROM /i.test(l))
     expect(from.length).toBeGreaterThan(0)
-    for (const line of from) expect(line).toMatch(/^FROM \S+@sha256:[0-9a-f]{64}( AS \w+)?$/)
+    for (const line of from) expect(line).toMatch(/^FROM (--platform=\$BUILDPLATFORM )?\S+@sha256:[0-9a-f]{64}( AS \w+)?$/)
   })
 
-  it('keeps the dependency audit and the secret scan in CI and before each commit', () => {
+  it('keeps the dependency audit, the secret scan and the repo policy in CI and before each commit', () => {
     const ci = read('.github/workflows/ci.yml')
     expect(ci).toMatch(/npm audit --omit=dev --audit-level=high/)
+    expect(ci).toMatch(/npm audit signatures/)
     expect(ci).toMatch(/gitleaks\/gitleaks-action@/)
+    expect(ci).toMatch(/scripts\/check-repo-policy.sh --tree/)
+    // CI runs code from pull requests: it may only read.
+    expect(ci).not.toMatch(/:\s*write/)
     expect(read('.pre-commit-config.yaml')).toMatch(/id: gitleaks/)
   })
 

@@ -144,7 +144,12 @@ lifecycle scripts; the runtime image contains only the server's one dependency.
   (`.github/workflows/dependabot-automerge.yml`); major versions, actions and the base image
   wait for a person.
 - Every commit is scanned by gitleaks and a repository policy (no databases, workbooks, exports,
-  personal terms); CI repeats the scan and runs the full test suite.
+  personal terms); CI repeats the scan and the path rules on every tracked file, checks the npm
+  registry's signature on every package, and runs the full test suite. CodeQL findings of high
+  severity or above block a merge.
+- Each released image carries a signed provenance attestation (Sigstore, via GitHub): which
+  workflow built it, from which commit. `gh attestation verify` checks it
+  ([docs/self-hosting.md](docs/self-hosting.md)).
 
 ## What this is not
 

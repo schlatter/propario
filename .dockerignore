@@ -16,3 +16,4 @@ produktvergleich-*.json
 .env
 .env.*
 !.env.example
+server/*.test.ts

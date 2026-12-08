@@ -67,6 +67,33 @@ describe('staged changes (pre-commit)', () => {
     stage('data.sqlite', 'x')
     expect(policy().ok).toBe(false)
   })
+
+  it('sees the real ending of a name git would quote', () => {
+    stage('Küche.txt', 'x')
+    expect(policy().ok).toBe(true)
+    stage('Küche.xlsx', 'x')
+    expect(policy().stderr).toContain('Küche.xlsx')
+    git('rm', '-q', '--cached', 'Küche.xlsx')
+    for (const name of ['a"b.txt', 'a.xlsx ', 'a.xlsx.']) {
+      stage(name, 'x')
+      expect(policy().stderr, name).toContain('unusual name')
+      git('rm', '-q', '--cached', name)
+    }
+  })
+})
+
+describe('every tracked file (CI)', () => {
+  it('lets a clean tree through and refuses a database anywhere in it', () => {
+    commit('a.md', 'Fine.\n')
+    expect(policy('--tree')).toMatchObject({ ok: true, stderr: '' })
+    commit('backup.DB', 'x')
+    expect(policy('--tree').stderr).toContain('backup.DB')
+  })
+
+  it('fails closed when it finds no tracked files', () => {
+    git('rm', '-q', '--cached', '.gitignore')
+    expect(policy('--tree')).toMatchObject({ ok: false, stderr: expect.stringContaining('no tracked files') })
+  })
 })
 
 describe('outgoing commits (pre-push)', () => {

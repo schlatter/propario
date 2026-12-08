@@ -11,6 +11,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
   "Label: value" lines fill the fields your comparison has. Variant pickers are no longer taken
   as values, and brand and model are named more cleanly. Set up the _Add to Propario_ bookmark
   again so that it, too, takes size, weight, material and colour from the text.
+- **The released image runs on arm64** as well as amd64: a Raspberry Pi 4 or 5 or an ARM server
+  can run Propario without building it.
+- **Each released image can be checked** before it runs: `gh attestation verify` shows it was
+  built by Propario's release workflow from the named commit (see docs/self-hosting.md).
 
 ## 0.33.1 — 2026-12-08
 
