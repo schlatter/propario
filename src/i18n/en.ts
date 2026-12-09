@@ -991,6 +991,8 @@ export const en = {
     resultLine: (name: string, products: number, reqs: number) => `${name}: ${products} products, ${reqs} requirements`,
     another: 'Import another file',
     goHome: 'Go to comparisons',
+    archive: 'Import as archived',
+    skipExisting: 'Skip sheets already imported',
     existingName: 'A comparison with this name exists; the import gets a numbered name.',
     target_: {
       brand: 'Brand',

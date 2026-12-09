@@ -244,6 +244,16 @@ function Review({
   const patchSheet = (patch: Partial<SheetDraft>) => sheet && replaceSheet({ ...sheet, ...patch })
   const setAll = (include: boolean) => setDraft({ ...draft, sheets: draft.sheets.map((s) => ({ ...s, include: include && s.kind !== 'skip' })) })
 
+  /** A second run over the same file must not make "Fridge 2" next to "Fridge". */
+  const skipExisting = () => {
+    const skipped = new Set(draft.sheets.filter((s) => s.kind === 'products' && existingNames.has(s.projectName.trim())).map((s) => s.sheetName))
+    // Requirements of a skipped sheet would find no comparison to join.
+    setDraft({
+      ...draft,
+      sheets: draft.sheets.map((s) => (skipped.has(s.sheetName) || (s.attachTo && skipped.has(s.attachTo)) ? { ...s, include: false } : s)),
+    })
+  }
+
   const included = draft.sheets.filter((s) => s.include && s.kind === 'products')
   const totalProducts = included.reduce((n, s) => n + s.productRowCount, 0)
 
@@ -257,6 +267,9 @@ function Review({
             </button>
             <button className="btn sm ghost" onClick={() => setAll(false)}>
               {m.importer.selectNone}
+            </button>
+            <button className="btn sm ghost" onClick={skipExisting}>
+              {m.importer.skipExisting}
             </button>
           </div>
           {draft.sheets.map((s) => (
@@ -272,6 +285,7 @@ function Review({
                 {s.sheetName}
               </button>
               {(s.warnings.length > 0 || s.columns.some((c) => !c.confident)) && <span className="warn-dot" title={m.importer.check} />}
+              {s.archive && <span className="archived-tag">{m.status.archived}</span>}
               <span className="meta">
                 {s.kind === 'products' ? s.productRowCount : s.kind === 'requirements' ? `${s.requirements.length} ${m.importer.kind.requirements}` : '–'}
               </span>
@@ -394,6 +408,10 @@ function SheetEditor({
             <Field label={m.field.category}>
               <input className="input" value={sheet.category} onChange={(e) => patchSheet({ category: e.target.value })} />
             </Field>
+            <label className="check">
+              <input type="checkbox" checked={sheet.archive} onChange={(e) => patchSheet({ archive: e.target.checked })} />
+              {m.importer.archive}
+            </label>
           </>
         )}
         {sheet.kind === 'requirements' && (

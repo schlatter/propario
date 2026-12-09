@@ -5,7 +5,7 @@
  */
 import * as XLSX from 'xlsx'
 import { describe, expect, it } from 'vitest'
-import { analyzeWorkbook, buildBundles, readWorkbook } from '../src/import/excel'
+import { analyzeWorkbook, buildBundles, readWorkbook, reanalyzeSheet } from '../src/import/excel'
 import { bundleToWorkbook, workbookToBlob } from '../src/export/xlsx'
 import { summarize } from '../src/domain/requirements'
 import { en } from '../src/i18n/en'
@@ -107,6 +107,23 @@ describe('legacy layout (one sheet per comparison)', () => {
   it('creates one project per sheet and stops product rows at the sections', () => {
     expect(bundles.map((b) => b.project.name)).toEqual(['Kühlschrank', 'Notebook'])
     expect(fridge.products).toHaveLength(3)
+  })
+
+  it('imports a sheet marked finished into the archive, and never archives by itself', () => {
+    expect(fridge.project.status).toBe('purchased')
+    const marked = { ...draft, sheets: draft.sheets.map((s) => (s.sheetName === 'Kühlschrank' ? { ...s, archive: true } : s)) }
+    const out = buildBundles(marked)
+    const archived = out.find((b) => b.project.name === 'Kühlschrank')!
+    expect(archived.project.status).toBe('archived')
+    expect(archived.project.decisionProductId).toBeTruthy()
+    expect(archived.products.filter((p) => p.purchase.status === 'purchased')).toHaveLength(2)
+    expect(out.find((b) => b.project.name === 'Notebook')!.project.status).not.toBe('archived')
+  })
+
+  it('keeps the archive choice when the header row is changed', () => {
+    const sheet = { ...draft.sheets[0], archive: true }
+    const next = reanalyzeSheet({ ...draft, sheets: [sheet] }, sheet.sheetName, sheet.headerRow, { people })
+    expect(next.archive).toBe(true)
   })
 
   it('maps standard columns and keeps everything else as fields', () => {

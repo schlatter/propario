@@ -132,6 +132,8 @@ export interface SheetDraft {
   notes: string
   /** For requirement sheets: the products sheet they belong to. */
   attachTo: string | null
+  /** Import the comparison finished, into the archive (the wizard's choice; never guessed). */
+  archive: boolean
   productRowCount: number
   warnings: string[]
 }
@@ -241,6 +243,7 @@ export function analyzeSheet(sheetName: string, grid: Grid, opts: AnalyzeOptions
     requirements: [],
     notes: '',
     attachTo: null,
+    archive: false,
     productRowCount: 0,
     warnings: [],
   }
@@ -293,7 +296,7 @@ export function analyzeSheet(sheetName: string, grid: Grid, opts: AnalyzeOptions
 export function reanalyzeSheet(wbDraft: WorkbookDraft, sheetName: string, headerRow: number, opts: AnalyzeOptions): SheetDraft {
   const prev = wbDraft.sheets.find((s) => s.sheetName === sheetName)!
   const next = analyzeSheet(sheetName, wbDraft.grids[sheetName], opts, headerRow)
-  return { ...next, projectName: prev.projectName, category: prev.category, attachTo: prev.attachTo }
+  return { ...next, projectName: prev.projectName, category: prev.category, attachTo: prev.attachTo, archive: prev.archive }
 }
 
 function columnValues(grid: Grid, col: number, from: number, to: number): Cell[] {
@@ -817,6 +820,7 @@ export function buildBundles(wb: WorkbookDraft): ProjectBundle[] {
     } else if (products.some((p) => p.favorite)) {
       project.status = 'comparing'
     }
+    if (sheet.archive) project.status = 'archived'
 
     const bundle: ProjectBundle = { project, properties, products, requirements: [] }
     addRequirements(bundle, sheet.requirements)

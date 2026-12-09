@@ -6,6 +6,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Import: finished comparisons go into the archive, a second run adds nothing twice.** In the
+  wizard each sheet can be marked _Import as archived_ (bought ones stay _Bought_
+  otherwise), and _Skip sheets already imported_ unticks every sheet whose comparison exists.
+
 ## 0.34.1 — 2026-12-09
 
 - **Fixed: "What's new" no longer comes back on every reload.** That a release's notes were seen
