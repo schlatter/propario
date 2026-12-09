@@ -6,6 +6,12 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.34.1 — 2026-12-09
+
+- **Fixed: "What's new" no longer comes back on every reload.** That a release's notes were seen
+  is now kept on the device first, so a settings save the server did not take cannot bring the
+  dialog back; and it waits for the saved settings instead of judging by defaults.
+
 ## 0.34.0 — 2026-12-08
 
 - **The pictures menu in the large view:** opened large, a picture can be updated, added,

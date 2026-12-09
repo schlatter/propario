@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { db, saveSettings } from '../db/db'
-import { useSettings } from '../hooks'
+import { db, getSettings, saveSettings } from '../db/db'
 import { useI18n } from '../i18n'
 import { notesFor, releaseOf } from '../releases'
 import { Modal } from './Dialog'
@@ -23,27 +22,42 @@ export function UpdateNotice() {
   )
 }
 
-/** "What's new", once per person after a release, unless turned off in Settings. */
+/**
+ * "What's new", once per person and device after a release, unless turned off in Settings.
+ * That it was seen is kept on this device first (it cannot depend on the server answering), then
+ * for the person's other devices in the settings, best effort.
+ */
 export function WhatsNew() {
   const { m, locale } = useI18n()
-  const settings = useSettings()
   const [open, setOpen] = useState(false)
   const release = releaseOf(RUNNING)
   const notes = notesFor(RUNNING)
+  // undefined while the cache is read: deciding on defaults would flash the dialog or skip it.
+  const state = useLiveQuery(async () => {
+    const [settings, here] = await Promise.all([getSettings(), db.meta.get('seenRelease')])
+    return { settings, here: here?.value as string | undefined }
+  }, [])
+
+  const markSeen = () => {
+    void db.meta.put({ key: 'seenRelease', value: release }).catch(() => {})
+    void saveSettings({ seenRelease: release }).catch(() => {})
+  }
 
   useEffect(() => {
-    if (settings.seenRelease === release) return
+    if (!state) return
+    const { settings, here } = state
+    if (here === release || (!here && settings.seenRelease === release)) return
     // A new account starts at the current release; notes are for updates only.
     if (!settings.seenRelease || settings.whatsNew === false || !notes) {
-      void saveSettings({ seenRelease: release }).catch(() => {})
+      markSeen()
       return
     }
     setOpen(true)
-  }, [settings.seenRelease, settings.whatsNew, release, notes])
+  }, [state, release, notes])
 
   const close = () => {
     setOpen(false)
-    void saveSettings({ seenRelease: release }).catch(() => {})
+    markSeen()
   }
 
   return (
