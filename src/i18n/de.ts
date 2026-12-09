@@ -999,6 +999,8 @@ export const de: Messages = {
     resultLine: (name, products, reqs) => `${name}: ${products} Produkte, ${reqs} Anforderungen`,
     another: 'Weitere Datei importieren',
     goHome: 'Zu den Vergleichen',
+    archive: 'Als archiviert importieren',
+    skipExisting: 'Schon importierte auslassen',
     existingName: 'Ein Vergleich mit diesem Namen existiert; der Import erhält einen nummerierten Namen.',
     target_: {
       brand: 'Hersteller / Marke',

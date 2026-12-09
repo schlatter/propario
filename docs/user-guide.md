@@ -270,7 +270,9 @@ comparison shared for viewing shows _View only_.
 Each sheet becomes a comparison. The wizard shows the detected header row, what each column
 becomes, the requirements and notes found below the products, and a preview – correct anything
 before importing. Nothing is dropped silently: unknown columns become fields, values that do not
-fit are kept as text. Details: [Excel and table import](excel-import.md).
+fit are kept as text. Many sheets at once: tick _Import as archived_ for the old
+ones (a comparison with a bought product is _Bought_ otherwise) and use _Skip sheets already
+imported_ when you run the same file again. Details: [Excel and table import](excel-import.md).
 
 A comparison exported as **.json** comes back whole on _Import_ too: products, requirements,
 notes and pictures, as a new comparison. That is the way to bring a comparison to another

@@ -2009,6 +2009,7 @@ table.compare {
 }
 .sheet-list-head {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 8px;
   border-bottom: 1px solid var(--line);
@@ -2044,6 +2045,14 @@ table.compare {
   text-align: left;
   padding: 0;
   cursor: pointer;
+}
+.sheet-item .archived-tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
 }
 .sheet-item .meta {
   font-size: 12px;
