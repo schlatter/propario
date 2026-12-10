@@ -180,6 +180,7 @@ export const de: Messages = {
     purchaseRetailer: 'Gekauft bei',
     purchaseNote: 'Kaufnotiz',
     returnUntil: 'Rückgabe bis',
+    privateSale: 'Privatkauf (keine Rückgabe)',
     warrantyUntil: 'Gewährleistung bis',
     links: 'Weitere Links',
     extra: 'Weitere importierte Werte',
@@ -362,6 +363,7 @@ export const de: Messages = {
     prev: 'Vorheriges Produkt',
     next: 'Nächstes Produkt',
     position: (n, total) => `${n}/${total}`,
+    privateSaleDatesHint: 'Privatkauf: Rückgabe und Gewährleistung werden nicht vorgeschlagen. Läuft noch eine Herstellergarantie, trag ihr Ende ein.',
     purchaseDatesHint:
       'Vorgeschlagen ab Erhalt, sonst ab Kaufdatum: 14 Tage Widerruf beim Onlinekauf und 2 Jahre gesetzliche Gewährleistung. Bitte mit den Bedingungen des Shops abgleichen.',
     priceAsOf: (date) => `Stand ${date}`,

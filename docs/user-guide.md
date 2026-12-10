@@ -114,7 +114,7 @@ seen – older than a week is marked), dimensions and every field, and the secti
   ratings are kept apart. Links to price comparisons use the GTIN when there is one.
 - **Decision & purchase:** _Final decision_, the purchase date, the day it arrived, and the
   return and warranty dates suggested from the day it arrived (until then from the purchase
-  date); _No longer in use since_ once it is replaced, broken or sold.
+  date; for a _Private sale_ neither is suggested); _No longer in use since_ once it is replaced, broken or sold.
 
 Step through the products with the arrows at the top of the details.
 
@@ -227,8 +227,9 @@ them, newest first, and each one's row is marked _Bought_ with a green edge befo
 table: the day, the price, the shop, and until when it can go back or is under warranty. An open
 return deadline is pointed out with an amber dot; the day it arrived shows when you point at the
 date. **⋯ → Export** saves the table as you see it (.xlsx, .ods, .csv). **Ask AI** at the bottom
-right hands your AI the table with your question, such as which warranties end soon. Ordered things count their return deadline from the day you
-switch them to _Bought_, which fills in _Arrived on_ with today.
+right hands your AI the table with your question, such as which warranties end soon. Ordered things count their return deadline from the day they
+arrived: enter _Arrived on_, which switches them to _Bought_, or choose _Bought_, which fills in
+today.
 
 When something is replaced, broken or sold, set **No longer in use since** in its details and
 write why into the purchase note. It leaves the list (_Show retired_ brings it back) and the bar

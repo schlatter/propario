@@ -181,6 +181,7 @@ export const en = {
     purchaseRetailer: 'Bought at',
     purchaseNote: 'Purchase note',
     returnUntil: 'Return until',
+    privateSale: 'Private sale (no return)',
     warrantyUntil: 'Warranty until',
     links: 'More links',
     extra: 'Other imported values',
@@ -361,6 +362,7 @@ export const en = {
     prev: 'Previous product',
     next: 'Next product',
     position: (n: number, total: number) => `${n}/${total}`,
+    privateSaleDatesHint: 'Private sale: no return or warranty date is suggested. If the maker’s guarantee still runs, enter its end.',
     purchaseDatesHint:
       'Suggested from the day it arrived, else from the purchase date: 14 days to withdraw from an online purchase and 2 years of statutory warranty. Check the shop’s terms.',
     priceAsOf: (date: string) => `As of ${date}`,

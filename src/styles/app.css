@@ -433,6 +433,11 @@ svg.glyph {
   height: 16px;
   accent-color: var(--brand);
 }
+/* A row of its own in the purchase fields, so it does not read as part of the field beside it. */
+.check.private-sale {
+  grid-column: 1 / -1;
+  min-height: 44px;
+}
 .search {
   position: relative;
   flex: 1 1 280px;

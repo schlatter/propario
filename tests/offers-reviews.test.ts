@@ -92,6 +92,7 @@ describe('server validation of offers, reviews and purchase dates', () => {
 
       ['returnUntil', { purchase: { ...makeProduct('p').purchase, returnUntil: 'soon' } }],
       ['receivedOn', { purchase: { ...makeProduct('p').purchase, receivedOn: 'tomorrow' } }],
+      ['privateSale', { purchase: { ...makeProduct('p').purchase, privateSale: 'yes' as unknown as boolean } }],
       ['retiredOn', { purchase: { ...makeProduct('p').purchase, retiredOn: '2026-13-01x' } }],
     ]
     for (const [msg, fields] of bad) expect(checkFields('products', fields as Record<string, unknown>), msg).toMatch(new RegExp(msg))
@@ -148,5 +149,29 @@ describe('purchase dates', () => {
     expect(withReceivedOn({ ...ordered, returnUntil: '2026-12-20' }, '2026-11-27').returnUntil).toBe('2026-12-20')
     // Back to unknown: from the purchase date again.
     expect(withReceivedOn(arrived, '')).toMatchObject({ returnUntil: '2026-12-04', warrantyUntil: '2028-11-20' })
+  })
+
+  it('takes an order with a day of arrival as bought', async () => {
+    const { withReceivedOn } = await import('../src/domain/purchase')
+    const base = makeProduct('p').purchase
+    expect(withReceivedOn({ ...base, status: 'ordered' }, '2026-11-27').status).toBe('purchased')
+    expect(withReceivedOn({ ...base, status: 'ordered' }, '').status).toBe('ordered')
+    expect(withReceivedOn(base, '2026-11-27').status).toBe('none')
+  })
+
+  it('suggests no deadlines for a private sale, keeping typed ones', async () => {
+    const { withPrivateSale, withPurchaseDate, withReceivedOn } = await import('../src/domain/purchase')
+    const dated = withPurchaseDate(makeProduct('p').purchase, '2026-11-20')
+    const privately = withPrivateSale(dated, true)
+    expect(privately).toMatchObject({ returnUntil: '', warrantyUntil: '' })
+    expect(withReceivedOn(privately, '2026-11-27')).toMatchObject({ returnUntil: '', warrantyUntil: '' })
+    expect(withPurchaseDate(withPrivateSale(makeProduct('p').purchase, true), '2026-11-20')).toMatchObject({ returnUntil: '', warrantyUntil: '' })
+    expect(withPrivateSale({ ...dated, returnUntil: '2026-12-31' }, true).returnUntil).toBe('2026-12-31')
+    expect(withPrivateSale(privately, false)).toMatchObject({ returnUntil: '2026-12-04', warrantyUntil: '2028-11-20' })
+    // A manufacturer's guarantee that still runs, typed before or after ticking.
+    expect(withPrivateSale({ ...dated, warrantyUntil: '2027-03-01' }, true).warrantyUntil).toBe('2027-03-01')
+    expect(withReceivedOn({ ...privately, warrantyUntil: '2028-11-20' }, '2026-11-22').warrantyUntil).toBe('2028-11-20')
+    // Typed after ticking, even on the usual day: it stays.
+    expect(withReceivedOn({ ...privately, returnUntil: '2026-12-04' }, '2026-11-22').returnUntil).toBe('2026-12-04')
   })
 })

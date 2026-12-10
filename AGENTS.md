@@ -76,7 +76,7 @@ screen or change people see goes to the `ux-reviewer`, new or changed logic that
 from people's data (`src/domain/`, `src/shared/`, `src/import/`, exports) to the `logic-reviewer`,
 one that touches what the security reviewer covers to the `security-reviewer`: **before** it is
 called done, in parallel, with the intent and the rules stated (thresholds, what must never
-happen). Whatever the demo cannot show is not looked at: give the demo the data first. For
+happen). Whatever the demo cannot show is not looked at: give the demo the data first. A reviewer's finding left unfixed is named to the person with the reason, also when it concerns existing text. A text longer than one short sentence goes behind ⓘ (`docs/brand.md`); look where it is shown, as the length test lets every `…Hint` key pass. For
 container changes: `docker build .`. A change users notice gets a line under _Unreleased_ in
 `CHANGELOG.md`. A release follows a feature, not the calendar: when something users notice is
 complete and verified – tried in a browser, outside services called for real at least once – it

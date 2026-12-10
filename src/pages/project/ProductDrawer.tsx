@@ -18,7 +18,7 @@ import { Open3D } from './Open3D'
 import { sizeFields, sizeOf } from '../../domain/size'
 import { OffersSection, ReviewsSection } from './SourcesSections'
 import { usePageUpdate } from './usePageUpdate'
-import { inUse, withPurchaseDate, withReceivedOn } from '../../domain/purchase'
+import { inUse, withPrivateSale, withPurchaseDate, withReceivedOn } from '../../domain/purchase'
 import { loadProductImage } from '../../images'
 import type { ProjectData } from './useProjectData'
 import { FavoriteToggle, VerdictCell } from './Verdict'
@@ -157,6 +157,20 @@ function DrawerContent({
   const [moving, setMoving] = useState(false)
   const canEdit = useLiveQuery(async () => ((await rolesOf())[p.projectId] ?? 'viewer') !== 'viewer', [p.projectId], false)
   const replaceable = data.products.filter((o) => o.id !== p.id && inUse(o))
+  const datesHint = p.purchase.privateSale ? m.product.privateSaleDatesHint : m.product.purchaseDatesHint
+  /** Stores a purchase; a bought one also marks the comparison and offers to retire the old thing. */
+  const savePurchase = async (next: Product['purchase']) => {
+    // What is ordered or bought takes the product's price and shop unless others are known.
+    const ordered = next.status !== 'none'
+    const purchase = { ...next, price: next.price ?? (ordered ? p.price : null), retailer: next.retailer || (ordered ? p.retailer : '') }
+    await set({ purchase })
+    if (purchase.status !== 'purchased') return
+    if (p.purchase.status !== 'purchased') {
+      setBoughtNow(p.id)
+      setRetiredNow([])
+    }
+    await updateProject(project.id, { status: 'purchased', decisionProductId: project.decisionProductId ?? p.id })
+  }
   const lookups = lookupLinks(p)
   const priceAge = p.price !== null ? daysSince(p.priceDate) : null
   const gtinInvalid = !!p.gtin && !isValidGtin(p.gtin)
@@ -551,22 +565,10 @@ function DrawerContent({
                   key={s}
                   aria-pressed={p.purchase.status === s}
                   onClick={async () => {
-                    const next = {
-                      ...p.purchase,
-                      status: s,
-                      price: p.purchase.price ?? (s !== 'none' ? p.price : null),
-                      retailer: p.purchase.retailer || (s !== 'none' ? p.retailer : ''),
-                    }
+                    const next = { ...p.purchase, status: s }
                     // An order that is now here arrived today, unless a day is already known.
                     const arrived = s === 'purchased' && p.purchase.status === 'ordered' && !p.purchase.receivedOn
-                    await set({ purchase: arrived ? withReceivedOn(next, todayIso()) : next })
-                    if (s === 'purchased' && p.purchase.status !== 'purchased') {
-                      setBoughtNow(p.id)
-                      setRetiredNow([])
-                    }
-                    if (s === 'purchased') {
-                      await updateProject(project.id, { status: 'purchased', decisionProductId: project.decisionProductId ?? p.id })
-                    }
+                    await savePurchase(arrived ? withReceivedOn(next, todayIso()) : next)
                   }}
                 >
                   {m.purchase[s]}
@@ -613,8 +615,11 @@ function DrawerContent({
                     className="input"
                     type="date"
                     value={p.purchase.receivedOn ?? ''}
-                    aria-describedby="purchase-dates"
-                    onCommit={(v) => set({ purchase: withReceivedOn(p.purchase, v) })}
+                    onCommit={(v) => {
+                      const next = withReceivedOn(p.purchase, v)
+                      // The day it arrived turns an order into a purchase, like choosing "Bought".
+                      void (next.status === p.purchase.status ? set({ purchase: next }) : savePurchase(next))
+                    }}
                   />
                 </Field>
                 <Field label={m.field.purchasePrice}>
@@ -631,21 +636,27 @@ function DrawerContent({
                 <Field label={m.field.purchaseNote} hint={m.fieldHint.purchaseNote}>
                   <CommitInput className="input" value={p.purchase.note} onCommit={(v) => set({ purchase: { ...p.purchase, note: v } })} />
                 </Field>
-                <Field label={m.field.returnUntil}>
+                <label className="check private-sale">
+                  <input
+                    type="checkbox"
+                    checked={!!p.purchase.privateSale}
+                    onChange={(e) => void set({ purchase: withPrivateSale(p.purchase, e.target.checked) })}
+                  />
+                  {m.field.privateSale}
+                </label>
+                <Field label={m.field.returnUntil} hint={datesHint}>
                   <CommitInput
                     className="input"
                     type="date"
                     value={p.purchase.returnUntil ?? ''}
-                    aria-describedby="purchase-dates"
                     onCommit={(v) => set({ purchase: { ...p.purchase, returnUntil: v } })}
                   />
                 </Field>
-                <Field label={m.field.warrantyUntil}>
+                <Field label={m.field.warrantyUntil} hint={datesHint}>
                   <CommitInput
                     className="input"
                     type="date"
                     value={p.purchase.warrantyUntil ?? ''}
-                    aria-describedby="purchase-dates"
                     onCommit={(v) => set({ purchase: { ...p.purchase, warrantyUntil: v } })}
                   />
                 </Field>
@@ -660,11 +671,6 @@ function DrawerContent({
                   </Field>
                 )}
               </div>
-            )}
-            {p.purchase.status !== 'none' && (
-              <p id="purchase-dates" className="muted small">
-                {m.product.purchaseDatesHint}
-              </p>
             )}
             {p.purchase.status === 'purchased' && p.purchase.price !== null && p.price !== null && p.purchase.price !== p.price && (
               <p className="muted small">

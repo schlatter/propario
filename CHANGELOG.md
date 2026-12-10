@@ -6,6 +6,11 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **An order that has arrived is bought:** entering _Arrived on_ for something ordered switches it
+  to _Bought_.
+- **Private sales:** tick _Private sale (no return)_ for what you bought from a private person
+  (eBay, Kleinanzeigen, a flea market), and no _Return until_ or _Warranty until_ date is
+  suggested; a maker's guarantee that still runs can be typed in.
 - **Import: finished comparisons go into the archive, a second run adds nothing twice.** In the
   wizard each sheet can be marked _Import as archived_ (bought ones stay _Bought_
   otherwise), and _Skip sheets already imported_ unticks every sheet whose comparison exists.

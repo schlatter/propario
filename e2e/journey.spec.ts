@@ -1488,8 +1488,8 @@ test('several products bought in one comparison, one retired, all in the list of
   await page.locator('table.grid tbody .name-model', { hasText: 'Evo' }).click()
   const status = drawer.getByRole('group', { name: 'Purchase status' })
   await status.getByRole('button', { name: 'Ordered' }).click()
-  await drawer.getByLabel('Purchase date').fill('2026-11-20')
-  await drawer.getByLabel('Purchase date').press('Enter')
+  await drawer.getByLabel('Purchase date', { exact: true }).fill('2026-11-20')
+  await drawer.getByLabel('Purchase date', { exact: true }).press('Enter')
   await status.getByRole('button', { name: 'Bought', exact: true }).click()
   const today = new Date()
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
