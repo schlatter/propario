@@ -137,6 +137,8 @@ export interface Purchase {
   warrantyUntil?: string
   /** The day it arrived, ISO date ('' = not yet or the purchase date). Absent before 0.26. */
   receivedOn?: string
+  /** Bought from a private person: no return or warranty date is suggested. Absent before 0.35. */
+  privateSale?: boolean
   /** No longer in use since (replaced, broken, sold), ISO date; '' = in use. Absent before 0.26. */
   retiredOn?: string
 }

@@ -160,6 +160,8 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
         const v = (value as Record<string, unknown>)[d]
         if (v !== undefined && (typeof v !== 'string' || (v !== '' && !ISO_DATE.test(v)))) return `purchase.${d} must be yyyy-mm-dd`
       }
+      const privateSale = (value as Record<string, unknown>).privateSale
+      if (privateSale !== undefined && typeof privateSale !== 'boolean') return 'purchase.privateSale must be true or false'
     }
     if (key === 'votes' && !Object.entries(value as object).every(([k, v]) => UUID.test(k) && (v === 'like' || v === 'neutral' || v === 'dislike')))
       return 'votes must be like, neutral or dislike per account'
