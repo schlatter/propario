@@ -60,6 +60,7 @@ never hex values (exceptions: pictures sit on white, the gallery is always dark)
 | **Amber** – the find  | `--accent`                               | `#f2b33d` | `#f2b33d` | the decision, what is new, what differs, what needs a look                        |
 | Met / not met / open  | `--pass`, `--fail`, `--unknown`          |           |           | only the result of a requirement check (red: destructive actions; green: bought)  |
 | Neutrals              | `--bg` … `--ink`, slightly petrol-tinted |           |           | everything else                                                                   |
+| Deep petrol           | `--brand-deep`                           | `#0f4a4f` | `#0b3236` | only the start page's bands (with `--brand-deep-ink`, `--brand-deep-muted`)       |
 
 Rules:
 
@@ -107,7 +108,9 @@ Rules:
 - The README's pictures ([`scripts/readme-art.ts`](../scripts/readme-art.ts)) may use fuller
   symbols – our own drawings on a 24 grid with stroke 2 and round ends; never copied from an icon
   set (that would need its license notice). A README stands on its own; the app keeps its glyphs.
-  Change them there, never in the SVGs.
+  Change them there, never in the SVGs. The start page (`src/pages/Overview.tsx`), which is also
+  the website, tells the README's story and draws with the same symbols, kept in one place:
+  [`src/shared/symbols.ts`](../src/shared/symbols.ts).
 
 ## Patterns
 

@@ -136,13 +136,15 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   const page = await context.newPage()
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Compare faster, decide better.' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'One link is enough' })).toBeVisible()
-  // The way to a decision: sorting out by swiping and duels with sizes to scale are part of it.
-  await expect(page.getByRole('heading', { name: 'Sort out quickly' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Settle it in duels' })).toBeVisible()
+  // The story, before and with Propario, then why, what it promises and the questions.
+  for (const name of ['Same story. With Propario.', 'Why Propario?', 'Private, safe, yours.', 'Questions']) {
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+  }
+  // The sign-in is right in the opening.
+  await expect(page.getByRole('button', { name: 'Sign in with passkey' })).toBeVisible()
   // The user guide and the source code are one click away.
-  await expect(page.getByRole('link', { name: 'Source code' })).toHaveAttribute('href', 'https://github.com/schlatter/propario')
-  await expect(page.getByRole('link', { name: 'User guide' })).toHaveAttribute('href', /docs\/user-guide\.md$/)
+  await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/schlatter/propario')
+  await expect(page.getByRole('link', { name: /^User guide/ })).toHaveAttribute('href', /docs\/user-guide\.md$/)
   await accessible(page, 'overview')
 
   // From here on, nothing may reach the server's data.
@@ -176,10 +178,10 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   // Everything can be tried: a change shows at once …
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
   await expect(page.locator('.pimg-slide')).toHaveCount(2)
-  await page.getByRole('textbox', { name: 'Price', exact: true }).fill('799')
+  await page.getByRole('textbox', { name: 'Price', exact: true }).fill('299')
   await page.getByRole('textbox', { name: 'Price', exact: true }).press('Tab')
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(page.locator('table.grid tbody tr', { hasText: 'Arvika' }).first()).toContainText('€799')
+  await expect(page.locator('table.grid tbody tr', { hasText: 'Arvika' }).first()).toContainText('€299')
   // … and what needs a server says so; sharing is not offered at all.
   await expect(page.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()

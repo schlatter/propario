@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://schlatter.github.io/propario/demo/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/demo-dark.svg"><img src="docs/images/readme/demo-light.svg" height="30" alt="Try the demo, right in your browser" align="absmiddle"></picture></a>&ensp;
+  <a href="https://schlatter.github.io/propario/?demo"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/demo-dark.svg"><img src="docs/images/readme/demo-light.svg" height="30" alt="Try the demo, right in your browser" align="absmiddle"></picture></a>&ensp;
   <a href="https://schlatter.github.io/propario/">Website</a> ·
   <a href="docs/user-guide.md">User guide</a> ·
   <a href="docs/self-hosting.md">Self‑hosting</a> ·
@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-Forget endless spreadsheets and a thousand open tabs. You do the research and pick the candidates, the others just swipe left or right, and a few duels settle the rest. In the end you have a decision you all stand behind. It works for anything you compare before buying, from a sideboard to a laptop or a used bike, and AI is completely optional.
+No more spreadsheet chaos and a thousand open tabs. Research, swipe, settle it in duels: in the end you have a decision you all stand behind. You do the research and pick the candidates, the others just swipe left or right, and a few duels settle the rest. It works for anything you compare before buying, from a sideboard to a laptop or a used bike, and AI is completely optional.
 </p>
 
 <picture>
@@ -53,7 +53,7 @@ Forget endless spreadsheets and a thousand open tabs. You do the research and pi
 - **Sort out quickly.** Swipe: thumb up or down, each person on their own. What nobody likes is sorted out, without a long discussion.
 - **Settle it in duels.** Which is better? A knockout tournament like a World Cup: win every round to take first place. On a phone, AR puts them right into your room.
 - **Decide together.** Your rankings become one joint ranking, and its first place can become your decision. After that, everything you bought stays in one list, with returns and warranty, ready for Homebox if you keep an inventory.
-- **Find more, with your AI if you like.** “Find and ask” searches shops, price comparisons, Kleinanzeigen and mydealz for more products, or hands the comparison to the AI you already use. Any subscription will do. What it suggests comes back as products, and you see every change first.
+- **Find more, with your AI if you like.** “Find and ask” searches the web for more products, or hands the comparison to the AI you already use. Any subscription will do. What comes back are products, and you see every change first.
 
 Also: offers from several shops and ratings from tests and reviews on one scale; a table that
 works like a spreadsheet, with filters and queries; Excel, CSV and Markdown import and export;
@@ -73,18 +73,18 @@ dark; backups of everything you can see, pictures included.
 
 ## Private, safe, yours
 
-- Runs on your own server, so your data stays with you
-- Passkeys instead of passwords
-- Stored encrypted, shared only on purpose
-- No tracking, no advertising, no affiliate links
-- Accessible (WCAG 2.1 AA), free software (AGPL)
+- **Runs on your own server.** Your data stays with you.
+- **Passkeys, no passwords.** Sign in with a finger or your face.
+- **Stored encrypted.** Shared only on purpose.
+- **No tracking, no advertising.** And no affiliate links.
+- **Accessible and free.** WCAG 2.1 AA, free software (AGPL).
 
 New people join only by invitation. A shop page is read once when you add it, never crawled,
 and shops that refuse automated access are respected.
 
 ## Try it
 
-**In your browser:** the [demo](https://schlatter.github.io/propario/demo/) runs three invented
+**In your browser:** the [demo](https://schlatter.github.io/propario/?demo) runs three invented
 comparisons right in the page. Nothing is saved and nothing is sent anywhere.
 
 **On your own computer**, with Docker:
@@ -107,7 +107,7 @@ backups and updates, read [Self-hosting](docs/self-hosting.md).
 </details>
 <details>
   <summary>Does it compare products or also find them?</summary>
-  <p>Comparing and deciding is the focus. “Find and ask” helps you find more products in shops, price comparisons, on Kleinanzeigen and eBay, or with your own AI, and what you find goes straight into your comparison. Propario shows no advertising and has no affiliate links, so nobody earns money from your choice.</p>
+  <p>Comparing and deciding is the focus. “Find and ask” helps you find more products in shops, price comparisons, second-hand, or with your own AI, and what you find goes straight into your comparison. Propario shows no advertising and has no affiliate links, so nobody earns money from your choice.</p>
 </details>
 <details>
   <summary>Is there a hosted version I can sign up for?</summary>
@@ -119,14 +119,14 @@ backups and updates, read [Self-hosting](docs/self-hosting.md).
 </details>
 <details>
   <summary>Which shops does it work with?</summary>
-  <p>Any shop page that states its product's picture, name or price in a common format. For shops that refuse automated access, Propario takes what the link itself says and you add the rest.</p>
+  <p>Any shop page that states its product’s picture, name or price in a common format. For shops that refuse automated access, Propario takes what the link itself says and you add the rest.</p>
 </details>
 <details>
   <summary>Does it need AI?</summary>
-  <p>No, AI is completely optional and everything works without it. If you like, “Find and ask” hands a comparison to the AI you already use, and its answer comes back only after you have seen every change.</p>
+  <p>No, AI is completely optional and everything works without it. If you like, “Find and ask” hands a comparison to the AI you already use, and nothing from its answer is saved before you have seen every change.</p>
 </details>
 <details>
-  <summary>Can I use my ChatGPT Plus or Claude Pro subscription?</summary>
+  <summary>Can I use my AI chat subscription?</summary>
   <p>Yes, by copying: “Find and ask” copies the comparison for your chat and takes its answer back. Asking from within Propario needs an API key with credit from the provider, and a chat subscription does not include one.</p>
 </details>
 <details>

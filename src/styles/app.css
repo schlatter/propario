@@ -26,6 +26,16 @@
   --brand-hover: #18666b;
   --brand-ink: #ffffff;
   --brand-text: #18666b;
+  /* Deep petrol: the start page's bands, with their own text colours. */
+  --brand-deep: #0f4a4f;
+  --brand-deep-ink: #f3f7f6;
+  --brand-deep-muted: #cfe1e0;
+  /* The deep band is the same in both themes, so are its colours. */
+  --brand-deep-card: #fff;
+  --brand-deep-card-ink: #121a1b;
+  --brand-deep-card-muted: #586466;
+  --brand-deep-no: #b8322a;
+  --brand-deep-yes: #1f7a80;
   --brand-soft: #e1f0f0;
   /* Accent: a fill with dark text on it; --accent-text where amber itself is text. */
   --accent: #f2b33d;
@@ -82,6 +92,7 @@
     --brand-hover: #79cbcf;
     --brand-ink: #062022;
     --brand-text: #79cbcf;
+    --brand-deep: #0b3236;
     --brand-soft: #14302f;
     --accent: #f2b33d;
     --accent-ink: #1d1503;
@@ -114,6 +125,7 @@
   --brand-hover: #79cbcf;
   --brand-ink: #062022;
   --brand-text: #79cbcf;
+  --brand-deep: #0b3236;
   --brand-soft: #14302f;
   --accent: #f2b33d;
   --accent-ink: #1d1503;
@@ -4344,456 +4356,1364 @@ dialog.gallery::backdrop {
   display: none;
 }
 
-/* ---------- what Propario can do (src/pages/Overview.tsx) ----------
-   The stills sit on "drawing paper": a faint grid, as under a dimension drawing. */
-.overview {
-  max-width: 1120px;
-  display: grid;
-  gap: clamp(32px, 5vw, 64px);
-  padding-bottom: 64px;
-}
-.overview.landing {
-  padding-top: 0;
-}
-.overview-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 0 0;
-}
-.overview-top .link-btn[aria-pressed='true'] {
-  font-weight: 700;
-  text-decoration: none;
-  color: var(--brand-text);
-}
-.overview-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: clamp(32px, 5vw, 64px);
-  align-items: center;
-}
-.overview-hero h1 {
-  font-family: var(--font-display);
-  font-size: clamp(36px, 6vw, 64px);
-  line-height: 1.02;
-  letter-spacing: -0.02em;
-  margin: 0;
-  text-wrap: balance;
-}
-.overview-hero-words {
-  display: grid;
-  gap: 20px;
-  justify-items: start;
-}
-.overview-lead {
-  font-size: clamp(16px, 1.6vw, 19px);
-  color: var(--ink-2);
-  max-width: 56ch;
-}
-.overview-signin {
-  display: grid;
-  gap: 16px;
-  justify-items: stretch;
-}
-.overview-signin .auth-card {
-  width: 100%;
-}
 /* See for yourself: a small petrol-tinted box with the way into the demo. */
-.overview-demo-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  padding: 16px 20px;
-  border-radius: 14px;
-  background: var(--brand-soft);
-}
-.overview-demo-box h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 20px;
-}
-.overview-demo-box .btn {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--brand-ink);
-}
+
 /* The way to a decision as cards side by side; on a phone a row to swipe through. */
-.overview-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-.overview-step {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 16px;
-  padding: 20px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.overview-step-words {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-}
-.overview-step-n {
-  font-weight: 700;
-  color: var(--brand-text);
-}
-.overview-band h2 {
-  font-family: var(--font-display);
-  font-size: clamp(22px, 2.6vw, 30px);
-  line-height: 1.1;
-  margin: 0;
-  text-wrap: balance;
-}
-.overview-step h2 {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  line-height: 1.2;
-  margin: 0;
-  text-wrap: balance;
-}
-.overview-step p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ink-2);
-}
 
 /* A still: a piece of the app on a quiet plate. */
-.still {
-  margin: 0;
-  padding: 16px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  display: grid;
-  gap: 10px;
-  align-content: center;
-  justify-items: center;
-}
-.still-card {
-  padding: clamp(20px, 3vw, 32px);
-  border: 1px solid var(--line);
-}
+
 /* In the step cards the pieces of the app are drawn smaller, whole – not squeezed. */
-.overview-step .still > * {
-  zoom: 0.72;
-}
-.overview-step .still {
-  overflow: hidden;
-}
-.overview-step .still-compare {
-  width: 100%;
-  table-layout: fixed;
-}
-@media (max-width: 760px) {
-  .overview-step .still > * {
-    zoom: 0.8;
-  }
-}
-.still > * {
-  width: min(100%, 420px);
-}
-.still-link {
-  font:
-    500 13px/1 ui-monospace,
-    'SF Mono',
-    Menlo,
-    Consolas,
-    monospace;
-  padding: 10px 16px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  color: var(--ink-2);
-  width: auto;
-}
-.still-product {
-  position: relative;
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 16px;
-  align-items: center;
-  padding: 12px 16px 12px 12px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.still-product img {
-  width: 120px;
-  height: 90px;
-  object-fit: contain;
-  background: #fff;
-  border-radius: 6px;
-}
-.still-product-body {
-  display: grid;
-  gap: 4px;
-}
-.still-price {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.still-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.still-chips span {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--sunken);
-  color: var(--ink-2);
-}
+
 /* Favourite (petrol) and new (amber) side by side – the logo's two colours. */
-.still-fav {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6px;
-  box-shadow:
-    inset 3px 0 0 var(--fav),
-    inset 6px 0 0 var(--new);
-}
-.still-reqs {
-  list-style: none;
-  margin: 0;
-  padding: 6px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-}
-.still-reqs li {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr) 28px;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 8px;
-  font-size: 14px;
-}
-.still-reqs li + li {
-  border-top: 1px solid var(--line);
-}
-.still-prio {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-.still-prio.p-0 {
-  color: var(--ink);
-}
-.still-check {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  font-weight: 700;
-  font-size: 13px;
-}
-.still-check.pass {
-  background: var(--pass);
-  color: #fff;
-}
-.still-check.fail {
-  background: var(--fail);
-  color: #fff;
-}
-.still-check.open {
-  border: 1.5px dashed var(--unknown);
-  color: var(--unknown);
-}
-.still-fit {
-  width: auto;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand-text);
-  font-size: 14px;
-}
-.still-compare {
-  border-collapse: separate;
-  border-spacing: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.still-compare th,
-.still-compare td {
-  padding: 8px 10px;
-  text-align: center;
-  border-top: 1px solid var(--line);
-}
-.still-compare thead th {
-  border-top: 0;
-  font-weight: 650;
-  font-size: 13px;
-}
-.still-compare thead img {
-  display: block;
-  width: 72px;
-  height: 54px;
-  margin: 0 auto 4px;
-  object-fit: contain;
-  background: #fff;
-  border-radius: 4px;
-}
-.still-compare tbody th {
-  text-align: left;
-  color: var(--muted);
-  font-weight: 600;
-}
-.still-compare td.best {
-  font-weight: 700;
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-.still-compare td.differs {
-  background: var(--diff);
-}
-.still-decision {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  box-shadow: var(--shadow);
-}
-.still-decision-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--accent-text);
-}
-.still-ratings {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-.still-ratings li {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.still-stars {
-  color: var(--star);
-  letter-spacing: 2px;
-}
-.still-stars .off {
-  color: var(--line-strong);
-}
-.still-dates {
-  color: var(--muted);
-  text-align: center;
-}
-.overview-bands {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-.overview-band {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-  padding: clamp(24px, 4vw, 40px);
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.overview-band p {
-  color: var(--ink-2);
-}
-.still-md {
-  margin: 4px 0 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-sm);
-  background: var(--sunken);
-  font:
-    12.5px/1.6 ui-monospace,
-    'SF Mono',
-    Menlo,
-    Consolas,
-    monospace;
-  white-space: pre;
-  overflow-x: auto;
-}
-.overview-trust {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-.overview-trust li {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-}
+
 /* The user guide and the source code (src/ui/ProjectLinks.tsx). */
 .project-links {
   margin: 0;
   color: var(--muted);
 }
-.overview-trust .glyph {
+
+/* ---------- the start page (src/pages/Overview.tsx) ----------
+   Signed out and on the website it fills the window, its bands from edge to edge; signed in it
+   sits in the app's frame. Things move once as they come into view, never with reduced motion. */
+.overview {
+  --wide: 1072px;
+  max-width: var(--wide);
+  /* The swiped cards fly out of the deck, never out of the page; clip keeps the sticky sides. */
+  overflow-x: clip;
+}
+.overview.landing {
+  padding: 0;
+  max-width: none;
+}
+.overview.landing > * {
+  padding-inline: max(var(--gutter), calc((100% - var(--wide)) / 2));
+}
+.overview section > h2,
+.overview section > div > h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  text-wrap: balance;
+  margin: 0 0 32px;
+  font-size: clamp(28px, 4vw, 48px);
+}
+.overview p {
+  margin: 0;
+}
+.landing-symbol {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   flex: none;
-  margin-top: 4px;
+}
+.landing-gh {
+  flex: none;
+}
+.overview .btn {
+  min-height: 44px;
+}
+.landing .btn.big {
+  min-height: 48px;
+  padding: 0 24px;
+  font-size: 16px;
+}
+
+.landing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
+}
+.landing-top .brand {
+  font-size: 20px;
+}
+.landing-top .brand-mark {
+  width: 28px;
+  height: 28px;
+}
+.landing-top nav {
+  gap: 4px;
+}
+.landing-lang {
+  min-width: 44px;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 600;
+  align-self: center;
+}
+.landing-lang[aria-pressed='true'] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.landing-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-block: 64px 40px;
+}
+.landing-hero h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+  max-width: 11em;
+  margin: 0;
+  font-size: clamp(48px, 7.4vw, 88px);
+}
+.landing-hero h1 em {
+  display: block;
+  font-style: normal;
   color: var(--brand-text);
 }
-@media (max-width: 980px) {
-  .overview-steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.landing-lead {
+  max-width: 34em;
+  margin-top: 24px !important;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.landing-cta {
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+.landing-signin {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  margin-top: 32px;
+  width: min(440px, 100%);
+  text-align: left;
+}
+.landing-cue {
+  margin-top: 64px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* The chat: the words stay while the messages pass; days, then minutes, count with the scroll. */
+.landing-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  gap: 64px;
+}
+.landing-chat-side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: min(100vh, 720px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 40px;
+}
+.landing-chat-side h2 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 36px);
+}
+.landing-chat-side p {
+  margin-top: 16px;
+  color: var(--muted);
+}
+.landing-count {
+  margin-top: 32px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  color: var(--brand-text);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(64px, 14vw, 180px);
+}
+.landing-count small {
+  margin-inline: 0 16px;
+  letter-spacing: -0.02em;
+  font-size: clamp(28px, 4vw, 48px);
+}
+.turn .landing-count small {
+  margin-inline: 16px 0;
+}
+.landing-msgs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 64px 80px;
+}
+.landing-msg {
+  max-width: 88%;
+  padding: 12px 20px;
+  border-radius: 20px 20px 20px 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 20px;
+  line-height: 1.4;
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.45s,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.landing-msg:not(.on) {
+  opacity: 0;
+  transform: translateY(24px) scale(0.92);
+}
+.landing-msg small {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+.landing-msg.me {
+  align-self: flex-end;
+  border-radius: 20px 20px 4px 20px;
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
+  transform-origin: 100% 100%;
+}
+.landing-msg.gap {
+  margin-top: 80px;
+}
+.landing-msg img {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  background: #fff;
+  border-radius: var(--radius);
+}
+.turn {
+  background: var(--brand-deep);
+  color: var(--brand-deep-ink);
+}
+.turn .landing-count {
+  color: var(--accent);
+}
+.turn .landing-chat-side p {
+  color: var(--brand-deep-muted);
+}
+.turn .landing-msg {
+  background: var(--brand-deep-card);
+  color: var(--brand-deep-card-ink);
+  border-color: var(--brand-deep-card);
+}
+.turn .landing-msg.me {
+  background: var(--brand-deep-muted);
+  color: var(--brand-deep-card-ink);
+  border-color: var(--brand-deep-muted);
+}
+.turn .landing-msg.sys {
+  background: none;
+  color: var(--brand-deep-ink);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+.landing-msg.swipe {
+  align-self: center;
+  padding: 24px 0 8px;
+  background: none;
+  border: 0;
+}
+
+/* Swiping, drawn: two cards go left, one leans right; the buttons answer. 8 s, then again. */
+.landing-deck {
+  width: 300px;
+  max-width: 100%;
+}
+.landing-cards {
+  position: relative;
+  height: 286px;
+}
+.landing-cards::before,
+.landing-cards::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--brand-deep-card) 70%, var(--brand-deep));
+  transform: translateY(14px) scale(0.94);
+}
+.landing-cards::after {
+  z-index: -1;
+  background: color-mix(in srgb, var(--brand-deep-card) 45%, var(--brand-deep));
+  transform: translateY(28px) scale(0.88);
+}
+.landing-card {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--brand-deep-card);
+  color: var(--brand-deep-card-ink);
+  box-shadow: 0 10px 28px rgb(0 16 18 / 0.35);
+  transform-origin: 50% 120%;
+  animation: 5s both;
+}
+.landing-card img {
+  position: absolute;
+  inset: 24px 24px auto;
+  width: calc(100% - 48px);
+  height: 150px;
+  object-fit: contain;
+}
+.landing-card b {
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.landing-card span {
+  color: var(--brand-deep-card-muted);
+}
+.landing-card i {
+  position: absolute;
+  top: 16px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--brand-deep-card);
+  opacity: 0;
+  animation: 5s both;
+}
+.landing-card i.no {
+  right: 16px;
+  background: var(--brand-deep-no);
+}
+.landing-card i.yes {
+  left: 16px;
+  background: var(--brand-deep-yes);
+}
+.landing-card i.no svg,
+.landing-votes .no svg {
+  transform: rotate(180deg);
+}
+.landing-card.c0 {
+  z-index: 3;
+  animation-name: landing-swipe-a;
+}
+.landing-card.c1 {
+  z-index: 2;
+  animation-name: landing-swipe-b;
+}
+.landing-card.c2 {
+  animation-name: landing-swipe-c;
+}
+.landing-card.c0 i {
+  animation-name: landing-mark-a;
+}
+.landing-card.c1 i {
+  animation-name: landing-mark-b;
+}
+.landing-card.c2 i {
+  animation-name: landing-mark-c;
+}
+.landing-finger {
+  position: absolute;
+  z-index: 5;
+  left: calc(50% - 16px);
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 4px solid var(--brand-deep-yes);
+  opacity: 0;
+  animation: landing-finger 5s both;
+}
+.landing-votes {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  margin-top: 40px;
+}
+.landing-votes i {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--brand-deep-muted);
+  color: var(--brand-deep-ink);
+}
+.landing-votes .no {
+  animation: landing-vote-no 5s both;
+}
+.landing-votes .yes {
+  animation: landing-vote-yes 5s both;
+}
+.landing-msg:not(.on) .landing-deck * {
+  animation-play-state: paused;
+}
+@keyframes landing-swipe-a {
+  0%,
+  10% {
+    transform: none;
+    opacity: 1;
+  }
+  22% {
+    transform: translateX(-26%) rotate(-9deg);
+    opacity: 1;
+  }
+  32%,
+  100% {
+    transform: translateX(-90%) rotate(-24deg);
+    opacity: 0;
   }
 }
-@media (max-width: 760px) {
-  .overview-hero,
-  .overview-bands {
-    grid-template-columns: minmax(0, 1fr);
+@keyframes landing-swipe-b {
+  0%,
+  40% {
+    transform: none;
+    opacity: 1;
   }
-  .overview-steps {
+  52% {
+    transform: translateX(-26%) rotate(-9deg);
+    opacity: 1;
+  }
+  62%,
+  100% {
+    transform: translateX(-90%) rotate(-24deg);
+    opacity: 0;
+  }
+}
+@keyframes landing-swipe-c {
+  0%,
+  72% {
+    transform: none;
+  }
+  88%,
+  100% {
+    transform: translateX(4%) rotate(3deg);
+  }
+}
+@keyframes landing-mark-a {
+  0%,
+  12% {
+    opacity: 0;
+  }
+  20%,
+  31% {
+    opacity: 1;
+  }
+  32%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes landing-mark-b {
+  0%,
+  42% {
+    opacity: 0;
+  }
+  50%,
+  61% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes landing-mark-c {
+  0%,
+  74% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  86% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  94%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes landing-finger {
+  0%,
+  4% {
+    opacity: 0;
+    transform: none;
+  }
+  10% {
+    opacity: 1;
+    transform: none;
+  }
+  28% {
+    opacity: 1;
+    transform: translateX(-120px);
+  }
+  32% {
+    opacity: 0;
+    transform: translateX(-140px);
+  }
+  34% {
+    opacity: 0;
+    transform: none;
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+  58% {
+    opacity: 1;
+    transform: translateX(-120px);
+  }
+  62% {
+    opacity: 0;
+    transform: translateX(-140px);
+  }
+  64% {
+    opacity: 0;
+    transform: none;
+  }
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  88% {
+    opacity: 1;
+    transform: translateX(50px);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateX(50px);
+  }
+}
+@keyframes landing-vote-no {
+  0%,
+  14%,
+  30%,
+  44%,
+  60%,
+  100% {
+    background: transparent;
+    border-color: var(--brand-deep-muted);
+    transform: none;
+  }
+  20%,
+  26%,
+  50%,
+  56% {
+    background: var(--brand-deep-no);
+    border-color: var(--brand-deep-no);
+    transform: scale(1.15);
+  }
+}
+@keyframes landing-vote-yes {
+  0%,
+  76% {
+    background: transparent;
+    border-color: var(--brand-deep-muted);
+    color: var(--brand-deep-ink);
+    transform: none;
+  }
+  88% {
+    background: var(--brand-deep-card);
+    border-color: var(--brand-deep-card);
+    color: var(--brand-deep);
+    transform: scale(1.2);
+  }
+  100% {
+    background: var(--brand-deep-card);
+    border-color: var(--brand-deep-card);
+    color: var(--brand-deep);
+    transform: none;
+  }
+}
+
+/* The screenshot beside a few words; light or dark like the app. */
+.landing-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  gap: 48px;
+  align-items: center;
+  padding-top: 80px;
+}
+.landing-beside h2 {
+  margin-bottom: 16px;
+  font-size: clamp(28px, 3.4vw, 36px);
+}
+.landing-beside p,
+.landing-ai p {
+  color: var(--muted);
+}
+.landing-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.landing-shot .dark {
+  display: none;
+}
+:root[data-theme='dark'] .landing-shot .light {
+  display: none;
+}
+:root[data-theme='dark'] .landing-shot .dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .landing-shot .light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .landing-shot .dark {
+    display: block;
+  }
+}
+
+/* Why: Propario's column is a petrol card; its checks come in one after the other. */
+/* The six steps: stations on one line that fills from one to the next as it comes into view. */
+.landing-steps {
+  padding-top: 80px;
+}
+.landing-steps > h2 {
+  margin-bottom: 12px !important;
+}
+.landing-steps > p {
+  color: var(--muted);
+}
+.landing-path {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 24px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-path li {
+  position: relative;
+}
+.landing-path li:not(:last-child)::before,
+.landing-path li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 66px;
+  right: -14px;
+  top: 27px;
+  height: 2px;
+  background: var(--line);
+}
+.landing-path li:not(:last-child)::after {
+  background: var(--brand);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform 0.4s calc(0.3s + var(--i) * 0.35s);
+}
+.landing-path.on li::after {
+  transform: none;
+}
+.landing-station {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  color: var(--muted);
+  transition:
+    background 0.3s calc(var(--i) * 0.35s),
+    border-color 0.3s calc(var(--i) * 0.35s),
+    color 0.3s calc(var(--i) * 0.35s);
+}
+.landing-path.on .landing-station {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+.landing-station b {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--brand);
+  color: var(--brand-text);
+  font-size: 12px;
+}
+.landing-path h3 {
+  margin: 20px 0 8px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.landing-path p {
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+/* Where six columns would squeeze the texts (in the app's frame, a narrower window): two rows of three. */
+@media (min-width: 761px) {
+  .overview:not(.landing) .landing-path {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 40px;
+  }
+  .overview:not(.landing) .landing-path li:nth-child(3)::before,
+  .overview:not(.landing) .landing-path li:nth-child(3)::after {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 1279px) {
+  .landing-path {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 40px;
+  }
+  .landing-path li:nth-child(3)::before,
+  .landing-path li:nth-child(3)::after {
+    display: none;
+  }
+}
+
+.landing-why {
+  padding-top: 80px;
+}
+.landing-why-scroll {
+  overflow-x: auto;
+}
+.landing-why table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 16px;
+}
+.landing-why th,
+.landing-why td {
+  padding: 16px 20px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+.landing-why thead th {
+  vertical-align: bottom;
+  font-size: 14px;
+  color: var(--muted);
+}
+.landing-why tbody th {
+  width: 40%;
+  text-align: left;
+}
+.landing-why td {
+  color: var(--muted);
+}
+.landing-why td.none {
+  font-size: 20px;
+}
+.landing-why td.hand {
+  font-style: italic;
+}
+.landing-why .me {
+  width: 19%;
+  background: var(--brand);
+  color: var(--brand-ink);
+  border-bottom-color: color-mix(in srgb, var(--brand-ink) 18%, transparent);
+}
+.landing-why thead .me {
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding-top: 20px;
+  color: var(--brand-ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.landing-why thead .me img {
+  vertical-align: -6px;
+  margin-right: 8px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-ink) 50%, transparent);
+}
+.landing-why tbody tr:last-child .me {
+  border-radius: 0 0 var(--radius) var(--radius);
+  border-bottom: 0;
+}
+.landing-yes {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand-ink);
+  color: var(--brand);
+}
+.landing-yes .landing-symbol {
+  stroke-width: 3;
+}
+.landing-why-scroll:not(.on) .landing-yes {
+  opacity: 0;
+}
+.landing-why-scroll.on .landing-yes {
+  animation: landing-pop 0.45s calc(0.15s + var(--i) * 0.14s) both;
+}
+@keyframes landing-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The promises: a deep band of five tiles. */
+.landing-trust {
+  margin-top: 80px;
+  padding-block: 80px;
+  background: var(--brand-deep);
+  color: var(--brand-deep-ink);
+}
+.landing-trust ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px;
+}
+.landing-tile {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 16px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--brand-deep-ink) 10%, transparent);
+  color: var(--brand-deep-ink);
+}
+.landing-trust b {
+  display: block;
+  min-height: 2.3em;
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.landing-trust p {
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--brand-deep-muted);
+}
+
+/* Finding more: the words beside a drawn "Find and ask". */
+.landing-ai {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 64px;
+  align-items: center;
+  padding-top: 80px;
+}
+.landing-ai h2 {
+  margin-bottom: 16px;
+  font-size: clamp(28px, 3.4vw, 36px);
+}
+.landing-panel {
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.landing-panel-title {
+  display: block;
+  margin-bottom: 16px;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.landing-query {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.landing-query span {
+  min-width: 0;
+}
+.landing-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 20px;
+}
+.landing-sources span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.landing-found {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+.landing-found img {
+  width: 76px;
+  height: 52px;
+  padding: 4px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.landing-found b {
+  display: block;
+}
+.landing-found small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.landing-found em {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+}
+.landing-panel:not(.on) .landing-found {
+  opacity: 0;
+}
+.landing-panel.on .landing-found {
+  animation: landing-in 0.5s calc(0.3s + var(--i) * 0.35s) both;
+}
+@keyframes landing-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.landing-note {
+  margin-top: 12px !important;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.landing-faq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 48px;
+  align-items: start;
+  padding-top: 80px;
+}
+.landing-faq details {
+  border-bottom: 1px solid var(--line);
+}
+.landing-faq details:first-child {
+  border-top: 1px solid var(--line);
+}
+.landing-faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 650;
+}
+.landing-faq summary::-webkit-details-marker {
+  display: none;
+}
+.landing-faq summary::after {
+  content: '+' / '';
+  color: var(--brand-text);
+  font-size: 28px;
+  line-height: 1;
+  transition: transform 0.2s;
+}
+.landing-faq details[open] summary::after {
+  transform: rotate(45deg);
+}
+.landing-faq details p {
+  padding: 0 40px 20px 0;
+  color: var(--muted);
+}
+
+.landing-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 64px;
+  align-items: center;
+  padding-top: 80px;
+}
+.landing-end h2 {
+  margin-bottom: 16px;
+  font-size: clamp(36px, 5vw, 64px);
+}
+.landing-end > div:first-child > p {
+  max-width: 30em;
+  margin-bottom: 24px;
+  color: var(--muted);
+}
+.landing-start {
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.landing-start-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.landing-start h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.landing-copy {
+  color: var(--brand-text);
+}
+.landing-start .landing-copied {
+  margin-bottom: 8px;
+  color: var(--brand-text);
+}
+.landing-start .landing-copied:empty {
+  margin: 0;
+}
+.landing-start pre {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: var(--bg);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.landing-start pre span {
+  display: block;
+}
+.landing-start pre span::before {
+  content: '$ ' / '';
+  color: var(--muted);
+  user-select: none;
+}
+.landing-start p {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.landing-docs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 64px;
+}
+.landing-docs a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+.landing-docs a:hover {
+  border-color: var(--brand);
+}
+.landing-docs .landing-symbol,
+.landing-docs a > span:last-child {
+  color: var(--brand-text);
+}
+.landing-docs b {
+  display: block;
+}
+.landing-docs small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.landing-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block: 48px 40px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Signed in, the sides stick below the app's top bar. */
+.overview:not(.landing) .landing-chat-side {
+  top: 52px;
+}
+
+/* Where nothing should move: every part in its final state, the swipe as one card leaning right. */
+@media (prefers-reduced-motion: reduce) {
+  .overview *,
+  .overview *::before,
+  .overview *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .landing-msg:not(.on),
+  .landing-why-scroll:not(.on) .landing-yes,
+  .landing-panel:not(.on) .landing-found {
+    opacity: 1;
+    transform: none;
+  }
+  .landing-card.c0,
+  .landing-card.c1,
+  .landing-finger {
+    opacity: 0;
+  }
+  .landing-card.c2 {
+    transform: translateX(4%) rotate(3deg);
+  }
+  .landing-card.c2 i {
+    opacity: 1;
+  }
+}
+
+/* Signed in, the page sits in the app's frame: its bands get corners. */
+.overview:not(.landing) .turn,
+.overview:not(.landing) .landing-trust {
+  padding-inline: var(--gutter);
+  border-radius: var(--radius);
+}
+
+@media (max-width: 760px) {
+  .landing-top {
+    min-height: 64px;
+  }
+  .landing-gh-link span {
+    display: none;
+  }
+  .landing-hero {
+    padding-top: 40px;
+  }
+  .landing-lead {
+    font-size: 18px;
+  }
+  .landing-cta .btn {
+    flex: 1 1 auto;
+  }
+  .landing-cue {
+    margin-top: 40px;
+  }
+  .landing-chat {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .landing-chat-side {
+    z-index: 3;
+    min-height: 0;
+    padding-block: 16px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .turn .landing-chat-side {
+    background: var(--brand-deep);
+  }
+  .landing-chat-side h2 {
+    font-size: 28px;
+  }
+  .landing-chat-side p {
+    display: none;
+  }
+  .landing-count {
+    margin-top: 8px;
+    font-size: 64px;
+  }
+  .landing-count small {
+    font-size: 28px;
+  }
+  .landing-msgs {
+    padding-block: 24px 48px;
+  }
+  .landing-msg {
+    font-size: 18px;
+  }
+  .landing-msg.gap {
+    margin-top: 40px;
+  }
+  .landing-msg img {
+    width: 210px;
+  }
+  .landing-deck {
+    width: 240px;
+  }
+  .landing-cards {
+    height: 240px;
+  }
+  .landing-card img {
+    height: 116px;
+  }
+  .landing-beside,
+  .landing-ai,
+  .landing-faq,
+  .landing-end {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-top: 64px;
+  }
+  .landing-why {
+    padding-top: 64px;
+  }
+  /* On a phone the steps are a row of cards to swipe; the next one peeks in. */
+  .landing-steps {
+    padding-top: 64px;
+  }
+  .landing-path {
     display: flex;
+    gap: var(--gutter);
+    margin: 24px calc(-1 * var(--gutter)) 0;
+    padding: 0 var(--gutter) 8px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    margin-inline: calc(-1 * var(--gutter));
-    padding: 0 var(--gutter) 6px;
     scroll-padding-inline: var(--gutter);
   }
-  .overview-step {
-    flex: 0 0 82%;
+  .landing-path:focus-visible {
+    outline-offset: -2px;
+  }
+  .landing-path .landing-station b {
+    background: var(--surface);
+  }
+  .landing-path li {
+    flex: 0 0 78%;
     scroll-snap-align: start;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
-  .still-product {
-    grid-template-columns: 96px minmax(0, 1fr);
+  .landing-path li::before,
+  .landing-path li::after {
+    display: none;
   }
-  .still-product img {
-    width: 96px;
-    height: 72px;
+  .landing-path h3 {
+    margin-top: 16px;
+  }
+  .landing-why table,
+  .landing-why thead,
+  .landing-why tbody {
+    display: block;
+  }
+  .landing-why tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .landing-why tr > td,
+  .landing-why thead th {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 6px;
+    font-size: 14px;
+  }
+  .landing-why thead td {
+    display: none;
+  }
+  .landing-why tbody th {
+    grid-column: 1 / -1;
+    width: auto;
+    padding: 16px 0 4px;
+    border-bottom: 0;
+  }
+  .landing-why .me {
+    width: auto;
+    border-radius: 8px !important;
+  }
+  .landing-why thead .me {
+    padding-top: 10px;
+    font-size: 14px;
+  }
+  .landing-why thead .me img {
+    width: 18px;
+    height: 18px;
+  }
+  .landing-yes {
+    width: 28px;
+    height: 28px;
+  }
+  .landing-trust {
+    margin-top: 64px;
+    padding-block: 64px;
+  }
+  .landing-trust ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .landing-trust li {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .landing-tile {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    margin: 0;
+  }
+  .landing-trust b {
+    min-height: 0;
+    margin-bottom: 4px;
+  }
+  .landing-panel {
+    padding: 16px;
+  }
+  .landing-found {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+  .landing-found img {
+    width: 56px;
+    height: 40px;
+  }
+  .landing-found .btn {
+    display: none;
+  }
+  .landing-docs {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 48px;
   }
 }
 
@@ -6132,93 +7052,6 @@ dialog.model3d-modal {
   color: var(--ink);
 }
 
-/* Overview stills for swiping and duels (Overview.tsx). */
-.still-swipe {
-  display: grid;
-  gap: 12px;
-  justify-items: center;
-}
-.still-swipe-card {
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-  width: 78%;
-  padding: 12px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  transform: rotate(-4deg);
-}
-.still-swipe-card img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
-  background: #fff;
-  border-radius: var(--radius-sm);
-}
-.still-swipe-buttons {
-  display: flex;
-  gap: 16px;
-}
-.still-swipe-buttons .vote {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.still-swipe-count {
-  font-size: 12px;
-  color: var(--muted);
-}
-.still-duel {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-}
-.still-duel-question {
-  font-family: var(--font-display);
-}
-.still-size {
-  width: 100%;
-  height: auto;
-}
-.still-size text {
-  font-size: 16px;
-  fill: var(--muted);
-}
-.still-size text.over {
-  fill: var(--fail);
-  font-weight: 700;
-}
-.still-size-floor {
-  stroke: var(--line-strong);
-  stroke-width: 2;
-}
-#still-over line {
-  stroke: var(--fail);
-  stroke-width: 2.5;
-}
-.still-duel-choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  width: 100%;
-}
-.still-duel-choices span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  border-radius: var(--radius-sm);
-  background: var(--brand);
-  color: var(--brand-ink);
-  font-weight: 600;
-}
 /* The form of a product: its parts, top part first as it stands. */
 .model3d-form {
   display: grid;
@@ -6271,64 +7104,6 @@ dialog.model3d-modal {
   .model3d-stage {
     height: min(46vh, 420px);
   }
-}
-
-/* The app's mark in the opening (signed in): the logo tile and the name, large and calm. */
-.overview-brandmark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  padding: clamp(24px, 5vw, 48px) 0;
-}
-.overview-brandmark img {
-  width: clamp(64px, 9vw, 96px);
-  height: auto;
-  border-radius: 18px;
-}
-.overview-brandmark span {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(36px, 5.5vw, 60px);
-  letter-spacing: -0.02em;
-}
-/* Pieces of the size view in the stills: the view chooser and the 3D button. */
-.still-tools {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-.still-seg {
-  display: inline-flex;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 9px;
-  background: var(--sunken);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  width: auto !important;
-}
-.still-seg span {
-  padding: 4px 10px;
-  border-radius: 6px;
-}
-.still-seg .on {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-}
-.still-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  background: var(--surface);
 }
 
 /* The 3D view's controls: a calm hint, one row of tools with the room on the right, then what

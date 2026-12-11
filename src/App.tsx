@@ -55,7 +55,7 @@ function Gate() {
   if (state.status === 'failed') return <StartProblem step={currentStep()} refId={state.ref} error={state.error} />
   if (state.status === 'signed-out') {
     if (location.pathname === '/join') return <JoinPage />
-    return <SignInPage setupNeeded={state.setupNeeded} />
+    return DEMO_ONLY ? <Overview landing /> : <SignInPage setupNeeded={state.setupNeeded} />
   }
   if (location.pathname === '/join') return <Navigate to={(location.state as { then?: string } | null)?.then ?? '/'} replace />
   return <Shell />
@@ -165,7 +165,7 @@ function Shell() {
         <div className="demo-bar" role="status">
           <span>{m.demo.banner}</span>
           <button type="button" className="btn sm" onClick={endDemo}>
-            {DEMO_ONLY ? m.demo.restart : m.demo.end}
+            {m.demo.end}
           </button>
         </div>
       )}

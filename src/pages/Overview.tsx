@@ -1,333 +1,519 @@
 /**
- * What Propario does, told as the way to a purchase decision: collect, set requirements, compare,
- * sort out by swiping, settle it in duels (sizes to scale), decide together – each with a small
- * still made of the app's own parts and the demo's invented sideboards. Signed out it is the start
- * page (with the sign-in in the opening); signed in it is "What Propario can do" in the menu.
- * Either way the opening leads into the demo (src/demo.ts).
+ * The start page, the same everywhere: on an instance with the sign-in in its opening, on the
+ * website (src/site.ts, DEMO_ONLY) with the demo and the way to one's own instance, and signed in
+ * as "What Propario can do" in the menu. It tells the story as a chat – the usual way to a
+ * purchase, then the same with Propario – and then says why, what it promises, how to find more,
+ * answers questions and shows how to start. The texts are `overview` in src/i18n; the README tells
+ * the same story in its words (tests/docs-consistency.test.ts).
  */
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { SOURCE_URL } from '../config'
 import { isDemo, startDemo } from '../demo'
 import { useI18n } from '../i18n'
-import { PersonFigure } from '../ui/PersonFigure'
-import { Glyph } from '../ui/Glyph'
+import { SYMBOLS, type SymbolName } from '../shared/symbols.ts'
 import { asset } from '../site'
-import { ProjectLinks } from '../ui/ProjectLinks'
 
-export function Overview({ signIn }: { signIn?: ReactNode }) {
-  const { m, locale, setLocale, fmt } = useI18n()
-  const o = m.overview
-  const demo = isDemo()
-  // See for yourself: the invented comparisons, right where one decides to sign in or not.
-  const demoBox = !demo && (
-    <section className="overview-demo-box" aria-labelledby="overview-demo-title">
-      <h2 id="overview-demo-title">{o.closingTitle}</h2>
-      <button type="button" className="btn" onClick={startDemo}>
-        {o.tryDemo}
-      </button>
-    </section>
-  )
+const DOCS = [
+  `${SOURCE_URL}/blob/main/docs/user-guide.md`,
+  `${SOURCE_URL}/blob/main/docs/self-hosting.md`,
+  `${SOURCE_URL}/blob/main/CONTRIBUTING.md`,
+  `${SOURCE_URL}/releases`,
+]
+const COMMANDS = [
+  `git clone ${SOURCE_URL}.git`,
+  'cd propario',
+  'echo "DATA_KEY=$(openssl rand -base64 32)" >> .env',
+  'docker compose up -d',
+  'docker compose logs app',
+]
 
+const TRUST: SymbolName[] = ['server', 'fingerprint', 'lock', 'shield', 'heartHands']
+const DOC_SYMBOLS: SymbolName[] = ['book', 'server', 'code', 'tag']
+const STEP_SYMBOLS: SymbolName[] = ['link', 'checks', 'columns', 'thumbs', 'swords', 'people']
+
+function Symbol({ name, size = 24 }: { name: SymbolName; size?: number }) {
   return (
-    <main id="main" className={`overview${signIn ? ' landing' : ''}`}>
-      {signIn && (
-        <header className="overview-top">
-          <span className="brand">
-            <img className="brand-mark" src={asset('favicon.svg')} alt="" width={24} height={24} />
-            <span className="brand-text">{m.app.name}</span>
-          </span>
-          <nav className="row" aria-label={m.nav.language}>
-            {(['de', 'en'] as const).map((l) => (
-              <button key={l} type="button" className="link-btn" aria-pressed={locale === l} lang={l} onClick={() => setLocale(l)}>
-                {l === 'de' ? 'Deutsch' : 'English'}
-              </button>
-            ))}
-          </nav>
-        </header>
-      )}
-
-      <section className="overview-hero" aria-labelledby="overview-title">
-        <div className="overview-hero-words">
-          <h1 id="overview-title">{o.title}</h1>
-          <p className="overview-lead">{o.lead}</p>
-        </div>
-        {signIn ? (
-          <div className="overview-signin">
-            {signIn}
-            {demoBox}
-          </div>
-        ) : (
-          <div className="overview-signin">
-            {/* The app's own mark – the product example follows in step 1. */}
-            <div className="overview-brandmark" aria-hidden="true">
-              <img src={asset('favicon.svg')} alt="" width={88} height={88} />
-              <span>{m.app.name}</span>
-            </div>
-            {demoBox}
-          </div>
-        )}
-      </section>
-
-      {/* On a phone a row to swipe: focusable, so the keyboard can scroll it too. */}
-      <ol className="overview-steps" tabIndex={0} aria-label={o.stepsLabel}>
-        <Step n={1} title={o.s1Title} text={o.s1Text}>
-          <div className="still-link">shop.example/nordhaus-arvika</div>
-          <ProductStill fmt={fmt} />
-        </Step>
-        <Step n={2} title={o.s2Title} text={o.s2Text}>
-          <ul className="still-reqs">
-            {o.reqs.map(([prio, label, result], i) => (
-              <li key={i}>
-                <span className={`still-prio p-${i}`}>{prio}</span>
-                <span className="still-req">{label}</span>
-                <span className={`still-check ${result}`}>{result === 'pass' ? '✓' : result === 'fail' ? '✗' : '?'}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="still-fit">
-            {m.check.fit} <b>86 %</b>
-          </p>
-        </Step>
-        <Step n={3} title={o.s3Title} text={o.s3Text}>
-          <div className="still-tools">
-            <span className="still-seg">
-              <span className="on">{m.size.views.front}</span>
-              <span>{m.size.views.side}</span>
-              <span>{m.size.views.top}</span>
-            </span>
-            <span className="still-chip">
-              <Glyph name="cube" /> 3D
-            </span>
-          </div>
-          <BesideStill />
-          <table className="still-compare">
-            <thead>
-              <tr>
-                <th />
-                {['Arvika', 'Kanto', 'Linea'].map((n, i) => (
-                  <th key={n} scope="col">
-                    <img src={[asset('demo/sideboard-arvika.svg'), asset('demo/sideboard-kanto.svg'), asset('demo/sideboard-linea.svg')][i]} alt="" />
-                    {n}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">{m.field.price}</th>
-                <td>{fmt.money(849)}</td>
-                <td className="best">{fmt.money(549)}</td>
-                <td>{fmt.money(779)}</td>
-              </tr>
-              <tr>
-                <th scope="row">{o.depth}</th>
-                <td>42 cm</td>
-                <td>40 cm</td>
-                <td className="best">38 cm</td>
-              </tr>
-              <tr>
-                <th scope="row">Soft-Close</th>
-                <td>{m.common.yes}</td>
-                <td className="differs">{m.common.no}</td>
-                <td>{m.common.yes}</td>
-              </tr>
-            </tbody>
-          </table>
-        </Step>
-        <Step n={4} title={o.s4Title} text={o.s4Text}>
-          <div className="still-swipe">
-            <div className="still-swipe-card">
-              <img src={asset('demo/sideboard-kanto.svg')} alt="" />
-              <b>Fjell Kanto</b>
-              <span className="still-price">{fmt.money(549)}</span>
-            </div>
-            <div className="still-swipe-buttons">
-              <span className="vote dislike">
-                <Glyph name="thumbDown" />
-              </span>
-              <span className="vote neutral">
-                <Glyph name="neutral" />
-              </span>
-              <span className="vote like">
-                <Glyph name="thumbUp" />
-              </span>
-            </div>
-            <span className="still-swipe-count">{o.swipeCount}</span>
-          </div>
-        </Step>
-        <Step n={5} title={o.s5Title} text={o.s5Text}>
-          <div className="still-duel">
-            <b className="still-duel-question">{m.duel.question}</b>
-            <span className="still-seg">
-              <span>{m.size.layouts.beside}</span>
-              <span className="on">{m.size.layouts.overlay}</span>
-            </span>
-            <OverlayStill room={o.room} />
-            <div className="still-duel-choices">
-              <span>
-                <Glyph name="check" /> Arvika
-              </span>
-              <span>
-                <Glyph name="check" /> Mira
-              </span>
-            </div>
-          </div>
-        </Step>
-        <Step n={6} title={o.s6Title} text={o.s6Text}>
-          <div className="still-decision">
-            <span className="still-decision-label">{m.project.decision}</span>
-            <b>Nordhaus Arvika</b>
-          </div>
-          <ul className="still-ratings">
-            <li>
-              <span>Ada</span>
-              <span className="vote like">
-                <Glyph name="thumbUp" /> {m.verdict.like}
-              </span>
-            </li>
-            <li>
-              <span>Grace</span>
-              <span className="vote neutral">
-                <Glyph name="neutral" /> {m.verdict.neutral}
-              </span>
-            </li>
-          </ul>
-          <p className="still-dates small">{o.returnLine}</p>
-        </Step>
-      </ol>
-
-      <section className="overview-bands">
-        <div className="overview-band" aria-labelledby="overview-ai">
-          <h2 id="overview-ai">{o.aiTitle}</h2>
-          <p>{o.aiText}</p>
-          <pre className="still-md" aria-hidden="true">
-            {`| Link | ${m.field.model} | ${m.field.price} |\n| --- | --- | --- |\n| shop.example/… | Arvika | 829 |`}
-          </pre>
-        </div>
-        <div className="overview-band" aria-labelledby="overview-trust">
-          <h2 id="overview-trust">{o.trustTitle}</h2>
-          <ul className="overview-trust">
-            {o.trust.map((line) => (
-              <li key={line}>
-                <Glyph name="check" /> {line}
-              </li>
-            ))}
-          </ul>
-          <ProjectLinks />
-        </div>
-      </section>
-    </main>
-  )
-}
-
-function Step({ n, title, text, children }: { n: number; title: string; text: string; children: ReactNode }) {
-  return (
-    <li className="overview-step">
-      <div className="overview-step-words">
-        <h2>
-          <span className="overview-step-n" aria-hidden="true">
-            {n}
-          </span>
-          {title}
-        </h2>
-        <p>{text}</p>
-      </div>
-      <figure className="still" aria-hidden="true">
-        {children}
-      </figure>
-    </li>
-  )
-}
-
-const hatch = (
-  <defs>
-    <pattern id="still-over" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-      <line x1="0" y1="0" x2="0" y2="6" />
-    </pattern>
-  </defs>
-)
-
-/** The sizes to scale side by side, as at the top of a comparison: 1 px = 1 cm, beside a person. */
-function BesideStill() {
-  const floor = 200
-  const items = [
-    { name: 'Arvika', file: 'arvika', x: 70, w: 160, h: 80 },
-    { name: 'Kanto', file: 'kanto', x: 255, w: 150, h: 85 },
-    { name: 'Linea', file: 'linea', x: 430, w: 170, h: 72 },
-  ]
-  return (
-    <svg className="still-size" viewBox="0 18 610 210">
-      <PersonFigure transform={`translate(8 ${floor - 175})`} />
-      {items.map((i) => (
-        <g key={i.name}>
-          <rect className="size-box pic" x={i.x} y={floor - i.h} width={i.w} height={i.h} />
-          <image href={asset(`demo/sideboard-${i.file}.svg`)} x={i.x} y={floor - i.h} width={i.w} height={i.h} preserveAspectRatio="xMidYMax meet" />
-          <rect className="size-line" x={i.x} y={floor - i.h} width={i.w} height={i.h} />
-          <text x={i.x + i.w / 2} y={floor + 22} textAnchor="middle">
-            {i.name}
-          </text>
-        </g>
-      ))}
-      <line className="still-size-floor" x1="0" x2="610" y1={floor} y2={floor} />
+    <svg className="landing-symbol" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d={SYMBOLS[name]} />
     </svg>
   )
 }
 
 /**
- * A duel's sizes one over the other (src/pages/project/SizeCompare.tsx), drawn once: Arvika
- * (160 cm) fits the 180 cm niche, Mira (200 cm) laid over it sticks out on both sides.
+ * GitHub's mark, next to the links that lead there: the mark-github path from Octicons,
+ * Copyright (c) GitHub Inc., MIT License (https://github.com/primer/octicons/blob/main/LICENSE).
  */
-function OverlayStill({ room }: { room: string }) {
-  const floor = 200
+function GitHubMark() {
   return (
-    <svg className="still-size" viewBox="0 20 330 236">
-      {hatch}
-      <PersonFigure transform={`translate(8 ${floor - 175})`} />
-      <g className="size-body t0">
-        <rect className="size-box" x="120" y={floor - 80} width="160" height="80" />
-        <rect className="size-line" x="120" y={floor - 80} width="160" height="80" />
-      </g>
-      <g className="size-body t1">
-        <rect fill="url(#still-over)" x="100" y={floor - 78} width="10" height="78" />
-        <rect fill="url(#still-over)" x="290" y={floor - 78} width="10" height="78" />
-        <rect className="size-line" x="100" y={floor - 78} width="200" height="78" />
-      </g>
-      {[110, 290].map((x) => (
-        <line key={x} className="size-niche" x1={x} x2={x} y1={floor} y2={floor - 100} />
-      ))}
-      <line className="still-size-floor" x1="0" x2="330" y1={floor} y2={floor} />
-      <text x="200" y={floor - 108} textAnchor="middle">
-        {room}
-      </text>
-      <g className="size-body t0">
-        <rect className="size-box" x="128" y={floor + 12} width="14" height="9" />
-        <rect className="size-line" x="128" y={floor + 12} width="14" height="9" />
-      </g>
-      <text x="148" y={floor + 21}>
-        Arvika · 160 cm
-      </text>
-      <g className="size-body t1">
-        <rect className="size-line" x="128" y={floor + 28} width="14" height="9" />
-      </g>
-      <text x="148" y={floor + 37} className="over">
-        Mira · 200 cm
-      </text>
+    <svg className="landing-gh" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82a7.5 7.5 0 0 0-4 0c-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A8 8 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+      />
     </svg>
   )
 }
 
-function ProductStill({ fmt }: { fmt: { money: (n: number) => string } }) {
+const still = () => typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** True once the element has come into view; at once where nothing should move. */
+function useSeen(ref: RefObject<HTMLElement | null>): boolean {
+  const [seen, setSeen] = useState(() => still() || typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    if (seen || !ref.current) return
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: '0px 0px -25% 0px' })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [ref, seen])
+  return seen
+}
+
+export function Overview({ signIn, landing = false }: { signIn?: ReactNode; landing?: boolean }) {
+  const { m, locale, setLocale } = useI18n()
+  const o = m.overview
+  const demo = isDemo()
+  const standalone = landing || Boolean(signIn)
+  const [first, second] = splitTitle(o.title)
+  const demoButton = !demo && (
+    <button type="button" className="btn primary big" onClick={startDemo}>
+      {o.tryDemo}
+    </button>
+  )
+
   return (
-    <div className="still-product">
-      <img src={asset('demo/sideboard-arvika.svg')} alt="" />
-      <div className="still-product-body">
-        <b>Nordhaus Arvika</b>
-        <span className="still-price">{fmt.money(849)}</span>
-        <span className="still-chips">
-          <span>160 × 80 × 42 cm</span>
-          <span>Soft-Close</span>
+    <main id="main" className={`overview${standalone ? ' landing' : ''}`}>
+      {standalone && (
+        <header className="landing-top">
+          <span className="brand">
+            <img className="brand-mark" src={asset('favicon.svg')} alt="" width={28} height={28} />
+            <span className="brand-text">{m.app.name}</span>
+          </span>
+          <div className="row">
+            <div className="row" role="group" aria-label={m.nav.language}>
+              {(['de', 'en'] as const).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  className="link-btn landing-lang"
+                  aria-pressed={locale === l}
+                  lang={l}
+                  aria-label={l === 'de' ? 'DE, Deutsch' : 'EN, English'}
+                  onClick={() => setLocale(l)}
+                >
+                  {l.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            <a className="btn landing-gh-link" href={SOURCE_URL} aria-label="GitHub" title="GitHub">
+              <GitHubMark />
+              <span>GitHub</span>
+            </a>
+          </div>
+        </header>
+      )}
+
+      <section className="landing-hero" aria-labelledby="overview-title">
+        <h1 id="overview-title">
+          {first}
+          <em>{second}</em>
+        </h1>
+        <p className="landing-lead">{o.lead}</p>
+        {signIn ? (
+          <div className="landing-signin">
+            {signIn}
+            {!demo && (
+              <button type="button" className="btn big" onClick={startDemo}>
+                {o.tryDemo}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="row landing-cta">
+            {demoButton}
+            {landing && (
+              <a className="btn big" href={DOCS[1]}>
+                <GitHubMark />
+                {o.hostIt}
+              </a>
+            )}
+          </div>
+        )}
+        <span className="landing-cue" aria-hidden="true">
+          {o.storyCue} ↓
         </span>
+      </section>
+
+      <Chat />
+
+      <section className="landing-beside">
+        <div>
+          <h2>{o.shotTitle}</h2>
+          <p>{o.shotText}</p>
+        </div>
+        <span className="landing-shot">
+          {(['light', 'dark'] as const).map((theme) => (
+            <img key={theme} className={theme} src={asset(`landing/hero-${locale}-${theme}.jpg`)} alt={o.shotAlt} width={1770} height={900} loading="lazy" />
+          ))}
+        </span>
+      </section>
+
+      <Steps />
+
+      <Why />
+
+      <section className="landing-trust" aria-labelledby="landing-trust">
+        <h2 id="landing-trust">{o.trustTitle}</h2>
+        <ul>
+          {o.trust.map(([title, line], i) => (
+            <li key={title}>
+              <span className="landing-tile">
+                <Symbol name={TRUST[i]} size={32} />
+              </span>
+              <div>
+                <b>{title}</b>
+                <p>{line}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <FindMore />
+
+      <section className="landing-faq" aria-labelledby="landing-faq">
+        <h2 id="landing-faq">{o.faqTitle}</h2>
+        <div>
+          {o.faq.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="landing-end" aria-labelledby="landing-end">
+        <div>
+          <h2 id="landing-end">{o.closingTitle}</h2>
+          <p>{o.closingText}</p>
+          {demoButton}
+        </div>
+        <Start />
+      </section>
+
+      <nav className="landing-docs" aria-label={o.docsLabel}>
+        {o.docs.map(([title, line], i) => (
+          <a key={title} href={DOCS[i]}>
+            <Symbol name={DOC_SYMBOLS[i]} />
+            <span>
+              <b>{title}</b>
+              <small>{line}</small>
+            </span>
+            <span aria-hidden="true">→</span>
+          </a>
+        ))}
+      </nav>
+      <footer className="landing-foot">
+        <span>{m.app.name} · AGPL-3.0</span>
+      </footer>
+    </main>
+  )
+}
+
+/** "Compare faster, decide better." – the second half set apart in petrol. */
+function splitTitle(title: string): [string, string] {
+  const at = title.indexOf(', ')
+  return at < 0 ? [title, ''] : [title.slice(0, at + 2), title.slice(at + 2)]
+}
+
+/** The story: days of messages without Propario, then the same in minutes with it. */
+function Chat() {
+  const { m } = useI18n()
+  const o = m.overview
+  const before = useRef<HTMLElement>(null)
+  const after = useRef<HTMLElement>(null)
+  const [count, setCount] = useState({ seen: still() ? 99 : 0, day: still() ? 23 : 1, minutes: still() ? 22 : 1 })
+
+  useEffect(() => {
+    if (still() || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => {
+        const top = Math.max(-1, ...entries.filter((e) => e.isIntersecting).map((e) => Number((e.target as HTMLElement).dataset.m)))
+        if (top >= 0) setCount((c) => (top + 1 > c.seen ? { ...c, seen: top + 1 } : c))
+      },
+      { rootMargin: '0px 0px -14% 0px' },
+    )
+    for (const el of document.querySelectorAll('[data-m]')) io.observe(el)
+    // How far one has scrolled through each half: the days and minutes count with it.
+    const part = (el: HTMLElement | null) => {
+      if (!el) return 0
+      const r = el.getBoundingClientRect()
+      const h = window.innerHeight
+      return Math.min(1, Math.max(0, (h * 0.1 - r.top) / (r.height - h * (window.innerWidth <= 760 ? 0.75 : 1.2))))
+    }
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const day = 1 + Math.round(22 * part(before.current))
+        const minutes = Math.max(1, Math.round(22 * part(after.current)))
+        setCount((c) => (c.day === day && c.minutes === minutes ? c : { ...c, day, minutes }))
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      io.disconnect()
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
+
+  let n = 0
+  const messages = (list: string[][]) =>
+    list.map(([who, text, picture, gap]) => {
+      const i = n++
+      const swipe = !who && text === 'swipe'
+      const cls = ['landing-msg', who === 'Ada' && 'me', !who && !swipe && 'sys', swipe && 'swipe', gap && 'gap', i < count.seen && 'on']
+        .filter(Boolean)
+        .join(' ')
+      return (
+        <div key={i} data-m={i} className={cls}>
+          {swipe ? (
+            <SwipeDeck />
+          ) : (
+            <>
+              {who && <small>{who}</small>}
+              {text}
+              {picture && <img src={asset(`demo/sideboard-${picture}.svg`)} alt="" />}
+            </>
+          )}
+        </div>
+      )
+    })
+
+  return (
+    <>
+      <section className="landing-chat" ref={before} aria-labelledby="landing-chat">
+        <div className="landing-chat-side">
+          <h2 id="landing-chat">{o.chatTitle}</h2>
+          <div className="landing-count" aria-hidden="true">
+            <small>{o.day}</small>
+            {count.day}
+          </div>
+          <span className="sr-only">{o.day} 23</span>
+          <p>{o.chatText}</p>
+        </div>
+        <div className="landing-msgs">{messages(o.chatBefore)}</div>
+      </section>
+      <section className="landing-chat turn" ref={after} aria-labelledby="landing-turn">
+        <div className="landing-chat-side">
+          <h2 id="landing-turn">{o.turnTitle}</h2>
+          <div className="landing-count" aria-hidden="true">
+            {count.minutes}
+            <small>{o.minutes}</small>
+          </div>
+          <span className="sr-only">22 {o.minutes}</span>
+          <p>{o.turnText}</p>
+        </div>
+        <div className="landing-msgs">{messages(o.chatAfter)}</div>
+      </section>
+    </>
+  )
+}
+
+/** Swiping, shown: Kanto and Bo go left, Arvika right. Only drawn, nothing to press. */
+function SwipeDeck() {
+  const { m, fmt } = useI18n()
+  const cards = [
+    { file: 'kanto', name: 'Fjell Kanto', price: 149 },
+    { file: 'bo', name: 'Lund & Co Bo', price: 499 },
+    { file: 'arvika', name: 'Nordhaus Arvika', price: 329 },
+  ]
+  return (
+    <div className="landing-deck" role="img" aria-label={m.overview.swipeLabel}>
+      <div className="landing-cards">
+        {cards.map((c, i) => (
+          <div key={c.file} className={`landing-card c${i}`}>
+            <img src={asset(`demo/sideboard-${c.file}.svg`)} alt="" />
+            <i className={i === 2 ? 'yes' : 'no'}>
+              <Symbol name="thumbs" size={28} />
+            </i>
+            <b>{c.name}</b>
+            <span>{fmt.money(c.price)}</span>
+          </div>
+        ))}
+        <i className="landing-finger" />
       </div>
-      <span className="still-fav" />
+      <div className="landing-votes">
+        <i className="no">
+          <Symbol name="thumbs" size={26} />
+        </i>
+        <i className="yes">
+          <Symbol name="thumbs" size={26} />
+        </i>
+      </div>
+    </div>
+  )
+}
+
+/** The six steps of the README's "How it works": stations on one line; on a phone a row to swipe. */
+function Steps() {
+  const { m } = useI18n()
+  const o = m.overview
+  const ref = useRef<HTMLOListElement>(null)
+  const seen = useSeen(ref)
+  return (
+    <section className="landing-steps" aria-labelledby="landing-steps">
+      <h2 id="landing-steps">{o.stepsTitle}</h2>
+      <p id="landing-steps-text">{o.stepsText}</p>
+      {/* Focusable, because on a phone the row scrolls sideways. */}
+      <ol className={`landing-path${seen ? ' on' : ''}`} ref={ref} tabIndex={0} aria-labelledby="landing-steps-text">
+        {o.steps.map(([title, text], i) => (
+          <li key={title} style={{ '--i': i } as CSSProperties}>
+            <span className="landing-station" aria-hidden="true">
+              <Symbol name={STEP_SYMBOLS[i]} size={26} />
+              <b>{i + 1}</b>
+            </span>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+/** The comparison with a spreadsheet and open tabs; Propario's column checks in one by one. */
+function Why() {
+  const { m } = useI18n()
+  const o = m.overview
+  const ref = useRef<HTMLDivElement>(null)
+  const seen = useSeen(ref)
+  return (
+    <section className="landing-why" aria-labelledby="landing-why">
+      <h2 id="landing-why">{o.whyTitle}</h2>
+      <div className={`landing-why-scroll${seen ? ' on' : ''}`} ref={ref}>
+        {/* The roles stay when a phone lays the rows out as a grid. */}
+        <table role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <td role="cell" />
+              <th scope="col" role="columnheader">
+                {o.whyColumns[0]}
+              </th>
+              <th scope="col" role="columnheader">
+                {o.whyColumns[1]}
+              </th>
+              <th scope="col" role="columnheader" className="me">
+                <img src={asset('favicon.svg')} alt="" width={24} height={24} />
+                {m.app.name}
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {o.why.map(([label, sheet, tabs], i) => (
+              <tr key={label} role="row">
+                <th scope="row" role="rowheader">
+                  {label}
+                </th>
+                <td role="cell" className={sheet === '–' ? 'none' : 'hand'}>
+                  {sheet}
+                </td>
+                <td role="cell" className={tabs === '–' ? 'none' : 'hand'}>
+                  {tabs}
+                </td>
+                <td role="cell" className="me">
+                  <span className="landing-yes" style={{ '--i': i } as CSSProperties} role="img" aria-label={o.whyYes}>
+                    <Symbol name="check" size={22} />
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/** "Find and ask", drawn: a search, where it looks, and two products it brings back. */
+function FindMore() {
+  const { m, fmt } = useI18n()
+  const o = m.overview
+  const ref = useRef<HTMLDivElement>(null)
+  const seen = useSeen(ref)
+  return (
+    <section className="landing-ai" aria-labelledby="landing-ai">
+      <div>
+        <h2 id="landing-ai">{o.aiTitle}</h2>
+        <p>{o.aiText}</p>
+      </div>
+      <div className={`landing-panel${seen ? ' on' : ''}`} ref={ref} aria-hidden="true">
+        <b className="landing-panel-title">{m.ai.open}</b>
+        <div className="landing-query">
+          <Symbol name="search" size={20} />
+          <span>{o.aiQuery}</span>
+        </div>
+        <div className="landing-sources">
+          {o.aiSources.map((s) => (
+            <span key={s}>{s}</span>
+          ))}
+        </div>
+        {o.aiFound.map(([name, where], i) => (
+          <div key={name} className="landing-found" style={{ '--i': i } as CSSProperties}>
+            <img src={asset(`demo/sideboard-${['linea', 'arvika-low'][i]}.svg`)} alt="" />
+            <span>
+              <b>{name}</b>
+              <small>
+                {fmt.money([249, 379][i])} · {where}
+              </small>
+            </span>
+            <em>{o.aiNew}</em>
+            <span className="btn sm">{o.aiAdd}</span>
+          </div>
+        ))}
+        <p className="landing-note">{o.aiNote}</p>
+      </div>
+    </section>
+  )
+}
+
+/** The commands to run one's own instance, with a button that copies them. */
+function Start() {
+  const { m } = useI18n()
+  const o = m.overview
+  const [copied, setCopied] = useState<'' | 'yes' | 'no'>('')
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const copy = () => {
+    const done = (v: 'yes' | 'no') => {
+      setCopied(v)
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => setCopied(''), 2200)
+    }
+    if (!navigator.clipboard) return done('no')
+    navigator.clipboard.writeText(COMMANDS.join('\n')).then(
+      () => done('yes'),
+      () => done('no'),
+    )
+  }
+  return (
+    <div className="landing-start">
+      <div className="landing-start-head">
+        <h3>{o.startTitle}</h3>
+        <button type="button" className="btn landing-copy" onClick={copy} title={o.copy} aria-label={o.copy}>
+          <Symbol name={copied === 'yes' ? 'check' : 'copy'} size={20} />
+        </button>
+      </div>
+      <p className="landing-copied" aria-live="polite">
+        {copied === 'yes' ? o.copied : copied === 'no' ? o.copyFailed : ''}
+      </p>
+      <pre tabIndex={0} aria-label={o.startTitle}>
+        {COMMANDS.map((c) => (
+          <span key={c}>{c}</span>
+        ))}
+      </pre>
+      <p>{o.startText}</p>
     </div>
   )
 }

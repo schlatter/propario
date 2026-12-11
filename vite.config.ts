@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { CSP_RULES } from './server/csp.ts'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
@@ -35,6 +36,32 @@ function versionFile(): Plugin {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version }) + '\n' })
       const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8').replaceAll('__VERSION__', version)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: worker })
+    },
+  }
+}
+
+/**
+ * The website (npm run build:site, src/site.ts) is plain files on GitHub Pages, which sends no
+ * headers: the page carries the server's CSP as a <meta>, and the demo's old address
+ * /propario/demo/ forwards to the start page with the demo open.
+ */
+function website(): Plugin {
+  return {
+    name: 'propario-website',
+    apply: (_, env) => env.command === 'build' && process.env.VITE_DEMO_ONLY === '1',
+    // Right after the charset, before the inline style and the scripts it governs.
+    transformIndexHtml: (html) =>
+      html.replace(
+        '<meta charset="UTF-8" />',
+        `$&\n    <meta http-equiv="Content-Security-Policy" content="${CSP_RULES.filter((r) => !r.startsWith('frame-ancestors')).join('; ')}" />`,
+      ),
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'demo/index.html',
+        source:
+          '<!doctype html>\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n<meta http-equiv="refresh" content="0; url=../?demo">\n<title>Propario</title>\n<a href="../?demo">Propario</a>\n',
+      })
     },
   }
 }
@@ -76,7 +103,7 @@ function api(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), api(), versionFile()],
+  plugins: [react(), api(), versionFile(), website()],
   define: { __APP_VERSION__: JSON.stringify(version) },
   server: { port: 5173, strictPort: true },
   test: {

@@ -1,7 +1,7 @@
 import { GUIDE_URL, SOURCE_URL } from '../config'
 import { useI18n } from '../i18n'
 
-/** The user guide and the source code, one line – in Settings and on the start page. */
+/** The user guide and the source code, one line, in Settings. */
 export function ProjectLinks() {
   const { m } = useI18n()
   return (

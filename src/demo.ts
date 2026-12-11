@@ -20,13 +20,12 @@ export const DEMO_DB = 'propario-demo'
 export const DEMO_USER = { id: 'demo', name: 'Ada', isAdmin: false, settings: { people: ['Ada', 'Grace'] } }
 /** Pictures that come with the app for the demo (public/demo). */
 export const DEMO_PICTURE = new RegExp(`^${BASE.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}demo/[a-z0-9-]+\\.svg$`)
-const RESTART = 'propario-demo-restart'
 /** One of the drawings that come with the demo (public/demo). */
 const pic = (name: string) => asset(`demo/${name}.svg`)
 
 export function isDemo(): boolean {
   try {
-    return DEMO_ONLY || sessionStorage.getItem(FLAG) === '1'
+    return sessionStorage.getItem(FLAG) === '1'
   } catch {
     return false
   }
@@ -41,27 +40,27 @@ export function startDemo() {
   location.assign(BASE)
 }
 
-/** Leaves the demo; the next start removes its data (this page still holds it open). On the
- * website, where the demo is all there is, it starts over with the invented comparisons. */
+/** Leaves the demo for the start page; the next start removes its data (this page still holds it
+ * open). */
 export function endDemo() {
   try {
-    if (DEMO_ONLY) sessionStorage.setItem(RESTART, '1')
-    else sessionStorage.removeItem(FLAG)
+    sessionStorage.removeItem(FLAG)
   } catch {
     /* nothing to remove */
   }
   location.assign(BASE)
 }
 
-/** On the website: what "Start over" asked for – the demo's data removed before it opens. */
-export async function restartIfAsked() {
+/** On the website, a link with ?demo (the old demo address points there) opens the demo at once. */
+export function demoAskedFor(): boolean {
+  if (!DEMO_ONLY || !new URLSearchParams(location.search).has('demo')) return false
+  history.replaceState(null, '', BASE)
   try {
-    if (sessionStorage.getItem(RESTART) !== '1') return
-    sessionStorage.removeItem(RESTART)
+    sessionStorage.setItem(FLAG, '1')
   } catch {
-    return
+    return false
   }
-  await Dexie.delete(DEMO_DB).catch(() => {})
+  return true
 }
 
 /** Removes what a demo left in this browser; runs on every start outside the demo. */
@@ -110,7 +109,7 @@ function sideboards(t: T): Change[] {
       'Für die Nische neben dem Fenster: höchstens 180 cm breit, nicht zu tief.',
       'For the niche by the window: at most 180 cm wide, not too deep.',
     ),
-    budget: 900,
+    budget: 400,
     budgetPriority: 'must',
   })
   const pid = project.id
@@ -121,15 +120,9 @@ function sideboards(t: T): Change[] {
   const material = prop('Material', {
     type: 'select',
     order: 3,
-    options: [
-      t('Eiche massiv', 'Solid oak'),
-      t('Nussbaum furniert', 'Walnut veneer'),
-      t('Lack weiß', 'White lacquer'),
-      t('Kiefer', 'Pine'),
-      t('Eiche furniert', 'Oak veneer'),
-    ],
+    options: [t('Nussbaum furniert', 'Walnut veneer'), t('Lack weiß', 'White lacquer'), t('Kiefer', 'Pine'), t('Eiche furniert', 'Oak veneer')],
   })
-  const [oak, walnut, white, pine, veneer] = material.options
+  const [walnut, white, pine, oak] = material.options
   const softClose = prop('Soft-Close', { type: 'boolean', order: 4 })
   const delivery = prop(t('Lieferzeit', 'Delivery'), { type: 'number', unit: t('Wochen', 'weeks'), better: 'lower', order: 5 })
   const properties = [width, height, depth, material, softClose, delivery]
@@ -187,7 +180,7 @@ function sideboards(t: T): Change[] {
         brand: 'Nordhaus',
         model: 'Arvika',
         productType: 'Sideboard',
-        price: 849,
+        price: 329,
         retailer: 'Wohnwerk',
         url: 'https://shop.example/nordhaus-arvika',
         image: pic('sideboard-arvika'),
@@ -195,7 +188,7 @@ function sideboards(t: T): Change[] {
         candidate: 'checked',
         favorite: true,
         votes: { demo: 'like', grace: 'like' },
-        pros: t('Massivholz, leise Türen', 'Solid wood, quiet doors'),
+        pros: t('Schönes Holz, leise Türen', 'Beautiful wood, quiet doors'),
         cons: t('Lieferzeit 4 Wochen', 'Four weeks to deliver'),
         reviews: [
           { id: 'r1', source: 'Stiftung Warentest', about: 'product', value: 1.8, scale: 'grade', count: null, date: days(40), url: '' },
@@ -210,7 +203,7 @@ function sideboards(t: T): Change[] {
         brand: 'Lund & Co',
         model: 'Bo',
         productType: 'Sideboard',
-        price: 1090,
+        price: 499,
         retailer: 'Holzladen',
         url: 'https://shop.example/lund-bo',
         image: pic('sideboard-bo'),
@@ -227,11 +220,11 @@ function sideboards(t: T): Change[] {
         brand: 'Fjell',
         model: 'Kanto',
         productType: 'Sideboard',
-        price: 549,
+        price: 149,
         retailer: 'Wohnwerk',
         url: 'https://shop.example/fjell-kanto',
         image: pic('sideboard-kanto'),
-        // Grace finds it too cheap to trust; Ada has not decided: something is left to swipe.
+        // Grace wants no white one; Ada has not decided: something is left to swipe.
         votes: { grace: 'dislike' },
       },
       [150, 85, 40, white, false, 2],
@@ -242,7 +235,7 @@ function sideboards(t: T): Change[] {
         brand: 'Haller',
         model: 'Mira',
         productType: 'Sideboard',
-        price: 699,
+        price: 199,
         retailer: 'Holzladen',
         url: 'https://shop.example/haller-mira',
         image: pic('sideboard-mira'),
@@ -259,7 +252,7 @@ function sideboards(t: T): Change[] {
         brand: 'Nordhaus',
         model: 'Arvika Low',
         productType: 'Lowboard',
-        price: 899,
+        price: 379,
         retailer: 'Nordhaus Store',
         url: 'https://shop.example/nordhaus-arvika-low',
         image: pic('sideboard-arvika-low'),
@@ -273,13 +266,13 @@ function sideboards(t: T): Change[] {
         brand: 'Studio Verde',
         model: 'Linea',
         productType: 'Sideboard',
-        price: 779,
+        price: 249,
         retailer: 'Wohnwerk',
         url: 'https://shop.example/studio-verde-linea',
         image: pic('sideboard-linea'),
         votes: { demo: 'like', grace: 'like' },
       },
-      [170, 72, 38, veneer, true, null],
+      [170, 72, 38, oak, true, null],
       5,
     ),
   ]
@@ -295,7 +288,7 @@ function headphones(t: T): Change[] {
       'Für Zug und Büro: gute Geräuschunterdrückung, ein langer Akku, leicht genug für den ganzen Tag.',
       'For train and office: good noise cancelling, a long battery, light enough for a whole day.',
     ),
-    budget: 350,
+    budget: 200,
     budgetPriority: 'must',
   })
   const pid = project.id
@@ -342,7 +335,7 @@ function headphones(t: T): Change[] {
       {
         brand: 'Sonora',
         model: 'Aura 4',
-        price: 329,
+        price: 189,
         retailer: 'Klangraum',
         url: 'https://shop.example/sonora-aura-4',
         image: pic('headphones-aura'),
@@ -359,7 +352,7 @@ function headphones(t: T): Change[] {
       {
         brand: 'Kestrel',
         model: 'Q35',
-        price: 279,
+        price: 149,
         retailer: 'Technikhaus',
         url: 'https://shop.example/kestrel-q35',
         image: pic('headphones-kestrel'),
@@ -374,7 +367,7 @@ function headphones(t: T): Change[] {
       {
         brand: 'Ondo',
         model: 'Studio Pro',
-        price: 399,
+        price: 249,
         retailer: 'Klangraum',
         url: 'https://shop.example/ondo-studio-pro',
         image: pic('headphones-ondo'),
@@ -387,7 +380,7 @@ function headphones(t: T): Change[] {
       {
         brand: 'Lumen',
         model: 'Air',
-        price: 149,
+        price: 59,
         retailer: 'Technikhaus',
         url: 'https://shop.example/lumen-air',
         image: pic('headphones-lumen'),
@@ -402,7 +395,7 @@ function headphones(t: T): Change[] {
       {
         brand: 'Halden',
         model: 'H7',
-        price: 349,
+        price: 199,
         retailer: 'Klangraum',
         url: 'https://shop.example/halden-h7',
         image: pic('headphones-halden'),
@@ -425,7 +418,7 @@ function vacuums(t: T): Change[] {
       'Muss unters Sofa passen (9,5 cm) und sich selbst leeren; leise genug für abends.',
       'Has to fit under the sofa (9.5 cm) and empty itself; quiet enough for the evening.',
     ),
-    budget: 700,
+    budget: 400,
     budgetPriority: 'important',
   })
   const pid = project.id
@@ -471,7 +464,7 @@ function vacuums(t: T): Change[] {
       {
         brand: 'Tidy',
         model: 'T9 Max',
-        price: 649,
+        price: 349,
         retailer: 'Haushaltsprofi',
         url: 'https://shop.example/tidy-t9-max',
         image: pic('vacuum-tidy'),
@@ -485,7 +478,7 @@ function vacuums(t: T): Change[] {
       {
         brand: 'Robin',
         model: 'S8',
-        price: 549,
+        price: 299,
         retailer: 'Technikhaus',
         url: 'https://shop.example/robin-s8',
         image: pic('vacuum-robin'),
@@ -498,7 +491,7 @@ function vacuums(t: T): Change[] {
       {
         brand: 'Nimbus',
         model: 'X2 Omni',
-        price: 899,
+        price: 499,
         retailer: 'Haushaltsprofi',
         url: 'https://shop.example/nimbus-x2-omni',
         image: pic('vacuum-nimbus'),
@@ -508,12 +501,12 @@ function vacuums(t: T): Change[] {
       2,
     ),
     product(
-      { brand: 'Pebble', model: 'Lite', price: 249, retailer: 'Technikhaus', url: 'https://shop.example/pebble-lite', image: pic('vacuum-pebble') },
+      { brand: 'Pebble', model: 'Lite', price: 149, retailer: 'Technikhaus', url: 'https://shop.example/pebble-lite', image: pic('vacuum-pebble') },
       [7.8, 2700, 68, false, false],
       3,
     ),
     product(
-      { brand: 'Orbit', model: '30', price: 449, retailer: 'Haushaltsprofi', url: 'https://shop.example/orbit-30', image: pic('vacuum-orbit') },
+      { brand: 'Orbit', model: '30', price: 249, retailer: 'Haushaltsprofi', url: 'https://shop.example/orbit-30', image: pic('vacuum-orbit') },
       [10.3, 5500, 64, true, false],
       4,
     ),

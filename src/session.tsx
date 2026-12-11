@@ -5,7 +5,8 @@ import { AppDB, db, dropCache, openCache, useCache } from './db/db'
 import type { Settings } from './db/types'
 import { applyLocal, pull, setLocalRole, startSync, useTransport } from './sync'
 import { report, setStep } from './diagnostics'
-import { clearDemo, DEMO_DB, DEMO_USER, demoChanges, demoTransport, endDemo, isDemo, restartIfAsked } from './demo'
+import { clearDemo, DEMO_DB, DEMO_USER, demoAskedFor, demoChanges, demoTransport, endDemo, isDemo } from './demo'
+import { DEMO_ONLY } from './site'
 import { releaseOf } from './releases'
 
 export interface SessionUser {
@@ -46,11 +47,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: 'loading' })
 
   const refresh = useCallback(async () => {
-    if (isDemo()) {
+    if (demoAskedFor() || isDemo()) {
       // The demo never asks the server: its own database, its own invented comparison.
       setStep('cache')
       useTransport(demoTransport)
-      await restartIfAsked()
       const demo = new AppDB(DEMO_DB)
       await demo.open()
       useCache(demo)
@@ -66,6 +66,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return
     }
     clearDemo()
+    // The website has no server: signed out is all there is, besides the demo.
+    if (DEMO_ONLY) return setState({ status: 'signed-out', setupNeeded: false })
     setStep('session')
     const s = await api<{ user: SessionUser | null; setupNeeded: boolean; imageFetch: boolean }>('/api/session')
     if (!s.user) {
