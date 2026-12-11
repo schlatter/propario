@@ -244,12 +244,15 @@ function Chat() {
       { rootMargin: '0px 0px -14% 0px' },
     )
     for (const el of document.querySelectorAll('[data-m]')) io.observe(el)
-    // How far one has scrolled through each half: the days and minutes count with it.
+    // How far the messages of each half have come: 0 when its first one appears, 1 when its last
+    // one does, so the days and minutes end exactly with the conversation, however long it is.
     const part = (el: HTMLElement | null) => {
-      if (!el) return 0
-      const r = el.getBoundingClientRect()
-      const h = window.innerHeight
-      return Math.min(1, Math.max(0, (h * 0.1 - r.top) / (r.height - h * (window.innerWidth <= 760 ? 0.75 : 1.2))))
+      const msgs = el?.querySelectorAll<HTMLElement>('[data-m]')
+      if (!msgs?.length) return 0
+      const first = msgs[0].getBoundingClientRect().top
+      const last = msgs[msgs.length - 1].getBoundingClientRect().top
+      const line = window.innerHeight * 0.86
+      return last <= first ? 1 : Math.min(1, Math.max(0, (line - first) / (last - first)))
     }
     let frame = 0
     const onScroll = () => {
@@ -361,15 +364,39 @@ function Steps() {
   const { m } = useI18n()
   const o = m.overview
   const ref = useRef<HTMLOListElement>(null)
-  const seen = useSeen(ref)
+  const [reached, setReached] = useState(still() ? o.steps.length : 0)
+
+  // The stations turn petrol with the scroll, one by one: no faster than the person reads on.
+  useEffect(() => {
+    if (still()) return
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const r = ref.current?.getBoundingClientRect()
+        if (!r) return
+        const h = window.innerHeight
+        const part = Math.min(1, Math.max(0, (h * 0.9 - r.top) / (h * 0.8)))
+        const next = Math.round(part * o.steps.length)
+        setReached((n) => (n === next ? n : next))
+      })
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [o.steps.length])
+
   return (
     <section className="landing-steps" aria-labelledby="landing-steps">
       <h2 id="landing-steps">{o.stepsTitle}</h2>
       <p id="landing-steps-text">{o.stepsText}</p>
       {/* Focusable, because on a phone the row scrolls sideways. */}
-      <ol className={`landing-path${seen ? ' on' : ''}`} ref={ref} tabIndex={0} aria-labelledby="landing-steps-text">
+      <ol className="landing-path" ref={ref} tabIndex={0} aria-labelledby="landing-steps-text">
         {o.steps.map(([title, text], i) => (
-          <li key={title} style={{ '--i': i } as CSSProperties}>
+          <li key={title} className={[i < reached && 'done', i + 1 < reached && 'to'].filter(Boolean).join(' ')}>
             <span className="landing-station" aria-hidden="true">
               <Symbol name={STEP_SYMBOLS[i]} size={26} />
               <b>{i + 1}</b>
