@@ -75,9 +75,8 @@ src/import/    Excel and table import (SheetJS)
 src/pages/     screens; src/pages/project/ holds the table, the details and the tabs
 src/i18n/      en.ts (source) and de.ts – TypeScript enforces complete translations
 src/demo.ts    the demo: invented comparisons that never reach the server
-e2e/           the end-to-end story (Playwright, virtual passkeys, axe), the website's demo, the screenshots
+e2e/           the end-to-end story (Playwright, virtual passkeys, axe), the website, the screenshots
 docs/          user guide, self-hosting, import rules, design guide, pictures
-site/          the website (GitHub Pages)
 ```
 
 Words: the interface says _comparison_, the code says `project` ([GLOSSARY.md](GLOSSARY.md)).
@@ -102,18 +101,20 @@ Words: the interface says _comparison_, the code says `project` ([GLOSSARY.md](G
 npm run verify       # format check, types, unit tests, the whole story in a real browser
 npm test             # unit and integration tests (server logic on in-memory SQLite)
 npm run test:e2e     # builds, starts the production server, runs e2e/ with passkeys and axe
-npm run screenshots  # renews docs/images/ from the demo, light and dark
+npm run screenshots  # renews docs/images/ and public/landing/ from the demo, light and dark
 npm run test:visual:update  # keeps new pictures for the looks test (after npm run build)
-npm run build:demo   # the website's demo: only the demo, for /propario/demo/ (src/site.ts)
+npm run build:site   # the website: the start page and the demo, for /propario/ (src/site.ts)
 ```
 
 The end-to-end server takes a port of its own per checkout (4200–4999), so worktrees can test at
 the same time. If two get the same one (`EADDRINUSE`), choose another: `E2E_PORT=5100 npm run test:e2e`.
 
-The website is `site/` plus that demo: `scripts/build-site.sh <folder>` puts them together, and
-`.github/workflows/pages.yml` publishes them on every change to `main`. The demo build keeps its
-routes after the `#`, takes every file from under its base (`asset()` in `src/site.ts`) and never
-asks a server; `e2e/static-demo.spec.ts` checks exactly that.
+The website is the app itself, built without a server: the start page (`src/pages/Overview.tsx`)
+with the demo instead of the sign-in. `.github/workflows/pages.yml` publishes `dist-site/` on every
+change to `main`. That build keeps its routes after the `#`, takes every file from under its base
+(`asset()` in `src/site.ts`), never asks a server, carries the server's CSP as a `<meta>` and
+forwards the old `/propario/demo/` to the demo (`vite.config.ts`); `e2e/static-demo.spec.ts`
+checks that.
 
 The end-to-end story runs axe on every page in both themes. Look at UI changes at 390 px and at
 desktop width, in light and dark, in English and German; after a visible change, run

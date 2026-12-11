@@ -1,6 +1,6 @@
 node_modules
 dist
-dist-demo
+dist-site
 *.tsbuildinfo
 
 # Runtime data (SQLite database, backups) and personal files – never commit

@@ -5,6 +5,7 @@ import type { DB } from './db.ts'
 import type { Config } from './env.ts'
 import * as ai from './ai.ts'
 import { newToken } from './crypto.ts'
+import { CSP } from './csp.ts'
 import { allow } from './ratelimit.ts'
 import { encodeFacts, fetchProductImage, ImageFetchError } from './product-image.ts'
 import { AccessError, applyChanges, listMembers, readImage, saveImage, requireOwner, setMember, sync, MAX_IMAGE_BYTES } from './store.ts'
@@ -20,20 +21,6 @@ import * as webauthn from './webauthn.ts'
 export const CHANGES_PER_10_MIN = 3000
 
 export type Next = () => void
-
-export const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  // React writes style attributes (column widths, positions); no inline <style> or scripts.
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-].join('; ')
 
 export function securityHeaders(res: ServerResponse, https: boolean, csp = CSP): void {
   if (csp) res.setHeader('Content-Security-Policy', csp)

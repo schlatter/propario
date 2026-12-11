@@ -63,3 +63,16 @@ test('no tab of a comparison makes the page wider than a phone', async ({ browse
   }
   await page.close()
 })
+
+/** Neither is the start page, in either language. */
+test('the start page is no wider than a phone', async ({ browser }) => {
+  for (const locale of ['en-GB', 'de-DE']) {
+    const page = await browser.newPage({ viewport: phone, locale, hasTouch: true, isMobile: true })
+    await page.goto('/')
+    await page.locator('.landing-hero').waitFor()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), locale).toBeLessThanOrEqual(phone.width)
+    await page.close()
+  }
+})

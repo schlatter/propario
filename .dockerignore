@@ -2,7 +2,7 @@
 .github
 node_modules
 dist
-dist-demo
+dist-site
 data
 private
 e2e

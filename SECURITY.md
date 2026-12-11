@@ -35,7 +35,9 @@ switch turns a protection off, development included.
   downloads and passes on themselves; it holds the same technical details only.
 - The demo (`src/demo.ts`) runs entirely in the browser tab, in its own browser database: its
   changes go nowhere, other server calls are refused before they are sent, and its data is
-  removed when it ends.
+  removed when it ends. The website (`npm run build:site`) is that demo with the start page, plain
+  files on GitHub Pages: it asks no server at all, and carries the CSP as a `<meta>`, so without
+  `frame-ancestors` and the other headers – it holds only invented data.
 - When the app breaks or hangs, the browser reports it to the server log (`/api/client-error`):
   a random reference, the start-up step, the version, the page's path without query, the error
   message and stack – no contents of comparisons. One sanitised line per report, at most 20 per

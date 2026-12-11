@@ -1,5 +1,5 @@
 dist
-dist-demo
+dist-site
 node_modules
 package-lock.json
 sbom.cdx.json

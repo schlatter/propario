@@ -1,9 +1,9 @@
-import { mkdirSync, readFileSync } from 'node:fs'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 
 /**
- * The pictures in README.md, docs/ and the website: the built-in demo (invented products only),
- * light and dark. `npm run screenshots` writes them to docs/images/; the normal e2e run skips
+ * The pictures in README.md, docs/ and the start page: the built-in demo (invented products only),
+ * light and dark. `npm run screenshots` writes them to docs/images/ and public/landing/; the normal e2e run skips
  * this file. Run it again after a visible change and commit the pictures that changed.
  */
 test.skip(!process.env.SCREENSHOTS, 'only with npm run screenshots')
@@ -74,66 +74,94 @@ test('phone', async ({ browser }) => {
   await page.close()
 })
 
-// The six steps of the start page ("What Propario can do"): the website shows the same pictures.
-test('steps', async ({ browser }) => {
-  const page = await browser.newPage({ viewport: desktop, deviceScaleFactor: 2, locale: 'en-GB' })
+/**
+ * The first picture of the README and of the start page: the table, and over it a lens like the
+ * logo's, holding the same comparison on the phone as one product to swipe. The README's is in
+ * English (docs/images), the start page's in both languages and smaller (public/landing, JPEG).
+ */
+async function hero(browser: Browser, lang: 'en' | 'de', size: { width: number; height: number }, scale: number, file: (scheme: string) => string) {
+  const de = lang === 'de'
+  const page = await browser.newPage({ viewport: size, deviceScaleFactor: scale, locale: de ? 'de-DE' : 'en-GB' })
   await page.goto('/')
-  const steps = page.locator('.overview-step figure.still')
-  await steps.first().waitFor()
+  await page
+    .getByRole('button', { name: de ? 'Demo ausprobieren' : 'Try the demo' })
+    .first()
+    .click()
+  await page.getByRole('link', { name: de ? /Sideboard/ : /sideboard/ }).click()
+  const products = page.getByRole('tab', { name: de ? /^Produkte/ : /^Products/ })
+  await products.waitFor()
+  const comparison = page.url()
+  const hide = (more = '') => page.addStyleTag({ content: `.demo-bar, .find-ask${more} { display: none !important; }` })
+
+  // The lens: the swipe on a phone, picture and buttons.
+  await page.setViewportSize(phone)
+  await page.goto(comparison.replace(/(\/p\/[^/?#]+)/, '$1/swipe'))
+  await page.locator('.swipe-actions').waitFor()
+  await hide(', .swipe-media-tools, .swipe-dims, .swipe-facts, .swipe-body .row, .swipe-progress, .swipe-hint, .swipe-head, .swipe-page > .crumb')
+  const lens = async () => {
+    const card = (await page.locator('.swipe-card').boundingBox())!
+    const actions = (await page.locator('.swipe-actions').boundingBox())!
+    const pad = 12
+    const clip = { x: card.x - pad, y: card.y - pad, width: card.width + 2 * pad, height: actions.y + actions.height + pad - card.y + pad }
+    return (await page.screenshot({ clip, animations: 'disabled', caret: 'hide' })).toString('base64')
+  }
+  const swipe: Record<string, string> = {}
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     await page.waitForTimeout(300)
-    for (let i = 0; i < (await steps.count()); i++) {
-      await steps.nth(i).screenshot({ path: `${dir}/step-${i + 1}-${scheme}.png`, animations: 'disabled' })
-    }
+    swipe[scheme] = await lens()
   }
-  await page.close()
-})
 
-// The first picture of the README and the website: the table, and over it a lens like the logo's,
-// holding the start page's swipe (one product, three buttons). After "steps", whose picture it uses.
-test('hero', async ({ browser }) => {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 600 }, deviceScaleFactor: 2, locale: 'en-GB' })
-  await demo(page, /Living-room sideboard/)
-  await page.addStyleTag({ content: '.find-ask { display: none !important; }' })
-  await page.getByRole('button', { name: 'Only eligible' }).click()
+  // Under it the table, all six products.
+  await page.setViewportSize(size)
+  await page.goto(comparison)
+  await products.waitFor()
+  await hide()
+  await page.getByRole('button', { name: de ? 'Nur infrage kommende' : 'Only eligible' }).click()
   await page.mouse.move(0, 0)
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
     await page.waitForTimeout(300)
     const table = (await page.screenshot({ animations: 'disabled', caret: 'hide' })).toString('base64')
-    const still = readFileSync(`${dir}/step-4-${scheme}.png`).toString('base64')
     await page.evaluate(
-      async ({ table, still }) => {
+      async ({ table, still, width, height }) => {
         const picture = new Image()
         picture.src = `data:image/png;base64,${still}`
         await picture.decode()
-        // The lens takes the still's own background, so its tile does not show.
-        const canvas = document.createElement('canvas')
-        canvas.width = picture.width
-        canvas.height = picture.height
-        const g = canvas.getContext('2d')!
-        g.drawImage(picture, 0, 0)
-        const [r, gr, bl] = g.getImageData(20, picture.height / 2, 1, 1).data
-        const [cx, cy, R, ring, w] = [930, 290, 200, 14, 34]
-        const size = 2 * R * 0.9
-        const height = size * (picture.height / picture.width)
+        const ring = 14
+        const R = height * 0.36
+        const [cx, cy] = [width * 0.66, height * 0.48]
+        const w = 34
+        // Card and buttons whole inside the ring.
+        const tall = 2 * R * 0.84
+        const wide = tall * (picture.width / picture.height)
         const d = R * Math.SQRT1_2 // the handle starts under the ring, so the two touch
         const hero = document.createElement('div')
         hero.id = 'hero'
         hero.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:hidden'
         hero.innerHTML = `
-          <img src="data:image/png;base64,${table}" alt="" style="display:block;width:1440px;height:600px">
+          <img src="data:image/png;base64,${table}" alt="" style="display:block;width:${width}px;height:${height}px">
           <div style="position:absolute;inset:0;background:color-mix(in srgb, var(--bg) 35%, transparent)"></div>
-          <div style="position:absolute;left:${cx + d}px;top:${cy + d - w / 2}px;width:184px;height:${w}px;border-radius:${w / 2}px;background:var(--accent);transform:rotate(45deg);transform-origin:0 50%;box-shadow:0 14px 26px -10px rgb(0 0 0 / .4)"></div>
-          <div style="position:absolute;left:${cx - R - ring}px;top:${cy - R - ring}px;width:${2 * R}px;height:${2 * R}px;border-radius:50%;border:${ring}px solid var(--brand);background:rgb(${r} ${gr} ${bl}) url(${picture.src}) no-repeat;background-size:${size}px ${height}px;background-position:${R - size / 2}px ${R - height * 0.48}px;box-shadow:0 26px 60px -14px rgb(0 0 0 / .45)"></div>`
+          <div style="position:absolute;left:${cx + d}px;top:${cy + d - w / 2}px;width:${R * 0.9}px;height:${w}px;border-radius:${w / 2}px;background:var(--accent);transform:rotate(45deg);transform-origin:0 50%;box-shadow:0 14px 26px -10px rgb(0 0 0 / .4)"></div>
+          <div style="position:absolute;left:${cx - R - ring}px;top:${cy - R - ring}px;width:${2 * R}px;height:${2 * R}px;border-radius:50%;border:${ring}px solid var(--brand);background:var(--bg) url(${picture.src}) no-repeat;background-size:${wide}px ${tall}px;background-position:center;box-shadow:0 26px 60px -14px rgb(0 0 0 / .45)"></div>`
         document.body.append(hero)
         await Promise.all([...hero.querySelectorAll('img')].map((i) => i.decode()))
       },
-      { table, still },
+      { table, still: swipe[scheme], ...size },
     )
-    await page.locator('#hero').screenshot({ path: `${dir}/hero-${scheme}.png`, animations: 'disabled' })
+    const path = file(scheme)
+    await page
+      .locator('#hero')
+      .screenshot({ path, type: path.endsWith('.jpg') ? 'jpeg' : 'png', quality: path.endsWith('.jpg') ? 82 : undefined, animations: 'disabled' })
     await page.evaluate(() => document.getElementById('hero')?.remove())
   }
   await page.close()
+}
+
+test('hero', async ({ browser }) => {
+  mkdirSync('public/landing', { recursive: true })
+  await hero(browser, 'en', { width: 1440, height: 600 }, 2, (scheme) => `${dir}/hero-${scheme}.png`)
+  for (const lang of ['en', 'de'] as const) {
+    await hero(browser, lang, { width: 1180, height: 600 }, 1.5, (scheme) => `public/landing/hero-${lang}-${scheme}.jpg`)
+  }
 })

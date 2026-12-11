@@ -1,6 +1,7 @@
 /** Talking to the Propario server: same origin, JSON, session cookie. */
 import { debugLog } from './debug'
 import { isDemo } from './demo'
+import { DEMO_ONLY } from './site'
 
 export class ApiError extends Error {
   status: number
@@ -25,8 +26,8 @@ export function setSignedOutHandler(fn: () => void) {
 }
 
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; raw?: Blob; timeoutMs?: number } = {}): Promise<T> {
-  // The demo talks to no server (src/demo.ts): what needs one says so instead.
-  if (isDemo()) throw new ApiError(0, 'demo')
+  // The demo and the website talk to no server (src/demo.ts): what needs one says so instead.
+  if (DEMO_ONLY || isDemo()) throw new ApiError(0, 'demo')
   const headers: Record<string, string> = {}
   let body: BodyInit | undefined
   if (init.raw) {

@@ -5,6 +5,7 @@
  */
 import { factsFromUrl } from './domain/url-facts'
 import { DEMO_PICTURE, isDemo } from './demo'
+import { DEMO_ONLY } from './site'
 import { api } from './api'
 import { takeFacts, updateProduct } from './db/repo'
 import type { Corner, Crop, Drawing, PictureView, Product, ShapePart } from './db/types'
@@ -69,8 +70,8 @@ export function productImage(p: Pick<Product, 'image'> | null | undefined): stri
 
 /** Ask the server for the main image of a product page (or an image URL). */
 export async function fetchRemoteImage(url: string, signal?: AbortSignal): Promise<{ blob: Blob; source: string; facts: ProductFacts }> {
-  // The demo reads no shop pages: it talks to no server (src/demo.ts).
-  if (isDemo()) throw new ImageError('demo')
+  // The demo and the website read no shop pages: they talk to no server (src/demo.ts).
+  if (DEMO_ONLY || isDemo()) throw new ImageError('demo')
   let res: Response
   try {
     res = await fetch(`/api/product-image?url=${encodeURIComponent(url)}`, { signal })
