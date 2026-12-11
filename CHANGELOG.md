@@ -6,9 +6,11 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.35.0 — 2026-12-11
+
 - **A new start page, which is also the website:** the story of a purchase as a chat, before and
-  with Propario, the six steps from the first link to the purchase, then why, what it promises, how to find more, questions and how to start – in
-  English and German. On an instance it holds the sign-in; the website at
+  with Propario, the six steps from the first link to the purchase, then why, what it promises,
+  how to find more, questions and how to start – in English and German. On an instance it holds the sign-in; the website at
   schlatter.github.io/propario is now the app itself with the demo, and the old demo address
   leads there.
 - **The demo's prices are down to earth:** sideboards from €149, headphones and vacuums to match.

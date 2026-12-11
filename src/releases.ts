@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.35.0',
+    notes: {
+      en: [
+        'A new start page, also the website: a purchase as a chat, the six steps, why and questions.',
+        'The demo starts from the website and its prices are down to earth.',
+        'An order that has arrived counts as bought; private sales get no suggested deadlines.',
+        'Import: finished sheets go into the archive, sheets already imported are skipped.',
+      ],
+      de: [
+        'Eine neue Startseite, zugleich die Website: ein Kauf als Chat, die sechs Schritte, Warum und Fragen.',
+        'Die Demo startet auf der Website, ihre Preise sind jetzt bodenständig.',
+        'Eine angekommene Bestellung gilt als gekauft; bei Privatkäufen gibt es keine vorgeschlagenen Fristen.',
+        'Import: fertige Tabellenblätter kommen ins Archiv, schon importierte werden übersprungen.',
+      ],
+    },
+  },
+  {
     version: '0.34.0',
     notes: {
       en: [
