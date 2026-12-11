@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { db, getSettings, saveSettings } from '../db/db'
 import { useI18n } from '../i18n'
 import { notesFor, releaseOf } from '../releases'
@@ -43,8 +43,13 @@ export function WhatsNew() {
     void saveSettings({ seenRelease: release }).catch(() => {})
   }
 
+  // Decided once per page load. Later changes of the cache (the settings arriving from the server,
+  // the write below) must not open the dialog again after it was closed.
+  const decided = useRef(false)
+
   useEffect(() => {
-    if (!state) return
+    if (!state || decided.current) return
+    decided.current = true
     const { settings, here } = state
     if (here === release || (!here && settings.seenRelease === release)) return
     // A new account starts at the current release; notes are for updates only.

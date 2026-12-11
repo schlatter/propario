@@ -6,6 +6,19 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.35.1 — 2026-12-12
+
+- **"What's new" can always be closed:** it is decided once per page load whether it shows, so a
+  change in the cache (settings arriving from the server) can no longer open it again after
+  it was closed.
+- **The swiping on the start page runs again:** the minifier had dropped its timing, so only the
+  first card, Fjell Kanto, was ever shown. It now takes 8 seconds and repeats. A test guards
+  against the same mistake.
+- **Days and minutes end with the conversation:** "Day 23" and "22 minutes" are reached when the
+  last message appears, not before, however long the chat is.
+- **"How you decide" fills in with your scrolling:** the six steps turn petrol one after the
+  other as you scroll on, not all within three seconds.
+
 ## 0.35.0 — 2026-12-11
 
 - **A new start page, which is also the website:** the story of a purchase as a chat, before and
