@@ -28,7 +28,7 @@
 </p>
 
 <p align="center">
-No more spreadsheet chaos and a thousand open tabs. Research, swipe, settle it in duels: in the end you have a decision you all stand behind. You do the research and pick the candidates, the others just swipe left or right, and a few duels settle the rest. It works for anything you compare before buying, from a sideboard to a laptop or a used bike, and AI is completely optional.
+No more spreadsheet chaos and a thousand open tabs. Research, swipe, decide in a duel. You do the research and pick the candidates, the others just swipe left or right, and a few duels settle the rest. It works for anything you compare before buying, from a sideboard to a laptop or a used bike, and AI is completely optional.
 </p>
 
 <picture>
@@ -53,7 +53,8 @@ No more spreadsheet chaos and a thousand open tabs. Research, swipe, settle it i
 - **Sort out quickly.** Swipe: thumb up or down, each person on their own. What nobody likes is sorted out, without a long discussion.
 - **Settle it in duels.** Which is better? A knockout tournament like a World Cup: win every round to take first place. On a phone, AR puts them right into your room.
 - **Decide together.** Your rankings become one joint ranking, and its first place can become your decision. After that, everything you bought stays in one list, with returns and warranty, ready for Homebox if you keep an inventory.
-- **Find more, with your AI if you like.** “Find and ask” searches the web for more products, or hands the comparison to the AI you already use. Any subscription will do. What comes back are products, and you see every change first.
+- **With or without AI.** Everything works without AI. If you like, “Find and ask” hands your
+  comparison and your question to the AI you already use. It only proposes; you decide.
 
 Also: offers from several shops and ratings from tests and reviews on one scale; a table that
 works like a spreadsheet, with filters and queries; Excel, CSV and Markdown import and export;
@@ -64,12 +65,11 @@ dark; backups of everything you can see, pictures included.
 
 |                                                   |  Spreadsheet  | Bookmarks and open tabs | Propario |
 | ------------------------------------------------- | :-----------: | :---------------------: | :------: |
-| Picture, price and dimensions from a shop link    |    by hand    |            –            |    ✓     |
+| Data taken over from your links automatically     |    by hand    |            –            |    ✓     |
 | Every product checked against your requirements   | with formulas |            –            |    ✓     |
 | Sizes to scale: side by side, in 3D, in your room |       –       |            –            |    ✓     |
 | Everyone’s verdict, one joint ranking             |    by hand    |            –            |    ✓     |
-| Finding more products, with or without AI         |       –       |         by hand         |    ✓     |
-| Your data on your own server, encrypted           |    depends    |            –            |    ✓     |
+| Gets you to a decision faster                     |       –       |            –            |    ✓     |
 
 ## Private, safe, yours
 
@@ -107,7 +107,7 @@ backups and updates, read [Self-hosting](docs/self-hosting.md).
 </details>
 <details>
   <summary>Does it compare products or also find them?</summary>
-  <p>Comparing and deciding is the focus. “Find and ask” helps you find more products in shops, price comparisons, second-hand, or with your own AI, and what you find goes straight into your comparison. Propario shows no advertising and has no affiliate links, so nobody earns money from your choice.</p>
+  <p>Comparing and deciding is the focus, and Propario has no product search of its own. “Find and ask” opens searches in shops, price comparisons and second-hand sites in new tabs, or passes your comparison to your own AI. What you like, you add with its link. Propario shows no advertising and has no affiliate links, so nobody earns money from your choice.</p>
 </details>
 <details>
   <summary>Is there a hosted version I can sign up for?</summary>

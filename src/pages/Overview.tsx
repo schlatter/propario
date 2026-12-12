@@ -3,15 +3,17 @@
  * website (src/site.ts, DEMO_ONLY) with the demo and the way to one's own instance, and signed in
  * as "What Propario can do" in the menu. It tells the story as a chat – the usual way to a
  * purchase, then the same with Propario – and then says why, what it promises, how to find more,
- * answers questions and shows how to start. The texts are `overview` in src/i18n; the README tells
+ * answers questions and shows how to start. With Propario the story is
+ * played, not told: a boxing match (./Ring.tsx). The texts are `overview` in src/i18n; the README tells
  * the same story in its words (tests/docs-consistency.test.ts).
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { SOURCE_URL } from '../config'
 import { isDemo, startDemo } from '../demo'
 import { useI18n } from '../i18n'
 import { SYMBOLS, type SymbolName } from '../shared/symbols.ts'
 import { asset } from '../site'
+import { Ring } from './Ring'
 
 const DOCS = [
   `${SOURCE_URL}/blob/main/docs/user-guide.md`,
@@ -226,13 +228,15 @@ function splitTitle(title: string): [string, string] {
   return at < 0 ? [title, ''] : [title.slice(0, at + 2), title.slice(at + 2)]
 }
 
-/** The story: days of messages without Propario, then the same in minutes with it. */
+/**
+ * The story: days of messages without Propario, counted with the scroll, then the same decision in
+ * a boxing match. The question stands above both columns, so that it is read first.
+ */
 function Chat() {
   const { m } = useI18n()
   const o = m.overview
   const before = useRef<HTMLElement>(null)
-  const after = useRef<HTMLElement>(null)
-  const [count, setCount] = useState({ seen: still() ? 99 : 0, day: still() ? 23 : 1, minutes: still() ? 22 : 1 })
+  const [count, setCount] = useState({ seen: still() ? 99 : 0, day: still() ? 23 : 1 })
 
   useEffect(() => {
     if (still() || typeof IntersectionObserver === 'undefined') return
@@ -244,23 +248,26 @@ function Chat() {
       { rootMargin: '0px 0px -14% 0px' },
     )
     for (const el of document.querySelectorAll('[data-m]')) io.observe(el)
-    // How far the messages of each half have come: 0 when its first one appears, 1 when its last
-    // one does, so the days and minutes end exactly with the conversation, however long it is.
-    const part = (el: HTMLElement | null) => {
-      const msgs = el?.querySelectorAll<HTMLElement>('[data-m]')
+    // How far one has read: 0 while the first message is in the lower part of the screen, 1 when
+    // the last one appears, so the days start at the top and end exactly with the conversation.
+    const part = () => {
+      const msgs = before.current?.querySelectorAll<HTMLElement>('[data-m]')
       if (!msgs?.length) return 0
       const first = msgs[0].getBoundingClientRect().top
       const last = msgs[msgs.length - 1].getBoundingClientRect().top
+      const from = window.innerHeight * 0.4
       const line = window.innerHeight * 0.86
-      return last <= first ? 1 : Math.min(1, Math.max(0, (line - first) / (last - first)))
+      // How far to scroll from the one to the other; a tall screen shows them nearly at once.
+      const way = last - first - (line - from)
+      if (way <= 0) return last <= line ? 1 : 0
+      return Math.min(1, Math.max(0, (from - first) / way))
     }
     let frame = 0
     const onScroll = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const day = 1 + Math.round(22 * part(before.current))
-        const minutes = Math.max(1, Math.round(22 * part(after.current)))
-        setCount((c) => (c.day === day && c.minutes === minutes ? c : { ...c, day, minutes }))
+        const day = 1 + Math.round(22 * part())
+        setCount((c) => (c.day === day ? c : { ...c, day }))
       })
     }
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -271,91 +278,54 @@ function Chat() {
     }
   }, [])
 
-  let n = 0
-  const messages = (list: string[][]) =>
-    list.map(([who, text, picture, gap]) => {
-      const i = n++
-      const swipe = !who && text === 'swipe'
-      const cls = ['landing-msg', who === 'Ada' && 'me', !who && !swipe && 'sys', swipe && 'swipe', gap && 'gap', i < count.seen && 'on']
-        .filter(Boolean)
-        .join(' ')
-      return (
-        <div key={i} data-m={i} className={cls}>
-          {swipe ? (
-            <SwipeDeck />
-          ) : (
-            <>
-              {who && <small>{who}</small>}
-              {text}
-              {picture && <img src={asset(`demo/sideboard-${picture}.svg`)} alt="" />}
-            </>
-          )}
-        </div>
-      )
-    })
-
   return (
     <>
-      <section className="landing-chat" ref={before} aria-labelledby="landing-chat">
-        <div className="landing-chat-side">
-          <h2 id="landing-chat">{o.chatTitle}</h2>
-          <div className="landing-count" aria-hidden="true">
-            <small>{o.day}</small>
-            {count.day}
+      <section className="landing-story" aria-labelledby="landing-chat">
+        <div className="landing-question">
+          <div>
+            <h2 id="landing-chat">{o.chatTitle}</h2>
+            <p>{o.chatText}</p>
           </div>
-          <span className="sr-only">{o.day} 23</span>
-          <p>{o.chatText}</p>
+          <svg className="landing-arrow" viewBox="0 0 300 190" aria-hidden="true">
+            <path d="M10 58C70 8 196 6 186 82c-6 48-70 46-58 6 14-42 134-26 110 86M214 152l24 24 18-30" />
+          </svg>
         </div>
-        <div className="landing-msgs">{messages(o.chatBefore)}</div>
+        <section className="landing-chat" ref={before} aria-label={o.chatLabel}>
+          <div className="landing-chat-side">
+            <div className="landing-count" aria-hidden="true">
+              <small>{o.day}</small>
+              {count.day}
+            </div>
+            <span className="sr-only">{o.day} 23</span>
+          </div>
+          <div className="landing-msgs">
+            {o.chatBefore.map(([who, text, picture, gap, chip], i) => {
+              const on = i < count.seen ? ' on' : ''
+              return (
+                <Fragment key={i}>
+                  <div data-m={i} className={`landing-msg${who === 'Ada' ? ' me' : ''}${gap ? ' gap' : ''}${on}`}>
+                    <small>{who}</small>
+                    {text}
+                    {picture && <img src={asset(`demo/sideboard-${picture}.svg`)} alt="" />}
+                  </div>
+                  {/* The clutter around the talk: only decoration. */}
+                  {chip && (
+                    <span className={`landing-chip${on}`} aria-hidden="true">
+                      {chip}
+                    </span>
+                  )}
+                </Fragment>
+              )
+            })}
+          </div>
+        </section>
       </section>
-      <section className="landing-chat turn" ref={after} aria-labelledby="landing-turn">
-        <div className="landing-chat-side">
-          <h2 id="landing-turn">{o.turnTitle}</h2>
-          <div className="landing-count" aria-hidden="true">
-            {count.minutes}
-            <small>{o.minutes}</small>
-          </div>
-          <span className="sr-only">22 {o.minutes}</span>
-          <p>{o.turnText}</p>
-        </div>
-        <div className="landing-msgs">{messages(o.chatAfter)}</div>
+      <section className="landing-turn" aria-labelledby="landing-turn">
+        <h2 id="landing-turn">{o.turnTitle}</h2>
+        <p>{o.turnText}</p>
+        <Ring />
       </section>
     </>
-  )
-}
-
-/** Swiping, shown: Kanto and Bo go left, Arvika right. Only drawn, nothing to press. */
-function SwipeDeck() {
-  const { m, fmt } = useI18n()
-  const cards = [
-    { file: 'kanto', name: 'Fjell Kanto', price: 149 },
-    { file: 'bo', name: 'Lund & Co Bo', price: 499 },
-    { file: 'arvika', name: 'Nordhaus Arvika', price: 329 },
-  ]
-  return (
-    <div className="landing-deck" role="img" aria-label={m.overview.swipeLabel}>
-      <div className="landing-cards">
-        {cards.map((c, i) => (
-          <div key={c.file} className={`landing-card c${i}`}>
-            <img src={asset(`demo/sideboard-${c.file}.svg`)} alt="" />
-            <i className={i === 2 ? 'yes' : 'no'}>
-              <Symbol name="thumbs" size={28} />
-            </i>
-            <b>{c.name}</b>
-            <span>{fmt.money(c.price)}</span>
-          </div>
-        ))}
-        <i className="landing-finger" />
-      </div>
-      <div className="landing-votes">
-        <i className="no">
-          <Symbol name="thumbs" size={26} />
-        </i>
-        <i className="yes">
-          <Symbol name="thumbs" size={26} />
-        </i>
-      </div>
-    </div>
   )
 }
 
@@ -463,43 +433,27 @@ function Why() {
   )
 }
 
-/** "Find and ask", drawn: a search, where it looks, and two products it brings back. */
+/** "With or without AI", drawn: two questions to one's own AI and what it might answer. */
 function FindMore() {
-  const { m, fmt } = useI18n()
+  const { m } = useI18n()
   const o = m.overview
-  const ref = useRef<HTMLDivElement>(null)
-  const seen = useSeen(ref)
   return (
     <section className="landing-ai" aria-labelledby="landing-ai">
       <div>
         <h2 id="landing-ai">{o.aiTitle}</h2>
         <p>{o.aiText}</p>
       </div>
-      <div className={`landing-panel${seen ? ' on' : ''}`} ref={ref} aria-hidden="true">
-        <b className="landing-panel-title">{m.ai.open}</b>
-        <div className="landing-query">
-          <Symbol name="search" size={20} />
-          <span>{o.aiQuery}</span>
-        </div>
-        <div className="landing-sources">
-          {o.aiSources.map((s) => (
-            <span key={s}>{s}</span>
-          ))}
-        </div>
-        {o.aiFound.map(([name, where], i) => (
-          <div key={name} className="landing-found" style={{ '--i': i } as CSSProperties}>
-            <img src={asset(`demo/sideboard-${['linea', 'arvika-low'][i]}.svg`)} alt="" />
-            <span>
-              <b>{name}</b>
-              <small>
-                {fmt.money([249, 379][i])} · {where}
-              </small>
-            </span>
-            <em>{o.aiNew}</em>
-            <span className="btn sm">{o.aiAdd}</span>
-          </div>
+      <div className="landing-panel">
+        <b className="landing-panel-title">{m.ai.tabAi}</b>
+        {o.aiQuestions.map((q) => (
+          <span key={q} className="landing-asked">
+            {q}
+          </span>
         ))}
-        <p className="landing-note">{o.aiNote}</p>
+        <p className="landing-answer">
+          <small>{o.aiWho}</small>
+          {o.aiAnswer}
+        </p>
       </div>
     </section>
   )
