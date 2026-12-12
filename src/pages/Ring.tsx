@@ -24,7 +24,8 @@ const still = () => typeof window.matchMedia !== 'function' || window.matchMedia
 
 const pairOf = (wins: Boxer[]): [Boxer, Boxer] => (wins.length === 0 ? ['arvika', 'kanto'] : wins.length === 1 ? ['linea', 'bo'] : [wins[0], wins[1]])
 
-const picture = (b: Boxer) => asset(`demo/sideboard-${b}.svg`)
+/** Cut out, without the shop's white: they stand on the canvas (scripts/demo-pictures.ts). */
+const picture = (b: Boxer) => asset(`demo/sideboard-${b}-cut.svg`)
 
 function Glove({ back = false }: { back?: boolean }) {
   return (
