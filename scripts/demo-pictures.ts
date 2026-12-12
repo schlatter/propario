@@ -2,7 +2,8 @@
  * Draws the demo's product pictures (public/demo) – invented products, so no photo of anyone's
  * product is shipped: studio shots in vector, on white like the pictures shops show, with
  * materials (grain, lacquer, metal) in gradients, a three-quarter view and a soft floor shadow.
- * Further pictures are dimension drawings, as shops often have them.
+ * Further pictures are dimension drawings, as shops often have them. The start page's boxing ring
+ * gets the sideboards also cut out: no white, no floor, cropped to the furniture.
  *
  *   node scripts/demo-pictures.ts
  *
@@ -18,9 +19,10 @@ let uid = 0
 /** Ids unique within one picture (each SVG is shown on its own, but stays tidy when inlined). */
 const id = (name: string) => `${name}${++uid}`
 
-const svg = (label: string, defs: string, body: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">` +
-  `<defs>${defs}</defs><rect width="${W}" height="${H}" fill="#fff"/>${body}</svg>\n`
+/** On white like a shop's picture; with a viewBox of its own, cut out without the white. */
+const svg = (label: string, defs: string, body: string, cut?: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${cut ?? `0 0 ${W} ${H}`}" role="img" aria-label="${label}">` +
+  `<defs>${defs}</defs>${cut ? '' : `<rect width="${W}" height="${H}" fill="#fff"/>`}${body}</svg>\n`
 
 const lin = (gid: string, stops: [number, string, number?][], x2 = 0, y2 = 1) =>
   `<linearGradient id="${gid}" x1="0" y1="0" x2="${x2}" y2="${y2}">` +
@@ -70,7 +72,7 @@ interface Sideboard {
   handleColor?: string
 }
 
-function sideboard(s: Sideboard): string {
+function sideboard(s: Sideboard, cut = false): string {
   uid = 0
   const scale = 2.3
   const fw = s.width * scale
@@ -119,7 +121,7 @@ function sideboard(s: Sideboard): string {
     ) +
     `<clipPath id="${clip}"><rect x="${x}" y="${y}" width="${fw}" height="${bodyH}"/></clipPath>` +
     shadow.defs
-  const parts: string[] = [shadow.body]
+  const parts: string[] = cut ? [] : [shadow.body]
   const edge = shade(s.wood, -0.38)
 
   // Legs behind the body first (the back right one), then the body, then the front legs.
@@ -189,7 +191,9 @@ function sideboard(s: Sideboard): string {
     parts.push(`<rect x="${x + inset}" y="${doorTop - 6}" width="${fw - inset * 2}" height="5" fill="${shade(s.wood, -0.5)}" opacity="0.7"/>`)
 
   if (s.legs !== 'plinth') parts.push(leg(x + 18), leg(x + fw - 18))
-  return svg(s.file, defs, parts.join(''))
+  // Cut out: from the top's back edge to the floor, a little room for the strokes.
+  const box = [x - 2, y - dy - 2, total + 4, groundY - y + dy + 4].map((n) => Math.round(n)).join(' ')
+  return cut ? svg(`${s.file}-cut`, defs, parts.join(''), box) : svg(s.file, defs, parts.join(''))
 }
 
 /**
@@ -476,6 +480,9 @@ const write = (name: string, content: string) => writeFileSync(`${OUT}/${name}.s
 for (const s of sideboards) write(s.file, sideboard(s))
 for (const p of headphoneModels) write(p.file, headphones(p))
 for (const v of vacuums) write(v.file, vacuum(v))
+// The boxers of the start page's ring (src/pages/Ring.tsx).
+for (const s of sideboards.filter((s) => ['sideboard-arvika', 'sideboard-kanto', 'sideboard-linea', 'sideboard-bo'].includes(s.file)))
+  write(`${s.file}-cut`, sideboard(s, true))
 
 // Dimension drawings: the sideboard from the front and the side, and a vacuum from the side (does it fit under the sofa?).
 const ink = '#2c3336'

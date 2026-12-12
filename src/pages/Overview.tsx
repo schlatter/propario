@@ -7,7 +7,7 @@
  * played, not told: a boxing match (./Ring.tsx). The texts are `overview` in src/i18n; the README tells
  * the same story in its words (tests/docs-consistency.test.ts).
  */
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { SOURCE_URL } from '../config'
 import { isDemo, startDemo } from '../demo'
 import { useI18n } from '../i18n'
@@ -230,7 +230,7 @@ function splitTitle(title: string): [string, string] {
 
 /**
  * The story: days of messages without Propario, counted with the scroll, then the same decision in
- * a boxing match. The question stands above both columns, so that it is read first.
+ * a boxing match. The question sticks with the day beside the messages, so neither is lost.
  */
 function Chat() {
   const { m } = useI18n()
@@ -281,17 +281,13 @@ function Chat() {
   return (
     <>
       <section className="landing-story" aria-labelledby="landing-chat">
-        <div className="landing-question">
-          <div>
-            <h2 id="landing-chat">{o.chatTitle}</h2>
-            <p>{o.chatText}</p>
-          </div>
-          <svg className="landing-arrow" viewBox="0 0 300 190" aria-hidden="true">
-            <path d="M10 58C70 8 196 6 186 82c-6 48-70 46-58 6 14-42 134-26 110 86M214 152l24 24 18-30" />
-          </svg>
-        </div>
         <section className="landing-chat" ref={before} aria-label={o.chatLabel}>
           <div className="landing-chat-side">
+            <h2 id="landing-chat">{o.chatTitle}</h2>
+            <p>{o.chatText}</p>
+            <svg className="landing-arrow" viewBox="0 0 300 190" aria-hidden="true">
+              <path d="M10 58C70 8 196 6 186 82c-6 48-70 46-58 6 14-42 134-26 110 86M214 152l24 24 18-30" />
+            </svg>
             <div className="landing-count" aria-hidden="true">
               <small>{o.day}</small>
               {count.day}
@@ -302,19 +298,20 @@ function Chat() {
             {o.chatBefore.map(([who, text, picture, gap, chip], i) => {
               const on = i < count.seen ? ' on' : ''
               return (
-                <Fragment key={i}>
-                  <div data-m={i} className={`landing-msg${who === 'Ada' ? ' me' : ''}${gap ? ' gap' : ''}${on}`}>
+                <div key={i} className={`landing-line${who === 'Ada' ? ' me' : ''}${gap ? ' gap' : ''}`}>
+                  <div data-m={i} className={`landing-msg${on}`}>
                     <small>{who}</small>
                     {text}
                     {picture && <img src={asset(`demo/sideboard-${picture}.svg`)} alt="" />}
                   </div>
-                  {/* The clutter around the talk: only decoration. */}
+                  {/* The clutter around the talk, beside it: only decoration. */}
                   {chip && (
                     <span className={`landing-chip${on}`} aria-hidden="true">
-                      {chip}
+                      {/* A file name may break after its underscores, not inside a word. */}
+                      {chip.replaceAll('_', '_\u200b')}
                     </span>
                   )}
-                </Fragment>
+                </div>
               )
             })}
           </div>

@@ -36,6 +36,8 @@
   --brand-deep-card-muted: #586466;
   --brand-deep-no: #b8322a;
   --brand-deep-yes: #1f7a80;
+  /* The ring's petrol corner, opposite the amber one; dark text on it, like on amber. */
+  --brand-deep-corner: #5cbcc1;
   --brand-soft: #e1f0f0;
   /* Accent: a fill with dark text on it; --accent-text where amber itself is text. */
   --accent: #f2b33d;
@@ -4504,41 +4506,13 @@ dialog.gallery::backdrop {
   color: var(--muted);
 }
 
-/* The story: the question first, above both columns; then the messages, a mess, and the days that
-   count with the scroll. */
-.landing-question {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
-  gap: 64px;
-  align-items: start;
-  padding-top: 24px;
-}
-.overview .landing-question h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(32px, 4.4vw, 52px);
-  line-height: 1.08;
-  text-wrap: balance;
-}
-.landing-question p {
-  margin-top: 16px;
-  color: var(--muted);
-}
-.landing-arrow {
-  width: 220px;
-  max-width: 100%;
-  margin-top: 4px;
-  overflow: visible;
-  fill: none;
-  stroke: var(--brand);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+/* The story: the question and the days that count with the scroll stick together beside the
+   messages, a mess, with the clutter of the talk stuck beside them. */
 .landing-chat {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
   gap: 64px;
+  padding-top: 24px;
 }
 .landing-chat-side {
   position: sticky;
@@ -4546,14 +4520,41 @@ dialog.gallery::backdrop {
   align-self: start;
   padding-block: 16px;
 }
+.overview .landing-chat-side h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.landing-chat-side p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+/* Hand-drawn, from the question over to the messages: turned so that its tip points at them,
+   reaching into the gap between the columns. */
+.landing-arrow {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  margin: 0 -48px 0 auto;
+  rotate: -60deg;
+  overflow: visible;
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .landing-count {
+  margin-top: 8px;
   font-family: var(--font-display);
   font-weight: 700;
   line-height: 0.9;
   letter-spacing: -0.05em;
   color: var(--brand-text);
   font-variant-numeric: tabular-nums;
-  font-size: clamp(64px, 14vw, 180px);
+  font-size: clamp(64px, 11vw, 150px);
 }
 .landing-count small {
   margin-inline-end: 16px;
@@ -4563,11 +4564,30 @@ dialog.gallery::backdrop {
 .landing-msgs {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  padding-block: 0 48px;
+  gap: 24px;
+  padding-block: 16px 48px;
+}
+/* One message and what lies beside it; Ada's on the right. */
+.landing-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.landing-line.me {
+  flex-direction: row-reverse;
+}
+.landing-line:nth-child(3n) {
+  padding-inline-start: 64px;
+}
+.landing-line.me:nth-child(3n) {
+  padding-inline: 0 40px;
+}
+.landing-line.gap {
+  margin-top: 16px;
 }
 .landing-msg {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 86%;
   margin-inline-start: 8px;
   padding: 10px 16px;
@@ -4591,8 +4611,7 @@ dialog.gallery::backdrop {
   font-size: 13px;
   font-weight: 700;
 }
-.landing-msg.me {
-  align-self: flex-end;
+.landing-line.me .landing-msg {
   margin-inline: 0 8px;
   border-radius: 20px 20px 4px 20px;
   border-color: var(--brand);
@@ -4601,16 +4620,11 @@ dialog.gallery::backdrop {
   rotate: 2deg;
   transform-origin: 100% 100%;
 }
-.landing-msg:nth-child(3n) {
-  margin-inline-start: 64px;
+.landing-line:nth-child(3n) .landing-msg {
   rotate: 1.4deg;
 }
-.landing-msg.me:nth-child(3n) {
-  margin-inline: 0 48px;
+.landing-line.me:nth-child(3n) .landing-msg {
   rotate: -2.2deg;
-}
-.landing-msg.gap {
-  margin-top: 16px;
 }
 .landing-msg img {
   display: block;
@@ -4622,21 +4636,20 @@ dialog.gallery::backdrop {
   border-radius: var(--radius);
 }
 .landing-chip {
-  align-self: center;
+  flex: none;
+  max-width: 40%;
   padding: 6px 12px;
   border: 2px dashed var(--accent);
   border-radius: var(--radius);
   background: var(--accent-soft);
   font-size: 14px;
   font-weight: 600;
-  line-height: 1;
-  rotate: -4deg;
+  line-height: 1.2;
+  rotate: 5deg;
   transition: opacity 0.45s;
 }
-.landing-chip:nth-child(even) {
-  align-self: flex-end;
-  margin-inline-end: 24px;
-  rotate: 5deg;
+.landing-line.me .landing-chip {
+  rotate: -4deg;
 }
 .landing-chip:not(.on) {
   opacity: 0;
@@ -4715,7 +4728,7 @@ dialog.gallery::backdrop {
   display: block;
   height: 14px;
   border-radius: 8px;
-  background: linear-gradient(var(--brand-deep-muted), var(--brand-deep-muted)) left / 100% 100% no-repeat rgb(0 0 0 / 0.35);
+  background: linear-gradient(var(--brand-deep-corner), var(--brand-deep-corner)) left / 100% 100% no-repeat rgb(0 0 0 / 0.35);
   transition: background-size 0.45s ease-out 0.28s;
 }
 .ring-names .side1 i {
@@ -4782,7 +4795,7 @@ dialog.gallery::backdrop {
   object-fit: contain;
 }
 .ring-glove {
-  --leather: var(--brand-deep-muted);
+  --leather: var(--brand-deep-corner);
   position: absolute;
   top: 18%;
   inset-inline-end: -12%;
@@ -4938,17 +4951,24 @@ dialog.gallery::backdrop {
   font-weight: 700;
   color: var(--brand-deep-ink);
 }
+/* Each corner's colour: petrol on the left, amber on the right, as the gloves and the bars. */
 .ring-pick {
+  --corner: var(--brand-deep-corner);
   grid-row: 1;
   justify-content: center;
-  border-color: var(--brand-deep-card);
-  background: var(--brand-deep-card);
-  color: var(--brand-deep-card-ink);
+  border-color: var(--corner);
+  background: var(--corner);
+  color: var(--accent-ink);
+}
+.ring-pick:hover {
+  border-color: var(--corner);
+  filter: brightness(1.08);
 }
 .ring-pick.side0 {
   grid-column: 1;
 }
 .ring-pick.side1 {
+  --corner: var(--accent);
   grid-column: 3;
 }
 .ring-champion {
@@ -4987,9 +5007,7 @@ dialog.gallery::backdrop {
   z-index: 1;
   display: block;
   width: 100%;
-  padding: 24px 16px 48px;
-  border-radius: 16px;
-  background: #fff;
+  padding-bottom: 48px;
 }
 .ring-winner .ring-glove {
   --leather: var(--accent);
@@ -5544,6 +5562,55 @@ dialog.gallery::backdrop {
   border-radius: var(--radius);
 }
 
+/* Too narrow for the question beside the messages: it sticks above them, the day beside it. */
+@media (max-width: 960px) {
+  .landing-chat {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .landing-chat-side {
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 12px;
+    align-items: end;
+    padding-block: 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .overview .landing-chat-side h2 {
+    grid-column: 1 / -1;
+    font-size: clamp(20px, 3.4vw, 28px);
+  }
+  .landing-chat-side p {
+    font-size: 14px;
+  }
+  /* Smaller, between the line and the day, pointing down to the messages. */
+  .landing-arrow {
+    grid-area: 2 / 2;
+    align-self: center;
+    width: 64px;
+    margin: 0;
+    rotate: 8deg;
+    /* As thick as the draft's smaller arrow, about 2 px at this size. */
+    stroke-width: 9;
+  }
+  .landing-count {
+    grid-area: 2 / 3;
+    margin-top: 0;
+    font-size: 48px;
+  }
+  .landing-count small {
+    margin-inline-end: 8px;
+    font-size: 20px;
+  }
+  .landing-msgs {
+    width: min(560px, 100%);
+    margin-inline: auto;
+    padding-block: 16px 32px;
+  }
+}
+
 @media (max-width: 760px) {
   .landing-top {
     min-height: 64px;
@@ -5563,45 +5630,21 @@ dialog.gallery::backdrop {
   .landing-cue {
     margin-top: 20px;
   }
-  .landing-question,
-  .landing-chat {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  .landing-question {
-    padding-top: 24px;
-  }
-  .landing-arrow {
-    width: 110px;
-    margin: 4px auto 12px;
-    rotate: 8deg;
-  }
-  .landing-chat-side {
-    z-index: 3;
-    padding-block: 12px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
-  }
-  .landing-count {
-    font-size: 64px;
-  }
-  .landing-count small {
-    font-size: 28px;
-  }
-  .landing-msgs {
-    padding-block: 16px 32px;
-  }
   .landing-msg {
     font-size: 16px;
   }
-  .landing-msg:nth-child(3n) {
-    margin-inline-start: 20px;
+  .landing-line:nth-child(3n) {
+    padding-inline-start: 16px;
   }
-  .landing-msg.me:nth-child(3n) {
-    margin-inline: 0 16px;
+  .landing-line.me:nth-child(3n) {
+    padding-inline: 0 12px;
   }
   .landing-msg img {
-    width: 170px;
+    width: 150px;
+  }
+  .landing-chip {
+    padding: 4px 8px;
+    font-size: 13px;
   }
   .landing-turn {
     padding-block: 24px 32px;
