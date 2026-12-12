@@ -4531,8 +4531,21 @@ dialog.gallery::backdrop {
   margin-top: 8px;
   color: var(--muted);
 }
+/* Hand-drawn, from the question down to the messages. */
+.landing-arrow {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .landing-count {
-  margin-top: 16px;
+  margin-top: 8px;
   font-family: var(--font-display);
   font-weight: 700;
   line-height: 0.9;
@@ -5556,7 +5569,7 @@ dialog.gallery::backdrop {
   .landing-chat-side {
     z-index: 3;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: 12px;
     align-items: end;
     padding-block: 12px;
@@ -5570,8 +5583,18 @@ dialog.gallery::backdrop {
   .landing-chat-side p {
     font-size: 14px;
   }
-  .landing-count {
+  /* Smaller, between the line and the day, pointing down to the messages. */
+  .landing-arrow {
     grid-area: 2 / 2;
+    align-self: center;
+    width: 64px;
+    margin: 0;
+    rotate: 8deg;
+    /* As thick as the draft's smaller arrow, about 2 px at this size. */
+    stroke-width: 9;
+  }
+  .landing-count {
+    grid-area: 2 / 3;
     margin-top: 0;
     font-size: 48px;
   }

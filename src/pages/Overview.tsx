@@ -285,6 +285,9 @@ function Chat() {
           <div className="landing-chat-side">
             <h2 id="landing-chat">{o.chatTitle}</h2>
             <p>{o.chatText}</p>
+            <svg className="landing-arrow" viewBox="0 0 300 190" aria-hidden="true">
+              <path d="M10 58C70 8 196 6 186 82c-6 48-70 46-58 6 14-42 134-26 110 86M214 152l24 24 18-30" />
+            </svg>
             <div className="landing-count" aria-hidden="true">
               <small>{o.day}</small>
               {count.day}
