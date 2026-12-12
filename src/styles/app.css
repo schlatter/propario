@@ -4531,12 +4531,14 @@ dialog.gallery::backdrop {
   margin-top: 8px;
   color: var(--muted);
 }
-/* Hand-drawn, from the question down to the messages. */
+/* Hand-drawn, from the question over to the messages: turned so that its tip points at them,
+   reaching into the gap between the columns. */
 .landing-arrow {
   display: block;
   width: 220px;
   max-width: 100%;
-  margin-top: 4px;
+  margin: 0 -48px 0 auto;
+  rotate: -60deg;
   overflow: visible;
   fill: none;
   stroke: var(--brand);
