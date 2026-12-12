@@ -4459,7 +4459,7 @@ dialog.gallery::backdrop {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding-block: 64px 40px;
+  padding-block: 48px 0;
 }
 .landing-hero h1 {
   font-family: var(--font-display);
@@ -4498,13 +4498,43 @@ dialog.gallery::backdrop {
   text-align: left;
 }
 .landing-cue {
-  margin-top: 64px;
+  margin-top: 24px;
   font-size: 14px;
   font-weight: 600;
   color: var(--muted);
 }
 
-/* The chat: the words stay while the messages pass; days, then minutes, count with the scroll. */
+/* The story: the question first, above both columns; then the messages, a mess, and the days that
+   count with the scroll. */
+.landing-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  gap: 64px;
+  align-items: start;
+  padding-top: 24px;
+}
+.overview .landing-question h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.4vw, 52px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.landing-question p {
+  margin-top: 16px;
+  color: var(--muted);
+}
+.landing-arrow {
+  width: 220px;
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .landing-chat {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
@@ -4514,22 +4544,9 @@ dialog.gallery::backdrop {
   position: sticky;
   top: 0;
   align-self: start;
-  min-height: min(100vh, 720px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding-block: 40px;
-}
-.landing-chat-side h2 {
-  margin: 0;
-  font-size: clamp(28px, 3.4vw, 36px);
-}
-.landing-chat-side p {
-  margin-top: 16px;
-  color: var(--muted);
+  padding-block: 16px;
 }
 .landing-count {
-  margin-top: 32px;
   font-family: var(--font-display);
   font-weight: 700;
   line-height: 0.9;
@@ -4539,28 +4556,27 @@ dialog.gallery::backdrop {
   font-size: clamp(64px, 14vw, 180px);
 }
 .landing-count small {
-  margin-inline: 0 16px;
+  margin-inline-end: 16px;
   letter-spacing: -0.02em;
   font-size: clamp(28px, 4vw, 48px);
-}
-.turn .landing-count small {
-  margin-inline: 16px 0;
 }
 .landing-msgs {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
-  padding-block: 64px 80px;
+  gap: 16px;
+  padding-block: 0 48px;
 }
 .landing-msg {
-  max-width: 88%;
-  padding: 12px 20px;
+  max-width: 86%;
+  margin-inline-start: 8px;
+  padding: 10px 16px;
   border-radius: 20px 20px 20px 4px;
   background: var(--surface);
   border: 1px solid var(--line);
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1.4;
+  rotate: -1.6deg;
   transform-origin: 0 100%;
   transition:
     opacity 0.45s,
@@ -4577,372 +4593,444 @@ dialog.gallery::backdrop {
 }
 .landing-msg.me {
   align-self: flex-end;
+  margin-inline: 0 8px;
   border-radius: 20px 20px 4px 20px;
   border-color: var(--brand);
   background: var(--brand);
   color: var(--brand-ink);
+  rotate: 2deg;
   transform-origin: 100% 100%;
 }
+.landing-msg:nth-child(3n) {
+  margin-inline-start: 64px;
+  rotate: 1.4deg;
+}
+.landing-msg.me:nth-child(3n) {
+  margin-inline: 0 48px;
+  rotate: -2.2deg;
+}
 .landing-msg.gap {
-  margin-top: 80px;
+  margin-top: 16px;
 }
 .landing-msg img {
   display: block;
-  width: 280px;
+  width: 220px;
   max-width: 100%;
-  margin-top: 10px;
+  margin-top: 6px;
   padding: 12px;
   background: #fff;
   border-radius: var(--radius);
 }
-.turn {
-  background: var(--brand-deep);
-  color: var(--brand-deep-ink);
-}
-.turn .landing-count {
-  color: var(--accent);
-}
-.turn .landing-chat-side p {
-  color: var(--brand-deep-muted);
-}
-.turn .landing-msg {
-  background: var(--brand-deep-card);
-  color: var(--brand-deep-card-ink);
-  border-color: var(--brand-deep-card);
-}
-.turn .landing-msg.me {
-  background: var(--brand-deep-muted);
-  color: var(--brand-deep-card-ink);
-  border-color: var(--brand-deep-muted);
-}
-.turn .landing-msg.sys {
-  background: none;
-  color: var(--brand-deep-ink);
-  border: 2px solid var(--accent);
-  border-radius: var(--radius);
-  font-weight: 600;
-}
-.landing-msg.swipe {
+.landing-chip {
   align-self: center;
-  padding: 24px 0 8px;
-  background: none;
-  border: 0;
+  padding: 6px 12px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  rotate: -4deg;
+  transition: opacity 0.45s;
+}
+.landing-chip:nth-child(even) {
+  align-self: flex-end;
+  margin-inline-end: 24px;
+  rotate: 5deg;
+}
+.landing-chip:not(.on) {
+  opacity: 0;
 }
 
-/* Swiping, drawn: two cards go left, one leans right; the buttons answer. 8 s, then again. */
-.landing-deck {
-  width: 300px;
-  max-width: 100%;
+/* The same decision with Propario: a boxing match on the deep petrol band. */
+.landing-turn {
+  padding-block: 40px;
+  background: var(--brand-deep);
+  color: var(--brand-deep-ink);
+  text-align: center;
 }
-.landing-cards {
+.overview .landing-turn > h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4.4vw, 52px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.landing-turn > p {
+  margin-top: 8px;
+  color: var(--brand-deep-muted);
+}
+/* The focus colour is as dark as the band. */
+.landing-turn :focus-visible {
+  outline-color: var(--brand-deep-ink);
+}
+.ring {
   position: relative;
-  height: 286px;
+  max-width: 900px;
+  margin: 20px auto 0;
 }
-.landing-cards::before,
-.landing-cards::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--brand-deep-card) 70%, var(--brand-deep));
-  transform: translateY(14px) scale(0.94);
-}
-.landing-cards::after {
-  z-index: -1;
-  background: color-mix(in srgb, var(--brand-deep-card) 45%, var(--brand-deep));
-  transform: translateY(28px) scale(0.88);
-}
-.landing-card {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 20px;
-  border-radius: 16px;
-  background: var(--brand-deep-card);
-  color: var(--brand-deep-card-ink);
-  box-shadow: 0 10px 28px rgb(0 16 18 / 0.35);
-  transform-origin: 50% 120%;
-  animation-duration: 8s;
-  animation-iteration-count: infinite;
-  animation-fill-mode: both;
-}
-.landing-card img {
-  position: absolute;
-  inset: 24px 24px auto;
-  width: calc(100% - 48px);
-  height: 150px;
-  object-fit: contain;
-}
-.landing-card b {
+.ring-round {
   font-family: var(--font-display);
   font-size: 20px;
+  font-weight: 700;
 }
-.landing-card span {
-  color: var(--brand-deep-card-muted);
-}
-.landing-card i {
-  position: absolute;
-  top: 16px;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  color: var(--brand-deep-card);
-  opacity: 0;
-  animation-duration: 8s;
-  animation-iteration-count: infinite;
-  animation-fill-mode: both;
-}
-.landing-card i.no {
-  right: 16px;
-  background: var(--brand-deep-no);
-}
-.landing-card i.yes {
-  left: 16px;
-  background: var(--brand-deep-yes);
-}
-.landing-card i.no svg,
-.landing-votes .no svg {
-  transform: rotate(180deg);
-}
-.landing-card.c0 {
-  z-index: 3;
-  animation-name: landing-swipe-a;
-}
-.landing-card.c1 {
-  z-index: 2;
-  animation-name: landing-swipe-b;
-}
-.landing-card.c2 {
-  animation-name: landing-swipe-c;
-}
-.landing-card.c0 i {
-  animation-name: landing-mark-a;
-}
-.landing-card.c1 i {
-  animation-name: landing-mark-b;
-}
-.landing-card.c2 i {
-  animation-name: landing-mark-c;
-}
-.landing-finger {
-  position: absolute;
+.ring-names {
+  position: relative;
   z-index: 5;
-  left: calc(50% - 16px);
-  top: 50%;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 4px solid var(--brand-deep-yes);
-  opacity: 0;
-  animation: landing-finger 8s infinite both;
-}
-.landing-votes {
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-  margin-top: 40px;
-}
-.landing-votes i {
   display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+  margin-top: 12px;
+  text-align: start;
+}
+.ring-names > div {
+  grid-row: 1;
+}
+.ring-names .side0 {
+  grid-column: 1;
+}
+.ring-names .side1 {
+  grid-column: 3;
+  text-align: end;
+}
+.ring-names b {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: clamp(15px, 2.4vw, 22px);
+  line-height: 1.15;
+}
+.ring-names > span {
+  grid-area: 1 / 2;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--brand-deep-card);
+  color: var(--brand-deep-card-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+/* The strength bar: a gradient that shrinks towards its own corner. */
+.ring-names i {
+  display: block;
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(var(--brand-deep-muted), var(--brand-deep-muted)) left / 100% 100% no-repeat rgb(0 0 0 / 0.35);
+  transition: background-size 0.45s ease-out 0.28s;
+}
+.ring-names .side1 i {
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-position: right;
+}
+.ring-names i.out {
+  background-size: 0 100%;
+}
+.ring-floor {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: 300px;
+  margin-top: 8px;
+  padding: 0 6% 24px;
+}
+.ring-ropes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ring-ropes path {
+  fill: none;
+  stroke-width: 5;
+  vector-effect: non-scaling-stroke;
+}
+.ring-ropes .canvas {
+  fill: var(--brand-deep-muted);
+}
+.ring-ropes .rope {
+  stroke: var(--brand-deep-ink);
+}
+.ring-ropes .rope.mid {
+  stroke: var(--brand-deep-muted);
+}
+.ring-ropes .post {
+  stroke: var(--brand-deep-ink);
+  stroke-width: 12;
+}
+.ring-boxer {
+  --toward: 1;
+  position: relative;
+  width: 36%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  animation: ring-bob 0.62s ease-in-out infinite alternate;
+}
+.ring-boxer.side1 {
+  --toward: -1;
+  animation-delay: -0.31s;
+}
+.ring-boxer img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+}
+.ring-glove {
+  --leather: var(--brand-deep-muted);
+  position: absolute;
+  top: 18%;
+  inset-inline-end: -12%;
+  z-index: 2;
+  width: 29%;
+}
+.ring-glove.back {
+  top: -12%;
+  inset-inline-end: 14%;
+  z-index: 0;
+  width: 25%;
+}
+.side1 .ring-glove {
+  --leather: var(--accent);
+  inset-inline: -12% auto;
+  transform: scaleX(-1);
+}
+.side1 .ring-glove.back {
+  inset-inline-start: 14%;
+}
+.ring-glove path {
+  stroke: var(--brand-deep);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ring-glove .cuff {
+  fill: var(--brand-deep-card);
+}
+.ring-glove .leather {
+  fill: var(--leather);
+}
+.ring-glove .shine {
+  fill: var(--leather);
+  filter: brightness(1.12);
+}
+.ring-glove .lace {
+  fill: none;
+}
+.ring-boxer.hits {
+  z-index: 3;
+  animation: ring-lunge 0.62s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.ring-boxer.down {
+  animation: ring-down 1s cubic-bezier(0.2, 0.7, 0.4, 1) 0.28s both;
+}
+.ring-boxer.down .ring-glove {
+  display: none;
+}
+.ring-floor.hit {
+  animation: ring-shake 0.42s 0.28s;
+}
+.ring-bang {
+  position: absolute;
+  top: 8%;
+  left: 56%;
+  z-index: 4;
+  padding: 16px 20px;
   border-radius: 50%;
-  border: 2px solid var(--brand-deep-muted);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 52px);
+  line-height: 1;
+  translate: -50% 0;
+  rotate: -8deg;
+  animation: ring-bang 1.15s 0.26s both;
+}
+.ring-bang.side1 {
+  left: 44%;
+}
+@keyframes ring-bob {
+  from {
+    transform: rotate(calc(var(--toward) * -0.8deg));
+  }
+  to {
+    transform: translateY(-10px) rotate(calc(var(--toward) * 1.4deg));
+  }
+}
+@keyframes ring-lunge {
+  28% {
+    transform: translateX(calc(var(--toward) * -24px)) rotate(calc(var(--toward) * -7deg));
+  }
+  48% {
+    transform: translateX(calc(var(--toward) * min(240px, 26vw))) rotate(calc(var(--toward) * 7deg));
+  }
+}
+@keyframes ring-down {
+  35% {
+    transform: translate(calc(var(--toward) * -10px), -40px) rotate(calc(var(--toward) * -80deg));
+  }
+  65%,
+  100% {
+    transform: rotate(calc(var(--toward) * -187deg));
+  }
+}
+@keyframes ring-shake {
+  20% {
+    transform: translate(-10px, 5px);
+  }
+  40% {
+    transform: translate(8px, -6px);
+  }
+  60% {
+    transform: translate(-5px, 3px);
+  }
+}
+@keyframes ring-bang {
+  0% {
+    opacity: 0;
+    scale: 0.2;
+  }
+  30%,
+  85% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.ring-apron {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  margin-top: 12px;
+}
+.ring-apron table {
+  grid-area: 1 / 2;
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ring-apron th {
+  padding: 4px 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--brand-deep-muted);
+}
+.ring-apron td {
+  width: 36%;
+  color: var(--brand-deep-muted);
+}
+.ring-apron td:first-child {
+  text-align: end;
+}
+.ring-apron td:last-child {
+  text-align: start;
+}
+.ring-apron td.best {
+  font-size: 20px;
+  font-weight: 700;
   color: var(--brand-deep-ink);
 }
-.landing-votes .no {
-  animation: landing-vote-no 8s infinite both;
+.ring-pick {
+  grid-row: 1;
+  justify-content: center;
+  border-color: var(--brand-deep-card);
+  background: var(--brand-deep-card);
+  color: var(--brand-deep-card-ink);
 }
-.landing-votes .yes {
-  animation: landing-vote-yes 8s infinite both;
+.ring-pick.side0 {
+  grid-column: 1;
 }
-.landing-msg:not(.on) .landing-deck * {
-  animation-play-state: paused;
+.ring-pick.side1 {
+  grid-column: 3;
 }
-@keyframes landing-swipe-a {
-  0%,
-  10% {
-    transform: none;
-    opacity: 1;
-  }
-  22% {
-    transform: translateX(-26%) rotate(-9deg);
-    opacity: 1;
-  }
-  32%,
-  100% {
-    transform: translateX(-90%) rotate(-24deg);
-    opacity: 0;
-  }
+.ring-champion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  padding-block: 24px;
 }
-@keyframes landing-swipe-b {
-  0%,
-  40% {
-    transform: none;
-    opacity: 1;
-  }
-  52% {
-    transform: translateX(-26%) rotate(-9deg);
-    opacity: 1;
-  }
-  62%,
-  100% {
-    transform: translateX(-90%) rotate(-24deg);
-    opacity: 0;
-  }
+.ring-champion h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.4vw, 52px);
+  line-height: 1.08;
+  text-wrap: balance;
 }
-@keyframes landing-swipe-c {
-  0%,
-  72% {
-    transform: none;
-  }
-  88%,
-  100% {
-    transform: translateX(4%) rotate(3deg);
-  }
+.ring-champion p {
+  margin: 16px 0 24px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
 }
-@keyframes landing-mark-a {
-  0%,
-  12% {
-    opacity: 0;
-  }
-  20%,
-  31% {
-    opacity: 1;
-  }
-  32%,
-  100% {
-    opacity: 0;
-  }
+.ring-champion .btn {
+  border-color: var(--brand-deep-card);
+  background: var(--brand-deep-card);
+  color: var(--brand-deep-card-ink);
 }
-@keyframes landing-mark-b {
-  0%,
-  42% {
-    opacity: 0;
-  }
-  50%,
-  61% {
-    opacity: 1;
-  }
-  62%,
-  100% {
-    opacity: 0;
+.ring-winner {
+  position: relative;
+  padding: 48px 9% 0;
+}
+.ring-winner img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  padding: 24px 16px 48px;
+  border-radius: 16px;
+  background: #fff;
+}
+.ring-winner .ring-glove {
+  --leather: var(--accent);
+  top: 0;
+  inset-inline: 2% auto;
+  width: 22%;
+  transform: rotate(-70deg);
+  animation: ring-cheer 0.45s ease-in-out infinite alternate;
+}
+.ring-winner .ring-glove ~ .ring-glove {
+  inset-inline: auto 2%;
+  transform: scaleX(-1) rotate(-70deg);
+}
+@keyframes ring-cheer {
+  to {
+    translate: 0 -18px;
   }
 }
-@keyframes landing-mark-c {
-  0%,
-  74% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  86% {
-    opacity: 1;
-    transform: scale(1.3);
-  }
-  94%,
-  100% {
-    opacity: 1;
-    transform: none;
-  }
+.ring-belt {
+  position: absolute;
+  inset-inline: 6%;
+  bottom: -12px;
+  z-index: 2;
+  width: 88%;
 }
-@keyframes landing-finger {
-  0%,
-  4% {
-    opacity: 0;
-    transform: none;
-  }
-  10% {
-    opacity: 1;
-    transform: none;
-  }
-  28% {
-    opacity: 1;
-    transform: translateX(-120px);
-  }
-  32% {
-    opacity: 0;
-    transform: translateX(-140px);
-  }
-  34% {
-    opacity: 0;
-    transform: none;
-  }
-  40% {
-    opacity: 1;
-    transform: none;
-  }
-  58% {
-    opacity: 1;
-    transform: translateX(-120px);
-  }
-  62% {
-    opacity: 0;
-    transform: translateX(-140px);
-  }
-  64% {
-    opacity: 0;
-    transform: none;
-  }
-  72% {
-    opacity: 1;
-    transform: none;
-  }
-  88% {
-    opacity: 1;
-    transform: translateX(50px);
-  }
-  96%,
-  100% {
-    opacity: 0;
-    transform: translateX(50px);
-  }
+.ring-belt .strap {
+  fill: var(--accent-ink);
 }
-@keyframes landing-vote-no {
-  0%,
-  14%,
-  30%,
-  44%,
-  60%,
-  100% {
-    background: transparent;
-    border-color: var(--brand-deep-muted);
-    transform: none;
-  }
-  20%,
-  26%,
-  50%,
-  56% {
-    background: var(--brand-deep-no);
-    border-color: var(--brand-deep-no);
-    transform: scale(1.15);
-  }
+.ring-belt .plate {
+  fill: var(--accent);
 }
-@keyframes landing-vote-yes {
-  0%,
-  76% {
-    background: transparent;
-    border-color: var(--brand-deep-muted);
-    color: var(--brand-deep-ink);
-    transform: none;
-  }
-  88% {
-    background: var(--brand-deep-card);
-    border-color: var(--brand-deep-card);
-    color: var(--brand-deep);
-    transform: scale(1.2);
-  }
-  100% {
-    background: var(--brand-deep-card);
-    border-color: var(--brand-deep-card);
-    color: var(--brand-deep);
-    transform: none;
-  }
+.ring-belt .rim {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 3;
+}
+.ring-belt text {
+  fill: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 700;
 }
 
 /* The screenshot beside a few words; light or dark like the app. */
@@ -5240,6 +5328,9 @@ dialog.gallery::backdrop {
   font-size: clamp(28px, 3.4vw, 36px);
 }
 .landing-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 24px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -5252,85 +5343,25 @@ dialog.gallery::backdrop {
   font-family: var(--font-display);
   font-size: 20px;
 }
-.landing-query {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 12px 16px;
+.landing-asked {
+  align-self: flex-start;
+  padding: 8px 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--muted);
-}
-.landing-query span {
-  min-width: 0;
-}
-.landing-sources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 20px;
-}
-.landing-sources span {
-  padding: 6px 12px;
   border-radius: 999px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.landing-answer {
+  align-self: stretch;
+  padding: 12px 16px;
+  border-radius: var(--radius);
   background: var(--brand-soft);
-  color: var(--brand-text);
   font-size: 14px;
-  font-weight: 600;
 }
-.landing-found {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto auto;
-  gap: 12px;
-  align-items: center;
-  padding-block: 12px;
-  border-top: 1px solid var(--line);
-}
-.landing-found img {
-  width: 76px;
-  height: 52px;
-  padding: 4px;
-  object-fit: contain;
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px var(--line);
-}
-.landing-found b {
+.landing-answer small {
   display: block;
-}
-.landing-found small {
-  color: var(--muted);
-  font-size: 14px;
-}
-.landing-found em {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-style: normal;
-  font-size: 13px;
   font-weight: 700;
-}
-.landing-panel:not(.on) .landing-found {
-  opacity: 0;
-}
-.landing-panel.on .landing-found {
-  animation: landing-in 0.5s calc(0.3s + var(--i) * 0.35s) both;
-}
-@keyframes landing-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.landing-note {
-  margin-top: 12px !important;
-  font-size: 14px;
-  color: var(--muted);
+  color: var(--brand-text);
 }
 
 .landing-faq {
@@ -5490,7 +5521,7 @@ dialog.gallery::backdrop {
   top: 52px;
 }
 
-/* Where nothing should move: every part in its final state, the swipe as one card leaning right. */
+/* Where nothing should move: every part in its final state. */
 @media (prefers-reduced-motion: reduce) {
   .overview *,
   .overview *::before,
@@ -5499,26 +5530,15 @@ dialog.gallery::backdrop {
     transition: none !important;
   }
   .landing-msg:not(.on),
-  .landing-why-scroll:not(.on) .landing-yes,
-  .landing-panel:not(.on) .landing-found {
+  .landing-chip:not(.on),
+  .landing-why-scroll:not(.on) .landing-yes {
     opacity: 1;
     transform: none;
-  }
-  .landing-card.c0,
-  .landing-card.c1,
-  .landing-finger {
-    opacity: 0;
-  }
-  .landing-card.c2 {
-    transform: translateX(4%) rotate(3deg);
-  }
-  .landing-card.c2 i {
-    opacity: 1;
   }
 }
 
 /* Signed in, the page sits in the app's frame: its bands get corners. */
-.overview:not(.landing) .turn,
+.overview:not(.landing) .landing-turn,
 .overview:not(.landing) .landing-trust {
   padding-inline: var(--gutter);
   border-radius: var(--radius);
@@ -5541,55 +5561,81 @@ dialog.gallery::backdrop {
     flex: 1 1 auto;
   }
   .landing-cue {
-    margin-top: 40px;
+    margin-top: 20px;
   }
+  .landing-question,
   .landing-chat {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
+  .landing-question {
+    padding-top: 24px;
+  }
+  .landing-arrow {
+    width: 110px;
+    margin: 4px auto 12px;
+    rotate: 8deg;
+  }
   .landing-chat-side {
     z-index: 3;
-    min-height: 0;
-    padding-block: 16px 12px;
+    padding-block: 12px;
     background: var(--bg);
     border-bottom: 1px solid var(--line);
   }
-  .turn .landing-chat-side {
-    background: var(--brand-deep);
-  }
-  .landing-chat-side h2 {
-    font-size: 28px;
-  }
-  .landing-chat-side p {
-    display: none;
-  }
   .landing-count {
-    margin-top: 8px;
     font-size: 64px;
   }
   .landing-count small {
     font-size: 28px;
   }
   .landing-msgs {
-    padding-block: 24px 48px;
+    padding-block: 16px 32px;
   }
   .landing-msg {
-    font-size: 18px;
+    font-size: 16px;
   }
-  .landing-msg.gap {
-    margin-top: 40px;
+  .landing-msg:nth-child(3n) {
+    margin-inline-start: 20px;
+  }
+  .landing-msg.me:nth-child(3n) {
+    margin-inline: 0 16px;
   }
   .landing-msg img {
-    width: 210px;
+    width: 170px;
   }
-  .landing-deck {
-    width: 240px;
+  .landing-turn {
+    padding-block: 24px 32px;
   }
-  .landing-cards {
-    height: 240px;
+  .ring-floor {
+    height: 210px;
   }
-  .landing-card img {
-    height: 116px;
+  .ring-glove.back {
+    display: none;
+  }
+  .ring-bang {
+    top: 4px;
+    padding: 10px 12px;
+  }
+  .ring-apron {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ring-apron table {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .ring-pick {
+    grid-row: 2;
+    white-space: normal;
+  }
+  .ring-pick.side1 {
+    grid-column: 2;
+  }
+  .ring-champion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ring-winner {
+    width: min(320px, 100%);
+    margin-inline: auto;
   }
   .landing-beside,
   .landing-ai,
@@ -5704,16 +5750,6 @@ dialog.gallery::backdrop {
   }
   .landing-panel {
     padding: 16px;
-  }
-  .landing-found {
-    grid-template-columns: 56px minmax(0, 1fr) auto;
-  }
-  .landing-found img {
-    width: 56px;
-    height: 40px;
-  }
-  .landing-found .btn {
-    display: none;
   }
   .landing-docs {
     grid-template-columns: minmax(0, 1fr);
