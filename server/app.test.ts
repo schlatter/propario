@@ -97,6 +97,21 @@ describe('requests', () => {
     expect((await api('/api/sync', { headers: { cookie: 'propario=forged' } })).status).toBe(401)
   })
 
+  it("read only Propario's own cookie; another site's cookie on the same host changes nothing", async () => {
+    const id = newId()
+    createUser(db, { id, name: 'Ada', isAdmin: true })
+    const token = createSession(db, id)
+    // Cookie values need not be URI-encoded: a stray % in someone else's cookie must not break Propario.
+    for (const cookie of [`other=50%_off; propario=${token}`, `propario=${token}; other=%`]) {
+      expect((await api('/api/sync', { headers: { cookie } })).status, cookie).toBe(200)
+    }
+    // A malformed session cookie is no session, not an error.
+    expect((await api('/api/sync', { headers: { cookie: 'propario=%E0%A4%A' } })).status).toBe(401)
+    // Sent twice, the first one counts.
+    expect((await api('/api/sync', { headers: { cookie: `propario=${token}; propario=forged` } })).status).toBe(200)
+    expect((await api('/api/sync', { headers: { cookie: `propario=forged; propario=${token}` } })).status).toBe(401)
+  })
+
   it('show no internals on errors', async () => {
     const id = newId()
     createUser(db, { id, name: 'Ada', isAdmin: true })

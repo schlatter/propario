@@ -11,6 +11,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.36.0',
+    notes: {
+      en: [
+        'The start page now plays the duel: four sideboards meet in the ring, the winner found in seconds.',
+        'A cookie another site left on the same address no longer stops Propario from working.',
+      ],
+      de: [
+        'Die Startseite spielt jetzt das Duell: vier Sideboards im Ring, der Sieger steht in Sekunden fest.',
+        'Ein Cookie einer anderen Seite unter derselben Adresse stoppt Propario nicht mehr.',
+      ],
+    },
+  },
+  {
     version: '0.35.0',
     notes: {
       en: [

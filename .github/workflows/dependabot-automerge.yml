@@ -10,10 +10,10 @@ permissions: {}
 jobs:
   auto-merge:
     name: Merge npm minor and patch updates when green
-    # Only Dependabot's own branch and only while Dependabot itself pushed to it.
-    if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' &&
-      startsWith(github.head_ref, 'dependabot/npm_and_yarn/minor-and-patch-')
+    # Only Dependabot's own pull request, and only while Dependabot itself pushed to it: after a
+    # person pushes there (or turned auto-merge off), the run is skipped and the merge stays theirs.
+    # zizmor warns that the actor alone can be spoofed; here the author must be Dependabot as well.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' && startsWith(github.head_ref, 'dependabot/npm_and_yarn/minor-and-patch-') # zizmor: ignore[bot-conditions]
     runs-on: ubuntu-latest
     permissions:
       contents: write

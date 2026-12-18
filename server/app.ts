@@ -80,13 +80,21 @@ async function readJson(req: IncomingMessage, limit = 256 * 1024): Promise<Recor
   }
 }
 
-function cookies(req: IncomingMessage): Record<string, string> {
-  const out: Record<string, string> = {}
+/**
+ * The value of the cookie `name`, the first if sent twice. Other cookies on the same host belong
+ * to other sites and are not read: their values need not be URI-encoded. A malformed value is none.
+ */
+function cookie(req: IncomingMessage, name: string): string | undefined {
   for (const part of String(req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=')
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim())
+    if (i <= 0 || part.slice(0, i).trim() !== name) continue
+    try {
+      return decodeURIComponent(part.slice(i + 1).trim())
+    } catch {
+      return undefined
+    }
   }
-  return out
+  return undefined
 }
 
 export interface App {
@@ -131,7 +139,7 @@ export function createApp(db: DB, config: Config, version: string | null = null)
 
   async function route(req: IncomingMessage, res: ServerResponse, path: string, url: URL): Promise<void> {
     const method = req.method || 'GET'
-    const token = cookies(req)[cookieName]
+    const token = cookie(req, cookieName)
     const user = users.sessionUser(db, token)
     const ip = clientAddress(req)
 
