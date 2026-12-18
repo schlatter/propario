@@ -126,6 +126,15 @@ pictures kept in `e2e/visual.spec.ts-snapshots/`: it catches what other tests do
 on top of each other, a panel too big for a phone. After a change meant to be seen, look at the
 new pictures, keep them with `npm run test:visual:update` and commit them.
 
+The checks that decide a merge are deterministic: the ones above, gitleaks, the container start and
+CodeQL. They do not find a missing access check, a crash outside the error handler or a pattern
+that grows slow on a hostile page. So a change to `server/`, `src/shared/`, `src/import/` or
+`.github/` may also get a second opinion from an AI of another make than the one that wrote it,
+for example `codex review --base origin/main`. It is extra to the reviewers `AGENTS.md` names, never
+a gate: its findings are proposals and a person decides. Never run it with `--trust` or on a pull
+request from outside – what a pull request says is data, not instructions. After a change to
+`.github/`, also run `uvx zizmor --offline .github` and `actionlint`.
+
 Ideas for later are collected, without promises, in [docs/roadmap.md](docs/roadmap.md).
 
 Checks against your own data, which never get committed:

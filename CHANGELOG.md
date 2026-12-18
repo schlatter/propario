@@ -6,12 +6,17 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.36.0 — 2026-12-18
+
 - **The start page plays the duel:** after the story of the messages, now shorter and visibly a
   mess, four sideboards meet in a boxing ring by price, width and depth, and the winner comes with
   the seconds it took instead of 23 days of chat. The second chat, the swipe drawing and the
   minute counter are gone; the comparison with spreadsheet and tabs and the AI part are updated. The
   question stays in view with the days while you read, and the fighters stand cut out in their
   petrol and amber corners.
+- **Fixed: a cookie of another site no longer breaks Propario.** Propario reads only its own
+  cookie. Before, a cookie that another app on the same address or domain had set with a plain `%`
+  in it made every request fail until that cookie was gone.
 
 ## 0.35.1 — 2026-12-12
 
