@@ -6,6 +6,12 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **The start page shows the product at first sight:** it opens on a deep petrol band with the
+  comparison and a phone beside the line, says under the buttons that Propario is open source, runs
+  on your own server and has a demo without an account, and closes on a deep band with the commands
+  and the documentation. "One comparison" shows three products side by side, the questions stand in
+  one column, and the bands stand out in the dark theme too.
+
 ## 0.36.0 — 2026-12-18
 
 - **The start page plays the duel:** after the story of the messages, now shorter and visibly a

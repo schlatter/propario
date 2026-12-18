@@ -4,8 +4,9 @@
  * as "What Propario can do" in the menu. It tells the story as a chat – the usual way to a
  * purchase, then the same with Propario – and then says why, what it promises, how to find more,
  * answers questions and shows how to start. With Propario the story is
- * played, not told: a boxing match (./Ring.tsx). The texts are `overview` in src/i18n; the README tells
- * the same story in its words (tests/docs-consistency.test.ts).
+ * played, not told: a boxing match (./Ring.tsx). The page opens and closes on deep petrol bands, the
+ * product beside the line. The texts are `overview` in src/i18n; the README tells the same story in
+ * its words (tests/docs-consistency.test.ts). The pictures come from `npm run screenshots`.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { SOURCE_URL } from '../config'
@@ -32,6 +33,7 @@ const COMMANDS = [
 const TRUST: SymbolName[] = ['server', 'fingerprint', 'lock', 'shield', 'heartHands']
 const DOC_SYMBOLS: SymbolName[] = ['book', 'server', 'code', 'tag']
 const STEP_SYMBOLS: SymbolName[] = ['link', 'checks', 'columns', 'thumbs', 'swords', 'people']
+const THEMES = ['light', 'dark'] as const
 
 function Symbol({ name, size = 24 }: { name: SymbolName; size?: number }) {
   return (
@@ -115,34 +117,56 @@ export function Overview({ signIn, landing = false }: { signIn?: ReactNode; land
       )}
 
       <section className="landing-hero" aria-labelledby="overview-title">
-        <h1 id="overview-title">
-          {first}
-          <em>{second}</em>
-        </h1>
-        <p className="landing-lead">{o.lead}</p>
-        {signIn ? (
-          <div className="landing-signin">
-            {signIn}
-            {!demo && (
-              <button type="button" className="btn big" onClick={startDemo}>
-                {o.tryDemo}
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="row landing-cta">
-            {demoButton}
-            {landing && (
-              <a className="btn big" href={DOCS[1]}>
-                <GitHubMark />
-                {o.hostIt}
-              </a>
-            )}
-          </div>
-        )}
-        <span className="landing-cue" aria-hidden="true">
-          {o.storyCue} ↓
-        </span>
+        <div className="landing-hero-text">
+          <h1 id="overview-title">
+            {first}
+            <em>{second}</em>
+          </h1>
+          <p className="landing-lead">{o.lead}</p>
+          {signIn ? (
+            <div className="landing-signin">
+              {signIn}
+              {!demo && (
+                <button type="button" className="btn big" onClick={startDemo}>
+                  {o.tryDemo}
+                </button>
+              )}
+            </div>
+          ) : (
+            (demoButton || landing) && (
+              <div className="row landing-cta">
+                {demoButton}
+                {landing && (
+                  <a className="btn big" href={DOCS[1]}>
+                    <GitHubMark />
+                    {o.hostIt}
+                  </a>
+                )}
+              </div>
+            )
+          )}
+          {/* What the website's visitor wants to know before trying; on one's own instance it goes without saying. */}
+          {landing && (
+            <ul className="landing-proof">
+              {o.proof.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <span className="landing-cue" aria-hidden="true">
+            {o.storyCue} ↓
+          </span>
+        </div>
+        {/* The product at first sight: the table with the swipe in its lens, and the details on a phone. */}
+        <div className="landing-hero-shot" aria-hidden="true">
+          {THEMES.map((theme) => (
+            <span key={theme} className={`landing-pair ${theme}`}>
+              {/* Lazy, so only the shown theme's pictures load. */}
+              <img className="desk" src={asset(`landing/hero-${locale}-${theme}.jpg`)} alt="" width={1770} height={900} loading="lazy" />
+              <img className="phone" src={asset(`landing/phone-${locale}-${theme}.jpg`)} alt="" width={390} height={844} loading="lazy" />
+            </span>
+          ))}
+        </div>
       </section>
 
       <Chat />
@@ -152,9 +176,13 @@ export function Overview({ signIn, landing = false }: { signIn?: ReactNode; land
           <h2>{o.shotTitle}</h2>
           <p>{o.shotText}</p>
         </div>
+        {/* Three products side by side; on a phone only their heads and prices, which still read. */}
         <span className="landing-shot">
-          {(['light', 'dark'] as const).map((theme) => (
-            <img key={theme} className={theme} src={asset(`landing/hero-${locale}-${theme}.jpg`)} alt={o.shotAlt} width={1770} height={900} loading="lazy" />
+          {THEMES.map((theme) => (
+            <picture key={theme} className={theme}>
+              <source media="(max-width: 760px)" srcSet={asset(`landing/compare-phone-${locale}-${theme}.jpg`)} width={887} height={336} />
+              <img src={asset(`landing/compare-${locale}-${theme}.jpg`)} alt={o.shotAlt} width={1114} height={535} loading="lazy" />
+            </picture>
           ))}
         </span>
       </section>
@@ -194,30 +222,29 @@ export function Overview({ signIn, landing = false }: { signIn?: ReactNode; land
         </div>
       </section>
 
-      <section className="landing-end" aria-labelledby="landing-end">
-        <div>
-          <h2 id="landing-end">{o.closingTitle}</h2>
-          <p>{o.closingText}</p>
-          {demoButton}
-        </div>
-        <Start />
-      </section>
+      {/* The ending, the docs and the footer on one deep band. */}
+      <div className="landing-finale">
+        <section className="landing-end" aria-labelledby="landing-end">
+          <div>
+            <h2 id="landing-end">{o.closingTitle}</h2>
+            <p>{o.closingText}</p>
+            {demoButton}
+          </div>
+          <Start />
+        </section>
 
-      <nav className="landing-docs" aria-label={o.docsLabel}>
-        {o.docs.map(([title, line], i) => (
-          <a key={title} href={DOCS[i]}>
-            <Symbol name={DOC_SYMBOLS[i]} />
-            <span>
-              <b>{title}</b>
-              <small>{line}</small>
-            </span>
-            <span aria-hidden="true">→</span>
-          </a>
-        ))}
-      </nav>
-      <footer className="landing-foot">
-        <span>{m.app.name} · AGPL-3.0</span>
-      </footer>
+        <nav className="landing-docs" aria-label={o.docsLabel}>
+          {o.docs.map(([title, line], i) => (
+            <a key={title} href={DOCS[i]} title={line}>
+              <Symbol name={DOC_SYMBOLS[i]} />
+              {title}
+            </a>
+          ))}
+        </nav>
+        <footer className="landing-foot">
+          <span>{m.app.name} · AGPL-3.0</span>
+        </footer>
+      </div>
     </main>
   )
 }
@@ -360,6 +387,10 @@ function Steps() {
     <section className="landing-steps" aria-labelledby="landing-steps">
       <h2 id="landing-steps">{o.stepsTitle}</h2>
       <p id="landing-steps-text">{o.stepsText}</p>
+      {/* Only on a phone, where the steps are a row to swipe. */}
+      <p className="landing-swipe" aria-hidden="true">
+        {o.stepsSwipe}
+      </p>
       {/* Focusable, because on a phone the row scrolls sideways. */}
       <ol className="landing-path" ref={ref} tabIndex={0} aria-labelledby="landing-steps-text">
         {o.steps.map(([title, text], i) => (
@@ -456,6 +487,24 @@ function FindMore() {
   )
 }
 
+/**
+ * A command that may wrap only at a space or after a slash: never at a hyphen, never inside
+ * ">> .env". Every piece is unbreakable; the spaces between them stay real, so a copy by hand runs.
+ */
+function breakable(command: string): ReactNode[] {
+  // ">>" stays with the file it writes to.
+  const words = command.split(' ').reduce<string[]>((all, word) => (all.at(-1) === '>>' ? [...all.slice(0, -1), `>> ${word}`] : [...all, word]), [])
+  return words.flatMap((word, w) => [
+    ...(w ? [' '] : []),
+    ...word.split('/').flatMap((part, i) => [
+      ...(i ? [<wbr key={`${w}-${i}-wbr`} />] : []),
+      <span key={`${w}-${i}`} className="nobr">
+        {i ? `/${part}` : part}
+      </span>,
+    ]),
+  ])
+}
+
 /** The commands to run one's own instance, with a button that copies them. */
 function Start() {
   const { m } = useI18n()
@@ -488,7 +537,7 @@ function Start() {
       </p>
       <pre tabIndex={0} aria-label={o.startTitle}>
         {COMMANDS.map((c) => (
-          <span key={c}>{c}</span>
+          <span key={c}>{breakable(c)}</span>
         ))}
       </pre>
       <p>{o.startText}</p>

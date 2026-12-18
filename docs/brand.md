@@ -60,7 +60,7 @@ never hex values (exceptions: pictures sit on white, the gallery is always dark)
 | **Amber** – the find  | `--accent`                               | `#f2b33d` | `#f2b33d` | the decision, what is new, what differs, what needs a look                        |
 | Met / not met / open  | `--pass`, `--fail`, `--unknown`          |           |           | only the result of a requirement check (red: destructive actions; green: bought)  |
 | Neutrals              | `--bg` … `--ink`, slightly petrol-tinted |           |           | everything else                                                                   |
-| Deep petrol           | `--brand-deep`                           | `#0f4a4f` | `#0b3236` | only the start page's bands (with `--brand-deep-ink`, `--brand-deep-muted`)       |
+| Deep petrol           | `--brand-deep`                           | `#0f4a4f` | `#0e4448` | only the start page's bands (with `--brand-deep-ink`, `-muted`, `-text`, `-card`) |
 
 Rules:
 
@@ -69,6 +69,9 @@ Rules:
 - **Medals and confetti** are the one exception: gold, silver and bronze (`--medal-*`) mark the
   first three places from the duels, always with the number, and confetti (`--confetti-*`) falls
   once when a tournament has its winner. Nothing moves where reduced motion is asked for.
+- **On a deep band** petrol cannot act: the main action is white (`--brand-deep-card`), the
+  others are outlined in white, and petrol as text is `--brand-deep-text`. Cards on a band (the
+  sign-in, the commands) keep their own look.
 - **Amber is rare.** At most a few amber marks per screen; amber text uses `--accent-text`,
   text on amber uses `--accent-ink`.
 - **Green, red and grey mean met, not met, unknown.** Green also marks what was bought, with its word. Red also marks a thumb down: both speak
@@ -91,7 +94,8 @@ Rules:
 ## Shape, space, imagery
 
 - Radius 10 px for surfaces, 6–8 px for controls, round only for dots and avatars.
-- Borders separate, shadows only for things that float (menus, dialogs, the drawer).
+- Borders separate, shadows only for things that float (menus, dialogs, the drawer, the start
+  page's pictures over its bands).
 - Touch targets 44 px; generous white space over extra lines and boxes.
 - **Spacing scale (px): 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80.** For gaps, padding
   and margins, in the CSS and in inline styles. 1 is a hairline only (a pill's top and bottom, the
