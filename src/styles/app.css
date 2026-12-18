@@ -30,6 +30,8 @@
   --brand-deep: #0f4a4f;
   --brand-deep-ink: #f3f7f6;
   --brand-deep-muted: #cfe1e0;
+  /* Petrol as text on the band: the line's second half. */
+  --brand-deep-text: #9ee0e3;
   /* The deep band is the same in both themes, so are its colours. */
   --brand-deep-card: #fff;
   --brand-deep-card-ink: #121a1b;
@@ -94,7 +96,7 @@
     --brand-hover: #79cbcf;
     --brand-ink: #062022;
     --brand-text: #79cbcf;
-    --brand-deep: #0b3236;
+    --brand-deep: #0e4448;
     --brand-soft: #14302f;
     --accent: #f2b33d;
     --accent-ink: #1d1503;
@@ -127,7 +129,7 @@
   --brand-hover: #79cbcf;
   --brand-ink: #062022;
   --brand-text: #79cbcf;
-  --brand-deep: #0b3236;
+  --brand-deep: #0e4448;
   --brand-soft: #14302f;
   --accent: #f2b33d;
   --accent-ink: #1d1503;
@@ -4402,6 +4404,7 @@ dialog.gallery::backdrop {
 }
 .overview p {
   margin: 0;
+  text-wrap: pretty;
 }
 .landing-symbol {
   display: block;
@@ -4424,12 +4427,15 @@ dialog.gallery::backdrop {
   font-size: 16px;
 }
 
+/* The page opens on a deep band: the header and the hero. */
 .landing-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   min-height: 72px;
+  background: var(--brand-deep);
+  color: var(--brand-deep-ink);
 }
 .landing-top .brand {
   font-size: 20px;
@@ -4445,23 +4451,31 @@ dialog.gallery::backdrop {
   min-width: 44px;
   min-height: 44px;
   text-decoration: none;
-  color: var(--muted);
+  color: var(--brand-deep-muted);
   font-weight: 600;
   align-self: center;
 }
 .landing-lang[aria-pressed='true'] {
-  color: var(--ink);
+  color: var(--brand-deep-ink);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
 
+/* The hero: the line, the lead and the actions beside the product. */
 .landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 64px;
+  align-items: center;
+  padding-block: 48px 80px;
+  background: var(--brand-deep);
+  color: var(--brand-deep-ink);
+}
+.landing-hero-text {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding-block: 48px 0;
+  align-items: flex-start;
 }
 .landing-hero h1 {
   font-family: var(--font-display);
@@ -4469,41 +4483,155 @@ dialog.gallery::backdrop {
   letter-spacing: -0.035em;
   line-height: 1.02;
   text-wrap: balance;
-  max-width: 11em;
   margin: 0;
-  font-size: clamp(48px, 7.4vw, 88px);
+  font-size: clamp(48px, 5.4vw, 64px);
 }
 .landing-hero h1 em {
   display: block;
   font-style: normal;
-  color: var(--brand-text);
+  color: var(--brand-deep-text);
 }
 .landing-lead {
   max-width: 34em;
   margin-top: 24px !important;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1.5;
-  color: var(--muted);
-  text-wrap: balance;
+  color: var(--brand-deep-muted);
 }
 .landing-cta {
-  justify-content: center;
   gap: 12px;
   margin-top: 32px;
 }
 .landing-signin {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 16px;
   margin-top: 32px;
   width: min(440px, 100%);
-  text-align: left;
+  /* The sign-in is a card of its own on the band. */
+  color: var(--ink);
+}
+.landing-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-deep-muted);
+}
+.landing-proof li + li::before {
+  content: '·' / '';
+  margin-inline-end: 20px;
 }
 .landing-cue {
   margin-top: 24px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--brand-deep-muted);
+}
+/* On the band the main action is white, as the duel's, and the others are outlined in white.
+   The sign-in card and the commands' card keep their own look. */
+:is(.landing-top, .landing-cta, .landing-end > div:first-child) .btn,
+.landing-signin > .btn {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--brand-deep-ink) 45%, transparent);
+  color: var(--brand-deep-ink);
+}
+:is(.landing-top, .landing-cta, .landing-end > div:first-child) .btn:hover,
+.landing-signin > .btn:hover {
+  border-color: var(--brand-deep-ink);
+}
+:is(.landing-cta, .landing-end > div:first-child) .btn.primary {
+  background: var(--brand-deep-card);
+  border-color: var(--brand-deep-card);
+  color: var(--brand-deep-card-ink);
+}
+:is(.landing-cta, .landing-end > div:first-child) .btn.primary:hover {
+  background: var(--brand-deep-ink);
+  border-color: var(--brand-deep-ink);
+}
+:is(.landing-top, .landing-cta, .landing-end > div:first-child, .landing-docs, .landing-foot) :focus-visible,
+.landing-signin > .btn:focus-visible {
+  outline-color: var(--brand-deep-ink);
+}
+/* The pictures float over the band: the table with its lens, the details on a phone in front. */
+.landing-hero-shot {
+  position: relative;
+  padding-bottom: 48px;
+}
+.landing-pair {
+  position: relative;
+  display: grid;
+}
+.landing-pair img {
+  display: block;
+  height: auto;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.landing-pair .desk {
+  width: 100%;
+}
+.landing-pair .phone {
+  position: absolute;
+  left: -40px;
+  bottom: -64px;
+  width: 22%;
+  border: 6px solid var(--brand-deep);
+}
+.landing-pair.dark {
+  display: none;
+}
+:root[data-theme='dark'] .landing-pair.light {
+  display: none;
+}
+:root[data-theme='dark'] .landing-pair.dark {
+  display: grid;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .landing-pair.light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .landing-pair.dark {
+    display: grid;
+  }
+}
+/* On the website the picture runs out to the window's edge and fades into the band. */
+@media (min-width: 961px) {
+  .landing .landing-hero-shot {
+    margin-right: calc(-1 * max(var(--gutter), (100vw - var(--wide)) / 2));
+  }
+  .landing .landing-pair .desk {
+    border-radius: var(--radius) 0 0 var(--radius);
+    mask-image: linear-gradient(to right, #000 80%, transparent);
+  }
+}
+@media (max-width: 960px) {
+  .landing-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding-bottom: 64px;
+  }
+  .landing-hero-shot {
+    padding-bottom: 0;
+  }
+  .landing-pair img {
+    grid-area: 1 / 1;
+  }
+  .landing-pair .desk {
+    width: 90%;
+    align-self: start;
+  }
+  .landing-pair .phone {
+    position: static;
+    width: 28%;
+    justify-self: end;
+    align-self: end;
+    margin-top: 48px;
+  }
 }
 
 /* The story: the question and the days that count with the scroll stick together beside the
@@ -5054,7 +5182,7 @@ dialog.gallery::backdrop {
 /* The screenshot beside a few words; light or dark like the app. */
 .landing-beside {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
   gap: 48px;
   align-items: center;
   padding-top: 80px;
@@ -5066,6 +5194,9 @@ dialog.gallery::backdrop {
 .landing-beside p,
 .landing-ai p {
   color: var(--muted);
+}
+.landing-shot picture {
+  display: block;
 }
 .landing-shot img {
   display: block;
@@ -5168,6 +5299,7 @@ dialog.gallery::backdrop {
   font-size: 12px;
 }
 .landing-path h3 {
+  min-height: 2.4em;
   margin: 20px 0 8px;
   font-family: var(--font-display);
   font-size: 18px;
@@ -5382,12 +5514,20 @@ dialog.gallery::backdrop {
   color: var(--brand-text);
 }
 
+/* The questions in one narrow column, the title above them. */
 .landing-faq {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 48px;
-  align-items: start;
+  --faq: 720px;
   padding-top: 80px;
+}
+.overview.landing > .landing-faq {
+  padding-inline: max(var(--gutter), calc((100% - var(--faq)) / 2));
+}
+.overview:not(.landing) .landing-faq {
+  max-width: var(--faq);
+  margin-inline: auto;
+}
+.overview .landing-faq > h2 {
+  text-align: center;
 }
 .landing-faq details {
   border-bottom: 1px solid var(--line);
@@ -5423,12 +5563,18 @@ dialog.gallery::backdrop {
   color: var(--muted);
 }
 
+/* The page closes on a deep band: the ending, the docs as a row of links, the footer. */
+.landing-finale {
+  margin-top: 80px;
+  padding-top: 80px;
+  background: var(--brand-deep);
+  color: var(--brand-deep-ink);
+}
 .landing-end {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 64px;
   align-items: center;
-  padding-top: 80px;
 }
 .landing-end h2 {
   margin-bottom: 16px;
@@ -5437,9 +5583,10 @@ dialog.gallery::backdrop {
 .landing-end > div:first-child > p {
   max-width: 30em;
   margin-bottom: 24px;
-  color: var(--muted);
+  color: var(--brand-deep-muted);
 }
 .landing-start {
+  color: var(--ink);
   padding: 24px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -5476,10 +5623,19 @@ dialog.gallery::backdrop {
   font-size: 13px;
   line-height: 1.75;
 }
-.landing-start pre span {
-  display: block;
+/* Long commands wrap with a hanging indent, after a slash or at a space. */
+.landing-start pre {
+  white-space: pre-wrap;
 }
-.landing-start pre span::before {
+.landing-start pre > span {
+  display: block;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+.landing-start pre .nobr {
+  white-space: nowrap;
+}
+.landing-start pre > span::before {
   content: '$ ' / '';
   color: var(--muted);
   user-select: none;
@@ -5490,48 +5646,46 @@ dialog.gallery::backdrop {
 }
 
 .landing-docs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
   margin-top: 64px;
 }
 .landing-docs a {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: start;
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   color: inherit;
+  font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.2s;
 }
 .landing-docs a:hover {
-  border-color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-.landing-docs .landing-symbol,
-.landing-docs a > span:last-child {
-  color: var(--brand-text);
-}
-.landing-docs b {
-  display: block;
-}
-.landing-docs small {
-  display: block;
-  margin-top: 4px;
-  font-size: 14px;
-  color: var(--muted);
+.landing-docs .landing-symbol {
+  color: var(--brand-deep-text);
 }
 .landing-foot {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 20px;
-  padding-block: 48px 40px;
-  color: var(--muted);
+  margin-top: 16px;
+  padding-block: 24px 40px;
+  border-top: 1px solid color-mix(in srgb, var(--brand-deep-ink) 16%, transparent);
+  color: var(--brand-deep-muted);
   font-size: 14px;
+}
+/* A faint petrol edge, so the bands stand out from the page in the dark theme too. */
+:is(.landing-turn, .landing-trust, .landing-finale) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--brand-deep-corner) 22%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--brand-deep-corner) 22%, transparent);
+}
+.landing-swipe {
+  display: none;
 }
 
 /* Signed in, the sides stick below the app's top bar. */
@@ -5556,10 +5710,19 @@ dialog.gallery::backdrop {
 }
 
 /* Signed in, the page sits in the app's frame: its bands get corners. */
+.overview:not(.landing) .landing-hero,
 .overview:not(.landing) .landing-turn,
-.overview:not(.landing) .landing-trust {
+.overview:not(.landing) .landing-trust,
+.overview:not(.landing) .landing-finale {
   padding-inline: var(--gutter);
   border-radius: var(--radius);
+}
+.overview:not(.landing) .landing-finale {
+  margin-bottom: 24px;
+}
+/* The app's frame is narrower: a smaller line keeps it in two rows. */
+.overview:not(.landing) .landing-hero h1 {
+  font-size: clamp(36px, 4vw, 48px);
 }
 
 /* Too narrow for the question beside the messages: it sticks above them, the day beside it. */
@@ -5620,6 +5783,16 @@ dialog.gallery::backdrop {
   }
   .landing-hero {
     padding-top: 40px;
+  }
+  .landing-path h3 {
+    min-height: 0;
+  }
+  .landing-swipe {
+    display: block;
+    margin-top: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
   }
   .landing-lead {
     font-size: 18px;
@@ -5682,11 +5855,18 @@ dialog.gallery::backdrop {
   }
   .landing-beside,
   .landing-ai,
-  .landing-faq,
-  .landing-end {
+  .landing-faq {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
     padding-top: 64px;
+  }
+  .landing-finale {
+    margin-top: 64px;
+    padding-top: 64px;
+  }
+  .landing-end {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
   .landing-why {
     padding-top: 64px;
@@ -5795,7 +5975,6 @@ dialog.gallery::backdrop {
     padding: 16px;
   }
   .landing-docs {
-    grid-template-columns: minmax(0, 1fr);
     margin-top: 48px;
   }
 }

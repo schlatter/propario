@@ -165,3 +165,83 @@ test('hero', async ({ browser }) => {
     await hero(browser, lang, { width: 1180, height: 600 }, 1.5, (scheme) => `public/landing/hero-${lang}-${scheme}.jpg`)
   }
 })
+
+/**
+ * The start page's other pictures, in both languages: in the hero the details on a phone, beside
+ * the table with its lens; under "One comparison" three products side by side down to their
+ * product type, and for a phone only their heads and prices. The amber of rows that differ is left
+ * out there: in a picture this small it would cover the comparison.
+ */
+async function landing(browser: Browser, lang: 'en' | 'de') {
+  const de = lang === 'de'
+  const locale = de ? 'de-DE' : 'en-GB'
+  const open = async (page: Page) => {
+    await page.goto('/')
+    await page
+      .getByRole('button', { name: de ? 'Demo ausprobieren' : 'Try the demo' })
+      .first()
+      .click()
+    await page.getByRole('link', { name: de ? /Sideboard/ : /sideboard/ }).click()
+    await page.getByRole('tab', { name: de ? /^Produkte/ : /^Products/ }).waitFor()
+    await page.addStyleTag({ content: '.demo-bar, .find-ask { display: none !important; }' })
+  }
+  const jpeg = (path: string) => ({ path, type: 'jpeg' as const, quality: 82, animations: 'disabled' as const, caret: 'hide' as const })
+
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, locale, hasTouch: true, isMobile: true })
+  await open(phone)
+  await phone.mouse.move(0, 0)
+  await phone.getByRole('button', { name: 'Arvika', exact: true }).tap()
+  await phone.locator('dialog.drawer').waitFor()
+  for (const scheme of ['light', 'dark'] as const) {
+    await phone.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await phone.waitForTimeout(300)
+    await phone.screenshot(jpeg(`public/landing/phone-${lang}-${scheme}.jpg`))
+  }
+  await phone.close()
+
+  const page = await browser.newPage({ viewport: { width: 1180, height: 1400 }, deviceScaleFactor: 1.5, locale })
+  await open(page)
+  await page.addStyleTag({
+    content: '.compare tr.differs td, .compare tr.differs th.rowhead { background: transparent !important; box-shadow: none !important; }',
+  })
+  for (const name of ['Arvika', 'Kanto', 'Linea']) {
+    await page
+      .getByRole('checkbox', { name: new RegExp(`${name}$`) })
+      .first()
+      .check()
+  }
+  await page.getByRole('button', { name: de ? 'Vergleichen' : 'Compare', exact: true }).click()
+  await page.locator('table.compare').waitFor()
+  await page.mouse.move(0, 0)
+  // The table from its top to where its fields begin; the label column's width.
+  const box = await page.evaluate(() => {
+    const table = document.querySelector('table.compare')!.getBoundingClientRect()
+    const groups = [...document.querySelectorAll('table.compare tr.group')].map((r) => r.getBoundingClientRect().top)
+    const label = document.querySelector('table.compare thead th.rowhead')!.getBoundingClientRect().width
+    return { x: table.x, y: table.y + scrollY, width: table.width, end: groups[1] + scrollY, label }
+  })
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.waitForTimeout(300)
+    await page.screenshot({
+      ...jpeg(`public/landing/compare-${lang}-${scheme}.jpg`),
+      fullPage: true,
+      clip: { x: box.x, y: box.y, width: box.width, height: box.end - box.y },
+    })
+    // On a phone: without the labels and the group's bar, down to the end of the price row.
+    const narrow = await page.addStyleTag({ content: '.compare tr.group { display: none !important; }' })
+    const price = await page.evaluate(() => document.querySelector('table.compare tbody tr:not(.group)')!.getBoundingClientRect().bottom + scrollY)
+    await page.screenshot({
+      ...jpeg(`public/landing/compare-phone-${lang}-${scheme}.jpg`),
+      fullPage: true,
+      clip: { x: box.x + box.label, y: box.y, width: box.width - box.label, height: Math.floor(price - box.y - 2) },
+    })
+    await narrow.evaluate((el) => (el as Element).remove())
+  }
+  await page.close()
+}
+
+test('landing', async ({ browser }) => {
+  mkdirSync('public/landing', { recursive: true })
+  for (const lang of ['en', 'de'] as const) await landing(browser, lang)
+})

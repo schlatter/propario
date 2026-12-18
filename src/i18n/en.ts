@@ -572,6 +572,7 @@ export const en = {
     tryDemo: 'Try the demo',
     hostIt: 'Host it yourself',
     storyCue: 'How it used to go',
+    proof: ['Open source, AGPL', 'Runs on your own server', 'Demo in your browser, no account'],
     chatTitle: '“Let’s just quickly pick a sideboard.”',
     chatText: 'A true story. Well, almost.',
     day: 'Day',
@@ -598,10 +599,10 @@ export const en = {
     ringAgain: 'Again',
     shotTitle: 'One comparison, not 99 messages.',
     shotText: 'Everything about the candidates in one place, and on the phone you just swipe.',
-    shotAlt:
-      'A comparison of sideboards in Propario: prices against the budget, requirements met and not met, and everyone’s verdicts. Over it a magnifying glass shows one product to swipe.',
+    shotAlt: 'Three sideboards side by side in Propario: picture, verdicts, price against the best, retailer and product type.',
     stepsTitle: 'How you decide.',
     stepsText: 'Six steps from the first link to the purchase.',
+    stepsSwipe: 'Swipe for all six →',
     steps: [
       ['One link is enough', 'Paste a shop link: picture, price and size come along.'],
       ['Define your requirements', 'Must, wish and budget. Every product is checked.'],
