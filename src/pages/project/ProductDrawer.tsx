@@ -304,7 +304,13 @@ function DrawerContent({
         )}
 
         <div className="section">
-          <ProductImage product={p} name={name} size={sizeOf(p, sizeFields(data.properties))} actions={<Open3D products={[p]} data={data} edit />} />
+          <ProductImage
+            product={p}
+            name={name}
+            canEdit={canEdit}
+            size={sizeOf(p, sizeFields(data.properties))}
+            actions={<Open3D products={[p]} data={data} edit />}
+          />
           {/* What is compared first, each on one line: the price with its date, then the dimensions. */}
           <div className="key-facts">
             <div className="key-fact">

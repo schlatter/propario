@@ -6,11 +6,22 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **When a shop refuses, the next step stands where the picture is missing:** open the page and
+  click the _Add to Propario_ bookmark. It can be set up right there, and it offers to complete the
+  product that is already in a comparison.
+- **Fixed: short messages are no longer hidden behind an open product's details.**
 - **The start page shows the product at first sight:** it opens on a deep petrol band with the
   comparison and a phone beside the line, says under the buttons that Propario is open source, runs
   on your own server and has a demo without an account, and closes on a deep band with the commands
   and the documentation. "One comparison" shows three products side by side, the questions stand in
   one column, and the bands stand out in the dark theme too.
+- **Fixed: more comes across from shops that refuse automated access.** An address that starts with
+  a number (idealo) gives its name too; a product shared from an app takes its name from the text
+  beside the link; and sharing says when a shop refused instead of staying silent.
+- **Fixed: the same Amazon product is no longer added twice.** Ad links, short links from the app
+  and plain links are recognised as one product (a short link once it was followed; when
+  you add one, Propario says so), and an ad's
+  parameters are not kept.
 
 ## 0.36.0 — 2026-12-18
 

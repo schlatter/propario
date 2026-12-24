@@ -1,6 +1,6 @@
 /** The "Add to Propario" bookmark: what it takes from an open page, and what Propario reads of it. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bookmarklet, readSharedPage, sharedName } from '../src/domain/shared-page'
+import { bookmarklet, readSharedPage, sharedName, sharedNames } from '../src/domain/shared-page'
 import { extractImageCandidates, extractProductFacts } from '../src/shared/page-facts'
 import reader from '../src/page-reader.js?raw'
 
@@ -193,5 +193,36 @@ describe('what arrives at the share address', () => {
     expect(sharedName('Schau: https://shop.example/x')).toBeUndefined()
     expect(sharedName('www.shop.example/p/1')).toBeUndefined()
     expect(sharedName(null)).toBeUndefined()
+  })
+
+  it('answers at once, whatever a site puts into the shared text', () => {
+    const start = performance.now()
+    for (const text of [' '.repeat(2000), `a${' '.repeat(1998)}b`, 'http://'.repeat(285)]) expect(sharedNames(null, text)).toEqual({})
+    expect(performance.now() - start).toBeLessThan(200)
+  })
+
+  it('takes a name from the text before the link, but never a message', () => {
+    expect(sharedNames(null, 'Nordhaus Regal Cleo https://amzn.eu/d/abc')).toEqual({ text: 'Nordhaus Regal Cleo' })
+    expect(sharedNames('', '„Regal Cleo“\nhttps://shop.example/x').text).toBe('Regal Cleo')
+    expect(sharedNames('Amazon.de', 'Regal Cleo https://shop.example/x')).toEqual({ text: 'Regal Cleo' })
+    expect(sharedNames('Schau mal:', 'Hi-Fi Rack Cleo https://shop.example/x')).toEqual({ text: 'Hi-Fi Rack Cleo' })
+    expect(sharedNames(null, 'Nordhaus Regal auf Rollen https://shop.example/x').text).toBe('Nordhaus Regal auf Rollen')
+    expect(sharedNames('Das Keyboard 4 Professional', null)).toEqual({ title: 'Das Keyboard 4 Professional' })
+    expect(sharedNames('Regal Linea', null)).toEqual({ title: 'Regal Linea' })
+    for (const chat of [
+      'Schau mal: https://a.example/x',
+      'Schau mal: https://a.example/x Passt gut ins Bad',
+      'Hallo Ada,\nwas meinst du dazu\nhttps://a.example/x',
+      'https://a.example/x\nGesendet von meinem iPhone',
+      'Gefällt mir https://a.example/x',
+      'Wäre das was für uns https://a.example/x',
+      'What do you think of this https://a.example/x',
+      'Gefällt dir das Regal https://a.example/x',
+      'Können wir das Regal kaufen https://a.example/x',
+      'Für Ada zum Geburtstag https://a.example/x',
+      'Do you like this Nordhaus Shelf https://a.example/x',
+      null,
+    ])
+      expect(sharedNames(null, chat).text).toBeUndefined()
   })
 })

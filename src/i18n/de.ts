@@ -782,7 +782,18 @@ export const de: Messages = {
     copy: 'Lesezeichen-Adresse kopieren',
     copied: 'Kopiert. Eine Seite als Lesezeichen speichern, „Zu Propario hinzufügen“ nennen, dies als Adresse einfügen.',
   },
+  pageStep: {
+    refused: 'Der Shop hat Propario abgewiesen',
+    missing: 'Bild und Preis fehlen',
+    how: 'Öffne die Seite und klick dein Lesezeichen „Zu Propario hinzufügen“ für Bild und Preis.',
+    howTouch: 'Öffne die Seite, tippe „Propario“ in die Adresszeile und wähle das Lesezeichen für Bild und Preis.',
+    setup: 'Lesezeichen einrichten',
+    once: 'Einmalig: Zieh „Zu Propario hinzufügen“ in deine Lesezeichenleiste.',
+    onceTouch: 'Einmalig: kopieren, eine Seite als Lesezeichen speichern, „Zu Propario hinzufügen“ nennen, dies als Adresse einfügen.',
+  },
   shareTarget: {
+    fill: 'Dieses Produkt ergänzen',
+    orChoose: 'Oder in einen Vergleich aufnehmen',
     unreadable: 'Die Seite ließ sich nicht lesen. Füg das Produkt per Link in einem Vergleich hinzu.',
     title: 'Produkt hinzufügen',
     choose: 'In welchen Vergleich?',
@@ -824,6 +835,7 @@ export const de: Messages = {
     weight: 'Gewicht',
     filled: (list) => `Von der Shopseite übernommen: ${list}`,
     nothing: 'Die Shopseite nennt nichts, was hier noch leer ist.',
+    twice: 'Dieses Produkt ist schon im Vergleich. Lösche einen der beiden Einträge.',
     fromAddress: (list) => `Stattdessen aus der Adresse übernommen: ${list}.`,
   },
   lookup: {
@@ -874,7 +886,7 @@ export const de: Messages = {
     takePrice: 'Diesen Preis übernehmen',
     error: {
       unavailable: 'Das Herunterladen von Bildern ist auf diesem Server ausgeschaltet.',
-      blocked: 'Der Shop blockiert automatische Abrufe. Bild einfügen oder dort das Lesezeichen aus den Einstellungen nutzen.',
+      blocked: 'Der Shop blockiert automatische Abrufe. Bild einfügen oder dort dein Lesezeichen „Zu Propario hinzufügen“ nutzen.',
       'not-found': 'Die Seite wurde nicht gefunden.',
       'no-image': 'Auf der Seite wurde kein Produktbild gefunden.',
       'too-large': 'Das Bild ist zu groß.',

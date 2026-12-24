@@ -44,7 +44,7 @@ export function TakeAnswer({ data, text, canEdit, pasted }: { data: ProjectData;
   const add = async () => {
     setBusy(true)
     try {
-      for (const url of chosen) await addFromLink(data.project.id, url, m, toast, true)
+      for (const url of chosen) await addFromLink(data.project.id, url, m, toast, { quiet: true })
       if (data.project.status === 'research') void updateProject(data.project.id, { status: 'comparing' })
       setAdded(chosen.length)
     } finally {

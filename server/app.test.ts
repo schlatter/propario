@@ -2,7 +2,7 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { CHANGES_PER_10_MIN, createApp } from './app.ts'
+import { addressHeader, CHANGES_PER_10_MIN, createApp } from './app.ts'
 import { useTransport } from './ai.ts'
 import { openDatabase, type DB } from './db.ts'
 import { loadConfig } from './env.ts'
@@ -22,6 +22,13 @@ import {
 } from './users.ts'
 import { registrationGrant } from './webauthn.ts'
 import { newId } from '../src/shared/ids.ts'
+
+describe('the address of a shop in a header', () => {
+  it('is left out when a proxy could refuse the answer for it', () => {
+    expect(addressHeader('X-Page-Address', 'https://shop.example/a%20b')).toEqual({ 'X-Page-Address': 'https://shop.example/a%2520b' })
+    expect(addressHeader('X-Page-Address', `https://shop.example/${'a'.repeat(1000)}`)).toEqual({})
+  })
+})
 
 let db: DB
 let server: http.Server

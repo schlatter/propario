@@ -17,6 +17,9 @@ describe('what a shop link says by itself', () => {
 
   it('takes a plain product slug and gives nothing for addresses without one', () => {
     expect(factsFromUrl('https://shop.example/moebel/regal-kenwick-26271-5-1.html').name).toBe('Regal Kenwick')
+    expect(factsFromUrl('https://preise.example/OffersOfProduct/203700792_-nordhaus-regal-auf-rollen-76430.html').name).toBe('Nordhaus Regal auf Rollen')
+    // A quantity is not an article number.
+    for (const slug of ['3-sitzer-sofa-cleo', '20000-mah-powerbank-anker']) expect(factsFromUrl(`https://shop.example/p/${slug}`)).toEqual({})
     expect(factsFromUrl('https://shop.example/p/123456')).toEqual({})
     expect(factsFromUrl('not a url')).toEqual({})
   })

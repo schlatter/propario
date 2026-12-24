@@ -780,7 +780,18 @@ export const en = {
     copy: 'Copy bookmark address',
     copied: 'Copied. Save any page as a bookmark, name it “Add to Propario” and paste this as its address.',
   },
+  pageStep: {
+    refused: 'The shop refused Propario',
+    missing: 'Picture and price are missing',
+    how: 'Open the page and click your “Add to Propario” bookmark for picture and price.',
+    howTouch: 'Open the page, type “Propario” in the address bar and tap the bookmark for picture and price.',
+    setup: 'Set up the bookmark',
+    once: 'Once: drag “Add to Propario” to your bookmarks bar.',
+    onceTouch: 'Once: copy this, save any page as a bookmark, name it “Add to Propario” and paste this as its address.',
+  },
   shareTarget: {
+    fill: 'Complete this product',
+    orChoose: 'Or add it to a comparison',
     unreadable: 'The page could not be read. Add the product by its link in a comparison.',
     title: 'Add product',
     choose: 'To which comparison?',
@@ -822,6 +833,7 @@ export const en = {
     weight: 'Weight',
     filled: (list: string) => `Taken from the shop page: ${list}`,
     nothing: 'The shop page names nothing that is still empty here.',
+    twice: 'This product is already in the comparison. Delete one of the two entries.',
     fromAddress: (list: string) => `Taken from the address instead: ${list}.`,
   },
   lookup: {
@@ -870,7 +882,7 @@ export const en = {
     takePrice: 'Use this price',
     error: {
       unavailable: 'Downloading images is switched off on this server.',
-      blocked: 'The shop refuses automated access. Paste its picture, or use the bookmark from Settings there.',
+      blocked: 'The shop refuses automated access. Paste its picture, or use the “Add to Propario” bookmark there.',
       'not-found': 'The page was not found.',
       'no-image': 'No product image found on that page.',
       'too-large': 'The image is too large.',

@@ -31,6 +31,8 @@ export class ImageFetchError extends Error {
   status: number
   /** What the page said about the product, when it was read but no picture came of it. */
   facts?: ProductFacts
+  /** The address that answered, after redirects: a short link names no product, the page behind it does. */
+  page?: string
   constructor(code: string, status = 502) {
     super(code)
     this.code = code
@@ -286,7 +288,7 @@ export async function fetchProductPage(url: string, opts: FetchOptions = {}): Pr
 export async function fetchProductImage(
   url: string,
   opts: FetchOptions = {},
-): Promise<{ body: Buffer; contentType: string; source: string; facts: ProductFacts }> {
+): Promise<{ body: Buffer; contentType: string; source: string; page: string; facts: ProductFacts }> {
   const userAgent = opts.userAgent || 'Mozilla/5.0 (compatible; Propario; product image preview)'
   const allowPrivate = !!opts.allowPrivate
   const deadline = Date.now() + (opts.timeoutMs || TIMEOUT_MS)
@@ -304,9 +306,10 @@ export async function fetchProductImage(
     }
     throw e
   })
-  if (page.status >= 400) throw statusError(page.status)
+  const refused = (e: ImageFetchError) => Object.assign(e, { page: page.url })
+  if (page.status >= 400) throw refused(statusError(page.status))
   const pageType = pictureType(page.type)
-  if (pageType) return { body: page.body, contentType: pageType, source: page.url, facts: {} }
+  if (pageType) return { body: page.body, contentType: pageType, source: page.url, page: page.url, facts: {} }
   if (!page.type.includes('html')) throw new ImageFetchError('no-image', 422)
 
   const html = decodeHtml(page.body, page.type)
@@ -314,8 +317,8 @@ export async function fetchProductImage(
   const facts = { ...extractProductFacts(html), ...(gallery.length > 1 ? { images: gallery.slice(0, 10) } : {}) }
   const candidates = gallery.slice(0, 3)
   // Nothing of a product, and a bot check: the shop refuses us, it is not a page without a picture.
-  if (!candidates.length && !Object.keys(facts).length && isChallengePage(html)) throw new ImageFetchError('blocked', 422)
-  const noImage = () => Object.assign(new ImageFetchError('no-image', 422), { facts })
+  if (!candidates.length && !Object.keys(facts).length && isChallengePage(html)) throw refused(new ImageFetchError('blocked', 422))
+  const noImage = () => Object.assign(refused(new ImageFetchError('no-image', 422)), { facts })
   if (!candidates.length) throw noImage()
   let lastError: ImageFetchError = noImage()
   for (const c of candidates) {
@@ -326,12 +329,12 @@ export async function fetchProductImage(
         continue
       }
       const imgType = pictureType(img.type)
-      if (imgType) return { body: img.body, contentType: imgType, source: img.url, facts }
+      if (imgType) return { body: img.body, contentType: imgType, source: img.url, page: page.url, facts }
     } catch (e) {
       lastError = e instanceof ImageFetchError ? e : new ImageFetchError('failed', 502)
       if (lastError.code === 'timeout') break
     }
   }
   lastError.facts = facts
-  throw lastError
+  throw refused(lastError)
 }

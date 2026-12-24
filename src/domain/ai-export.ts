@@ -291,8 +291,13 @@ const PICTURE = /^https?:\/\/(images\.openai\.com\/|[^?#]*\/s2\/favicons\?|[^?#]
  * would make each product twice. Which of them are products the person decides; Propario then
  * reads each page itself. Tracking parameters (utm_source=chatgpt.com …) are dropped.
  */
-export function answerLinks(text: string, known: { url: string }[]): string[] {
-  const have = new Set(known.filter((p) => p.url).map((p) => linkKey(p.url)))
+export function answerLinks(text: string, known: { url: string; links?: string[] }[]): string[] {
+  const have = new Set(
+    known
+      .flatMap((p) => [p.url, ...(p.links ?? [])])
+      .filter(Boolean)
+      .map(linkKey),
+  )
   const out = new Map<string, string>()
   const { prose, rows } = splitAnswer(text)
   if (rows) return []

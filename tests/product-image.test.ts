@@ -305,6 +305,9 @@ describe('fetchProductImage against a local test shop', () => {
       } else if (req.url === '/odd-case.jpg') {
         res.writeHead(200, { 'content-type': 'IMAGE/JPG; charset=binary' })
         res.end(PNG)
+      } else if (req.url === '/short') {
+        res.writeHead(302, { location: '/forbidden' })
+        res.end()
       } else if (req.url === '/forbidden') {
         res.writeHead(403)
         res.end()
@@ -356,6 +359,9 @@ describe('fetchProductImage against a local test shop', () => {
     await expect(fetchProductImage(`${base}/forbidden`, { allowPrivate: true })).rejects.toMatchObject({ code: 'blocked' })
     await expect(fetchProductImage(`${base}/nope`, { allowPrivate: true })).rejects.toMatchObject({ code: 'not-found' })
     await expect(fetchProductImage(`${base}/plain`, { allowPrivate: true })).rejects.toMatchObject({ code: 'no-image' })
+  })
+  it('says which address refused, after a redirect', async () => {
+    await expect(fetchProductImage(`${base}/short`, { allowPrivate: true })).rejects.toMatchObject({ code: 'blocked', page: `${base}/forbidden` })
   })
   it('reports a captcha page served with status 200 as blocked, not as a page without a picture', async () => {
     await expect(fetchProductImage(`${base}/captcha`, { allowPrivate: true })).rejects.toMatchObject({ code: 'blocked' })

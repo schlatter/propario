@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
+import { db } from '../../db/db'
 import { addProduct, updateProject } from '../../db/repo'
 import { filledLabels, productName } from '../../domain/display'
-import { sameLink } from '../../domain/links'
+import { hasLink, withoutTracking } from '../../domain/links'
+import type { SharedNames } from '../../domain/shared-page'
 import { hostOf, looksLikeUrl, normalizeUrl } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { ImageError, loadProductImage } from '../../images'
@@ -48,18 +50,36 @@ export function QuickAdd({ data, onOpen, inline = false }: { data: ProjectData; 
 /**
  * A product from its shop link: added at once, its page read in the background for picture,
  * price and dimensions (only empty fields are filled). Failures are said, never swallowed; with
- * `quiet`, only failures are.
+ * `quiet`, only failures are. `opens`: its details open next and say themselves that the shop
+ * refused (PageStep.tsx). `shared` is what it was shared as, used when the page names none.
  */
-export async function addFromLink(projectId: string, url: string, m: Messages, toast: (text: string) => void, quiet = false): Promise<string> {
+export async function addFromLink(
+  projectId: string,
+  link: string,
+  m: Messages,
+  toast: (text: string) => void,
+  { quiet = false, opens = false, shared }: { quiet?: boolean; opens?: boolean; shared?: SharedNames } = {},
+): Promise<string> {
+  const url = withoutTracking(link)
   const created = await addProduct(projectId, { url, retailer: hostOf(url) })
-  const tell = (filled: string[] | undefined) => !quiet && filled?.length && toast(m.pageImport.filled(filledLabels(filled, m)))
-  void loadProductImage(created)
-    .then((r) => tell(r.filled))
+  // A short link shows only once it was followed that its product is already here.
+  const twin = async () => {
+    const all = await db.products.where('projectId').equals(projectId).toArray()
+    const now = all.find((p) => p.id === created.id)
+    return !!now && now.url !== created.url && all.some((p) => p.id !== now.id && hasLink(p, now.url))
+  }
+  void loadProductImage(created, undefined, undefined, shared)
+    .then(async (r) => {
+      if (await twin()) toast(m.pageImport.twice)
+      else if (!quiet && r.filled.length) toast(m.pageImport.filled(filledLabels(r.filled, m)))
+    })
     // Never silent: say why nothing came, and what the address gave instead.
-    .catch((e) => {
-      const filled = e instanceof ImageError && e.filled?.length ? ` ${m.pageImport.fromAddress(filledLabels(e.filled, m))}` : ''
+    .catch(async (e) => {
+      if (await twin()) return toast(m.pageImport.twice)
+      const filled = e instanceof ImageError && e.filled?.length ? m.pageImport.fromAddress(filledLabels(e.filled, m)) : ''
+      if (opens && e instanceof ImageError && e.code === 'blocked') return void (filled && toast(filled))
       const why = e instanceof ImageError ? m.image.error[e.code] : m.image.error.failed
-      toast(`${hostOf(url)}: ${why}${filled}`)
+      toast([`${hostOf(url)}: ${why}`, filled].filter(Boolean).join(' '))
     })
   return created.id
 }
@@ -80,7 +100,7 @@ function QuickAddForm({ data, onOpen, autoFocus }: { data: ProjectData; onOpen: 
     if (looksLikeUrl(value)) {
       const url = normalizeUrl(value)
       // The same page again: no second entry – offer what the page adds to the existing one.
-      const existing = products.find((x) => sameLink(x.url, url))
+      const existing = products.find((x) => hasLink(x, url))
       if (existing) {
         setText('')
         onOpen(existing.id)
@@ -88,7 +108,7 @@ function QuickAddForm({ data, onOpen, autoFocus }: { data: ProjectData; onOpen: 
         void pageUpdate(existing, { title: m.pageUpdate.duplicateTitle(name), text: m.pageUpdate.duplicateText })
         return
       }
-      const createdId = await addFromLink(project.id, url, m, toast)
+      const createdId = await addFromLink(project.id, url, m, toast, { opens: true })
       setText('')
       onOpen(createdId)
     } else {

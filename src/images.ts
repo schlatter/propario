@@ -9,7 +9,9 @@ import { DEMO_ONLY } from './site'
 import { api } from './api'
 import { takeFacts, updateProduct } from './db/repo'
 import type { Corner, Crop, Drawing, PictureView, Product, ShapePart } from './db/types'
-import { safeHref } from './domain/values'
+import { behindShortLink, hasLink } from './domain/links'
+import { hostOf, safeHref } from './domain/values'
+import type { SharedNames } from './domain/shared-page'
 import { cleanFacts, type ProductFacts } from './shared/product-facts.ts'
 import {
   furtherCandidates,
@@ -49,6 +51,8 @@ export class ImageError extends Error {
   code: ImageErrorCode
   /** Facts of a page that was read although no picture came of it. */
   facts?: ProductFacts
+  /** The address that answered, after redirects. */
+  page?: string
   /** What was taken from those facts (set by loadProductImage). */
   filled?: string[]
   constructor(code: ImageErrorCode, facts?: ProductFacts) {
@@ -69,7 +73,7 @@ export function productImage(p: Pick<Product, 'image'> | null | undefined): stri
 }
 
 /** Ask the server for the main image of a product page (or an image URL). */
-export async function fetchRemoteImage(url: string, signal?: AbortSignal): Promise<{ blob: Blob; source: string; facts: ProductFacts }> {
+export async function fetchRemoteImage(url: string, signal?: AbortSignal): Promise<{ blob: Blob; source: string; page?: string; facts: ProductFacts }> {
   // The demo and the website read no shop pages: they talk to no server (src/demo.ts).
   if (DEMO_ONLY || isDemo()) throw new ImageError('demo')
   let res: Response
@@ -81,12 +85,22 @@ export async function fetchRemoteImage(url: string, signal?: AbortSignal): Promi
   }
   const type = res.headers.get('content-type') ?? ''
   if (res.ok && type.startsWith('image/')) {
-    return { blob: await res.blob(), source: decodeURI(res.headers.get('x-image-source') ?? url), facts: readFacts(res.headers.get('x-product-facts')) }
+    const page = res.headers.get('x-page-address')
+    const source = res.headers.get('x-image-source')
+    return {
+      blob: await res.blob(),
+      source: source ? decodeURI(source) : url,
+      page: page ? decodeURI(page) : undefined,
+      facts: readFacts(res.headers.get('x-product-facts')),
+    }
   }
   if (type.includes('json')) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string; facts?: unknown }
+    const body = (await res.json().catch(() => ({}))) as { error?: string; facts?: unknown; page?: unknown }
     const code = KNOWN.find((c) => c === body.error)
-    if (code) throw new ImageError(code, body.facts ? cleanFacts(body.facts) : undefined)
+    if (code)
+      throw Object.assign(new ImageError(code, body.facts ? cleanFacts(body.facts) : undefined), {
+        page: typeof body.page === 'string' ? body.page : undefined,
+      })
     if (body.error === 'disabled') throw new ImageError('unavailable')
     throw new ImageError('failed')
   }
@@ -174,13 +188,82 @@ export async function uploadImage(projectId: string, blob: Blob): Promise<string
 }
 
 /**
+ * Keeps the product's own address instead of the short link its app shared, so the same product is
+ * recognised when it comes again; the short one stays among its further links. Only while the link is still the one that was read.
+ */
+async function followShortLink(p: Product, read: string, page: string | undefined): Promise<string | null> {
+  const url = page && read === safeHref(p.url) ? behindShortLink(read, page) : null
+  if (!url) return null
+  const now = await db.products.get(p.id)
+  if (now?.url === p.url)
+    await updateProduct(now, {
+      url,
+      ...(hasLink({ url, links: now.links }, read) ? {} : { links: [...(now.links ?? []), read] }),
+      ...(now.retailer === hostOf(p.url) ? { retailer: hostOf(url) } : {}),
+    })
+  return url
+}
+
+/** How many reads run per product, and which address of it refused since the app was opened. */
+const reads = new Map<string, number>()
+const refusals = new Map<string, string>()
+const watchers = new Set<() => void>()
+const changed = () => watchers.forEach((tell) => tell())
+export function watchPages(tell: () => void): () => void {
+  watchers.add(tell)
+  return () => void watchers.delete(tell)
+}
+/** What is known of a product's shop page: being read, refused at its present address, or nothing. */
+export const pageState = (p: Pick<Product, 'id' | 'url'>): 'reading' | 'refused' | null =>
+  reads.has(p.id) ? 'reading' : p.url && refusals.get(p.id) === p.url ? 'refused' : null
+
+/** Runs a job that reads for a product; several may run at once. */
+export async function whileReading<T>(id: string, job: () => Promise<T>): Promise<T> {
+  reads.set(id, (reads.get(id) ?? 0) + 1)
+  changed()
+  try {
+    return await job()
+  } finally {
+    const left = reads.get(id)! - 1
+    if (left) reads.set(id, left)
+    else reads.delete(id)
+    changed()
+  }
+}
+
+/**
  * Download, shrink and store the image for one product. `from` defaults to the image URL, then
  * the product link. What the page says about the product fills its empty fields (see
  * src/domain/page-import.ts) – also when the page has no usable picture. Returns the facts and
- * what was taken from them; on failure the ImageError carries the same. `name` is what the product
+ * what was taken from them; on failure the ImageError carries the same. `shared` is what the product
  * was shared as: used when the page names none.
  */
-export async function loadProductImage(p: Product, from?: string, signal?: AbortSignal, name?: string): Promise<{ facts: ProductFacts; filled: string[] }> {
+export async function loadProductImage(
+  p: Product,
+  from?: string,
+  signal?: AbortSignal,
+  shared: SharedNames = {},
+): Promise<{ facts: ProductFacts; filled: string[] }> {
+  return whileReading(p.id, async () => {
+    try {
+      const got = await readForProduct(p, from, signal, shared)
+      refusals.delete(p.id)
+      return got
+    } catch (e) {
+      // Only the product's own page; a picture's address may refuse for itself.
+      if (e instanceof ImageError && e.code === 'blocked' && (from ?? (safeHref(p.imageUrl) || safeHref(p.url))) === safeHref(p.url))
+        refusals.set(p.id, (await db.products.get(p.id))?.url ?? p.url)
+      throw e
+    }
+  })
+}
+
+async function readForProduct(
+  p: Product,
+  from: string | undefined,
+  signal: AbortSignal | undefined,
+  shared: SharedNames,
+): Promise<{ facts: ProductFacts; filled: string[] }> {
   const target = from ?? (safeHref(p.imageUrl) || safeHref(p.url))
   if (!target) throw new ImageError('invalid-url')
   let got: Awaited<ReturnType<typeof fetchRemoteImage>>
@@ -188,14 +271,17 @@ export async function loadProductImage(p: Product, from?: string, signal?: Abort
     got = await fetchRemoteImage(target, signal)
   } catch (e) {
     if (e instanceof ImageError) {
+      const address = (await followShortLink(p, target, e.page)) ?? target
       // A page that refuses to be read still has an address that names the product.
-      const read = e.facts ?? (target === safeHref(p.url) ? factsFromUrl(target) : undefined)
+      const read = (Object.keys(e.facts ?? {}).length ? e.facts : undefined) ?? (target === safeHref(p.url) ? factsFromUrl(address) : undefined)
       // The shared title names the product better than its address does.
-      const facts = name && !e.facts?.name ? { ...read, name } : read
+      const name = e.facts?.name ?? shared.title ?? read?.name ?? shared.text
+      const facts = name ? { ...read, name } : read
       if (facts && (facts.name || facts.specs?.length)) e.filled = await takeFacts(p, facts)
     }
     throw e
   }
+  await followShortLink(p, target, got.page)
   await roomFor(p, 'main')
   const image = await uploadImage(p.projectId, await shrinkImage(got.blob))
   await changePictures(p, (c) => {
@@ -203,7 +289,8 @@ export async function loadProductImage(p: Product, from?: string, signal?: Abort
     if (!next) throw new ImageError('full')
     return { ...next, imageUrl: c.imageUrl || got.source }
   })
-  const filled = await takeFacts(p, name && !got.facts.name ? { ...got.facts, name } : got.facts)
+  const name = got.facts.name ?? shared.title ?? shared.text
+  const filled = await takeFacts(p, name ? { ...got.facts, name } : got.facts)
   void addFurtherFromPage(p, got.facts.images ?? [], got.source)
   return { facts: got.facts, filled }
 }
@@ -213,7 +300,9 @@ export async function loadProductImage(p: Product, from?: string, signal?: Abort
  * filled, and – for a product without a picture – the server copies it from its address, so a
  * shop that refuses its pages to the server still gives product and picture. Returns what was taken.
  */
-export async function takeSharedPage(p: Product, facts: ProductFacts): Promise<string[]> {
+export const takeSharedPage = (p: Product, facts: ProductFacts): Promise<string[]> => whileReading(p.id, () => takePage(p, facts))
+
+async function takePage(p: Product, facts: ProductFacts): Promise<string[]> {
   const filled = await takeFacts(p, facts)
   if (picturesOf(p).image) return filled
   for (const url of (facts.images ?? []).slice(0, 3)) {

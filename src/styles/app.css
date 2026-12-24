@@ -1133,8 +1133,12 @@ dialog.drawer {
 
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: 24px;
+  /* A popover is centred and framed by the browser; this one stands at the bottom. */
+  inset: auto auto 24px 50%;
+  /* Else only the half right of the middle counts as room. */
+  width: max-content;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%);
   z-index: 100;
   background: var(--ink);
@@ -2304,6 +2308,47 @@ table.map {
   background: var(--surface-2);
   border-style: dashed;
   border-color: var(--line-strong);
+}
+/* Picture and price are missing: what to do about it, in the picture's place. */
+.pimg-stage.empty.ask {
+  height: auto;
+  min-height: 140px;
+  padding: 0;
+}
+.page-step {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+}
+.page-step > b {
+  font-size: 16px;
+}
+.page-step p,
+.page-setup p {
+  margin: 0;
+  max-width: 44ch;
+  text-wrap: balance;
+}
+.page-setup h2:focus {
+  outline: none;
+}
+.page-steps {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding-left: 20px;
+}
+.page-steps li > * + .row {
+  margin-top: 8px;
+}
+@media (pointer: coarse) {
+  .page-step .btn,
+  .page-setup .btn,
+  .page-step .link-btn {
+    min-height: 44px;
+  }
 }
 .pimg-stage.over {
   border-color: var(--focus);

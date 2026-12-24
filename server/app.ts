@@ -34,6 +34,12 @@ export function securityHeaders(res: ServerResponse, https: boolean, csp = CSP):
   if (https) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
 }
 
+/** An address from a shop as a header; left out when long, as a proxy may refuse the whole answer for it. */
+export function addressHeader(name: string, address: string): Record<string, string> {
+  const value = encodeURI(address)
+  return value.length <= 1000 ? { [name]: value } : {}
+}
+
 class HttpError extends Error {
   status: number
   constructor(status: number, code: string) {
@@ -453,7 +459,8 @@ export function createApp(db: DB, config: Config, version: string | null = null)
         res.writeHead(200, {
           'Content-Type': img.contentType,
           'Cache-Control': 'private, no-store',
-          'X-Image-Source': encodeURI(img.source),
+          ...addressHeader('X-Image-Source', img.source),
+          ...addressHeader('X-Page-Address', img.page),
           // Checked, size-limited facts (src/shared/product-facts.ts) as base64url JSON.
           'X-Product-Facts': encodeFacts(img.facts),
         })
@@ -461,7 +468,7 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       } catch (e) {
         const err = e instanceof ImageFetchError ? e : new ImageFetchError('failed', 502)
         // The page may have been read although no picture came of it; its facts still help.
-        return send(res, err.status, err.facts ? { error: err.code, facts: err.facts } : { error: err.code })
+        return send(res, err.status, { error: err.code, facts: err.facts, page: err.page })
       }
     }
 

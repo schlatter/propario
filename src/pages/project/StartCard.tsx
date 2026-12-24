@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addRequirementsWithRules, deleteProject, loadBundle, updateProject } from '../../db/repo'
-import { linksIn, sameLink } from '../../domain/links'
+import { hasLink, linksIn } from '../../domain/links'
 import { startNeeded, startSteps, untouched } from '../../domain/start'
 import { factsFromUrl } from '../../domain/url-facts'
 import { hostOf, normalizeUrl, parsePrice } from '../../domain/values'
@@ -90,7 +90,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
   const toast = useToast()
   const { project, products, requirements } = data
   const steps = startSteps(project, products)
-  const links = linksIn(project.description).filter((url) => !products.some((p) => sameLink(p.url, url)))
+  const links = linksIn(project.description).filter((url) => !products.some((p) => hasLink(p, url)))
   const [label, setLabel] = useState('')
   /** The unit of the common criterion chosen last, for a number typed without one. */
   const [unit, setUnit] = useState('')

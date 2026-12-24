@@ -2,9 +2,10 @@
  * What a person's own browser hands to Propario about a product: the "Add to Propario" bookmark
  * (src/page-reader.js) sends the open shop page's product parts, the share sheet a title. Both are
  * untrusted – any site can open Propario's share address – so they go through the same parser
- * and checks as a page the server read, and nothing is saved before a comparison is chosen.
+ * and checks as a page the server read, and nothing is saved before a comparison or product is chosen.
  */
 import { extractImageCandidates, extractProductFacts, stripSiteName } from '../shared/page-facts.ts'
+import { SMALL } from './url-facts.ts'
 import { cleanFacts, type ProductFacts } from '../shared/product-facts.ts'
 
 /** The bookmark sends at most 300 000 characters of page (plus line breaks); encoded they are longer. */
@@ -21,6 +22,39 @@ export function sharedName(title: string | null | undefined): string | undefined
   const t = (title ?? '').slice(0, 300).trim()
   if (!t || /https?:\/\/|^www\./i.test(t)) return undefined
   return cleanFacts({ name: stripSiteName(t) }).name
+}
+
+/** How a message begins that talks about the product instead of naming it. */
+const CHAT = /^(schau|guck|sieh|see|hey|hallo|hello|hi|ich|gefunden|found|empfehlung)(?=[\s,:!]|$)/i
+const message = (t: string) => CHAT.test(t) || /[:!?]$/.test(t)
+
+/** Written like a name: at least two words, each with a capital or digit except "auf", "with" … inside. */
+function nameLike(line: string): boolean {
+  const words = line.split(/\s+/)
+  return words.length >= 2 && !SMALL.has(words[0].toLowerCase()) && words.every((w) => SMALL.has(w) || !/^\p{Ll}/u.test(w))
+}
+
+/** What an app's share names the product: its title, and – less sure – the words before the link. */
+export interface SharedNames {
+  title?: string
+  text?: string
+}
+
+/**
+ * The names in a share. Many Android apps send no title but "Regal Cleo https://…". People also
+ * write messages there, so the text counts only as one line before the link with nothing after it
+ * and only when written like a name; it is used last, after what the address says.
+ */
+export function sharedNames(title: string | null | undefined, text: string | null | undefined): SharedNames {
+  const names: SharedNames = {}
+  const t = (title ?? '').trim()
+  // A title such as "Amazon.de" is the shop.
+  if (!message(t) && !/^\S+\.[a-z]{2,}$/i.test(t)) names.title = sharedName(t)
+  const all = (text ?? '').slice(0, 2000).trim()
+  const before = all.slice(0, Math.max(0, all.search(/https?:\/\/\S+$/i))).trim()
+  const line = before.includes('\n') ? '' : before.replace(/^["“”„]+|["“”„]+$/g, '')
+  if (line && !message(line) && nameLike(line)) names.text = sharedName(line)
+  return names
 }
 
 /** The page the bookmark sent (`#page=…`), or null when there is none or it cannot be read. */
