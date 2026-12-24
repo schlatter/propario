@@ -408,6 +408,11 @@ svg.glyph {
   outline-offset: -1px;
   border-color: transparent;
 }
+/* Typed, but not saved (src/ui/inputs.tsx): needs a look. */
+.unsaved:not(:focus) {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -1px;
+}
 .select {
   appearance: none;
   padding-right: 32px;

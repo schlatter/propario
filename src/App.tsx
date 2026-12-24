@@ -3,12 +3,12 @@ import { endDemo, isDemo } from './demo'
 import { Overview } from './pages/Overview'
 import { Starting, StartProblem } from './ui/StartProblem'
 import { currentStep } from './diagnostics'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, HashRouter, NavLink, Navigate, Route, Routes, Link, useLocation } from 'react-router-dom'
 import { ApiError } from './api'
 import { I18nProvider, useI18n } from './i18n'
 import { SessionProvider, useSession } from './session'
-import { ConfirmProvider, ToastProvider, useToast } from './ui/Dialog'
+import { ConfirmProvider, ToastProvider, useConfirm, useToast } from './ui/Dialog'
 import { JoinPage, SignInPage } from './pages/Auth'
 import { UpdateNotice, WhatsNew } from './ui/Updates'
 import { Glyph } from './ui/Glyph'
@@ -85,33 +85,70 @@ function Saving() {
   )
 }
 
-/** A change the server refused or could not receive must never pass silently. */
+/**
+ * A change the server refused or could not receive must never pass silently. Typed text waits in a
+ * dialog until the person decides: it may stand nowhere else any more (src/ui/inputs.tsx).
+ */
 function SaveErrors() {
   const { m } = useI18n()
   const toast = useToast()
+  const confirm = useConfirm()
+  const waiting = useRef<ApiError[]>([])
+  const asking = useRef(false)
+  const gone = useRef(false)
   useEffect(() => {
-    const onError = (e: PromiseRejectionEvent) => {
-      const err = e.reason
-      if (!(err instanceof ApiError)) return
-      e.preventDefault()
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
+  useEffect(() => {
+    const textFor = (err: ApiError) =>
+      err.code === 'demo'
+        ? m.errors.demo
+        : err.code === 'offline'
+          ? m.errors.offline
+          : err.status === 403
+            ? m.errors.forbidden
+            : err.status === 404
+              ? m.errors.notFound
+              : err.status === 429
+                ? m.errors.tooMany
+                : err.retry
+                  ? m.errors.server
+                  : m.errors.generic
+    const ask = async () => {
+      if (asking.current) return
+      asking.current = true
+      while (waiting.current.length) {
+        const again = await confirm({
+          title: m.errors.notSaved,
+          text: textFor(waiting.current[0]),
+          confirmLabel: m.errors.tryAgain,
+          cancelLabel: m.common.close,
+          mustDecide: true,
+        })
+        // Everything that failed while it was open is answered with it, in order.
+        const failed = waiting.current.splice(0)
+        if (!again || gone.current) continue // `gone`: signed out meanwhile
+        for (const err of failed) await err.retry!().catch((e: unknown) => (e instanceof ApiError ? handle(e) : void Promise.reject(e)))
+      }
+      asking.current = false
+    }
+    const handle = (err: ApiError) => {
       if (err.status === 401) return // the session provider shows the sign-in page
-      toast(
-        err.code === 'demo'
-          ? m.errors.demo
-          : err.code === 'offline'
-            ? m.errors.offline
-            : err.status === 403
-              ? m.errors.forbidden
-              : err.status === 404
-                ? m.errors.notFound
-                : err.status === 429
-                  ? m.errors.tooMany
-                  : m.errors.generic,
-      )
+      if (!err.retry) return toast(textFor(err))
+      waiting.current.push(err)
+      void ask()
+    }
+    const onError = (e: PromiseRejectionEvent) => {
+      if (!(e.reason instanceof ApiError)) return
+      e.preventDefault()
+      handle(e.reason)
     }
     window.addEventListener('unhandledrejection', onError)
     return () => window.removeEventListener('unhandledrejection', onError)
-  }, [m, toast])
+  }, [m, toast, confirm])
   return null
 }
 

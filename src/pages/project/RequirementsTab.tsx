@@ -218,7 +218,7 @@ function BudgetRow({
   hint: string
   value: number | null
   priority: Priority
-  onValue: (n: number | null) => void
+  onValue: (n: number | null) => Promise<void>
   onPriority: (p: Priority) => void
 }) {
   const { m, fmt } = useI18n()
@@ -243,7 +243,7 @@ function BudgetRow({
             aria-label={label}
             onCommit={(v) => {
               const n = parsePrice(v)
-              onValue(n !== null && n >= 0 ? n : null)
+              return onValue(n !== null && n >= 0 ? n : null)
             }}
           />
           <span className="muted">€</span>
@@ -375,7 +375,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
                 type={prop?.type === 'date' ? 'date' : 'text'}
                 onCommit={(v) => {
                   const n = parseNumber(v, c.target.kind === 'price' ? 'money' : fmt.decimal)
-                  void set({ condition: { ...c, value: ops === NUMERIC_OPS && n !== null ? n : v } })
+                  return set({ condition: { ...c, value: ops === NUMERIC_OPS && n !== null ? n : v } })
                 }}
               />
             )}

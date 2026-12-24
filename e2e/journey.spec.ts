@@ -1786,6 +1786,81 @@ test('Ada invites Flo from the comparison, who joins and has it right away', asy
   await context.close()
 })
 
+test('text typed while the server cannot be reached is not lost, in an open field or a closed one', async () => {
+  const { page } = ada
+  await go(page, 'Comparisons')
+  await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
+  const details = page.locator('table.grid tbody .name-model').first()
+  await details.click()
+  const drawer = page.locator('dialog.drawer')
+  const comments = drawer.getByRole('textbox', { name: 'Comments', exact: true })
+  const pros = drawer.getByRole('textbox', { name: 'Pros', exact: true })
+  const [before, prosBefore] = [await comments.inputValue(), await pros.inputValue()]
+  const failed = page.getByRole('alertdialog')
+  const again = failed.getByRole('button', { name: 'Try again' })
+  const offline = () => page.route('**/api/changes', (route) => route.abort())
+  const online = () => page.unroute('**/api/changes')
+
+  // The details stay open: the text stays in its field, marked, also after the message is closed.
+  await offline()
+  await comments.fill('Asked the shop: delivery takes three weeks.')
+  await comments.blur()
+  await expect(failed).toContainText('the change was not saved')
+  // It came by itself: neither a stray key nor a tap beside it gives the text up.
+  await expect(again).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.mouse.click(5, 5)
+  await expect(failed).toBeVisible()
+  await accessible(page, 'a change that was not saved')
+  await failed.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(comments).toHaveValue('Asked the shop: delivery takes three weeks.')
+  await expect(comments).toHaveAttribute('aria-invalid', 'true')
+
+  // Leaving the field sends it again; sent from the message, the mark goes as well.
+  await comments.focus()
+  await comments.blur()
+  await expect(failed).toBeVisible()
+  await online()
+  await again.click()
+  await expect(failed).toHaveCount(0)
+  await expect(comments).toHaveValue('Asked the shop: delivery takes three weeks.')
+  await expect(comments).not.toHaveAttribute('aria-invalid', 'true')
+
+  // Two fields, and the details closed right after typing: the message still holds both.
+  let giveUp = () => {}
+  const slow = new Promise<void>((resolve) => (giveUp = resolve))
+  await page.route('**/api/changes', (route) => slow.then(() => route.abort()))
+  await pros.fill('Quiet hinges')
+  await comments.fill('The hinges are on the left.')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(drawer).toBeHidden()
+  giveUp()
+  await again.click()
+  await expect(again).toBeVisible() // still no connection: it asks again
+  const saved = (text: string) => page.waitForResponse((r) => r.url().endsWith('/api/changes') && r.ok() && (r.request().postData() ?? '').includes(text))
+  const both = Promise.all([saved('Quiet hinges'), saved('The hinges are on the left.')])
+  await online()
+  await again.click()
+  await both
+  await expect(failed).toHaveCount(0)
+  await page.reload()
+  await details.click()
+  await expect(comments).toHaveValue('The hinges are on the left.')
+  await expect(pros).toHaveValue('Quiet hinges')
+
+  // Back while still typing: the field goes without a blur, its text is saved all the same.
+  await comments.fill('Typed, then went back.')
+  await page.goBack()
+  await expect(drawer).toBeHidden()
+  await details.click()
+  await expect(comments).toHaveValue('Typed, then went back.')
+
+  await pros.fill(prosBefore)
+  await comments.fill(before)
+  await comments.blur()
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+})
+
 test('troubleshooting: a detailed log on one device and a support package without contents', async () => {
   const { page } = ada
   await go(page, 'Settings')

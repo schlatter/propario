@@ -1344,7 +1344,10 @@ export const en = {
     showWhatsNew: 'Show what is new after an update',
   },
   errors: {
+    notSaved: 'Not saved',
+    tryAgain: 'Try again',
     offline: 'No connection to the server – the change was not saved.',
+    server: 'The server has a problem – the change was not saved.',
     forbidden: 'You can only view this comparison – the change was not saved.',
     notFound: 'This comparison is no longer available to you.',
     tooMany: 'Very many changes in a short time – this one was not saved. Please wait a few minutes.',

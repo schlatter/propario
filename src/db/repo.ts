@@ -286,6 +286,11 @@ export function changeReviews(product: Product, fn: (reviews: Review[]) => Revie
   return changeList(product, (p) => ({ reviews: fn(p.reviews ?? []) }))
 }
 
+/** The purchase is stored as a whole too: each edit of a field in it starts from the current one. */
+export function changePurchase(product: Product, fn: (purchase: Product['purchase']) => Product['purchase']) {
+  return changeList(product, (p) => ({ purchase: fn(p.purchase) }))
+}
+
 /** Changes one custom value only, so two people editing different fields of a product do not collide. */
 export async function setProductValue(product: Product, propertyId: string, value: Product['values'][string]) {
   await commit([patch('products', product, { values: { [propertyId]: value === '' ? null : value } })])

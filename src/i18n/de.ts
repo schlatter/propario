@@ -1356,7 +1356,10 @@ export const de: Messages = {
     showWhatsNew: 'Nach einem Update zeigen, was neu ist',
   },
   errors: {
+    notSaved: 'Nicht gespeichert',
+    tryAgain: 'Erneut versuchen',
     offline: 'Keine Verbindung zum Server – die Änderung wurde nicht gespeichert.',
+    server: 'Der Server hat ein Problem – die Änderung wurde nicht gespeichert.',
     forbidden: 'Du darfst diesen Vergleich nur ansehen – die Änderung wurde nicht gespeichert.',
     notFound: 'Dieser Vergleich ist für dich nicht mehr verfügbar.',
     tooMany: 'Sehr viele Änderungen in kurzer Zeit – diese wurde nicht gespeichert. Bitte ein paar Minuten warten.',

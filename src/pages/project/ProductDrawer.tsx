@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { deleteProduct, duplicateProduct, setDecision, updateProduct, updateProject } from '../../db/repo'
+import { changePurchase, deleteProduct, duplicateProduct, setDecision, updateProduct, updateProject } from '../../db/repo'
 import { EXCLUSION_CATEGORIES, STATUSES, type ExclusionCategory, type Product, type PurchaseStatus } from '../../db/types'
 import { displayName } from '../../domain/display'
 import { lookupLinks } from '../../domain/lookup'
@@ -111,6 +111,7 @@ function DrawerContent({
   const isDecision = project.decisionProductId === p.id
   const href = safeHref(p.url)
   const set = (patch: Partial<Product>) => updateProduct(p, patch)
+  const setPurchase = (fn: (current: Product['purchase']) => Product['purchase']) => changePurchase(p, fn)
   const name = displayName(p, m)
   const title = useRef<HTMLHeadingElement>(null)
   const go = (id: string | null | undefined) => {
@@ -159,12 +160,14 @@ function DrawerContent({
   const replaceable = data.products.filter((o) => o.id !== p.id && inUse(o))
   const datesHint = p.purchase.privateSale ? m.product.privateSaleDatesHint : m.product.purchaseDatesHint
   /** Stores a purchase; a bought one also marks the comparison and offers to retire the old thing. */
-  const savePurchase = async (next: Product['purchase']) => {
+  const savePurchase = async (change: (current: Product['purchase']) => Product['purchase']) => {
     // What is ordered or bought takes the product's price and shop unless others are known.
-    const ordered = next.status !== 'none'
-    const purchase = { ...next, price: next.price ?? (ordered ? p.price : null), retailer: next.retailer || (ordered ? p.retailer : '') }
-    await set({ purchase })
-    if (purchase.status !== 'purchased') return
+    await setPurchase((c) => {
+      const next = change(c)
+      const ordered = next.status !== 'none'
+      return { ...next, price: next.price ?? (ordered ? p.price : null), retailer: next.retailer || (ordered ? p.retailer : '') }
+    })
+    if (change(p.purchase).status !== 'purchased') return
     if (p.purchase.status !== 'purchased') {
       setBoughtNow(p.id)
       setRetiredNow([])
@@ -380,7 +383,7 @@ function DrawerContent({
                 value={p.url}
                 onCommit={(v) => {
                   const url = normalizeUrl(v)
-                  void set({ url, retailer: p.retailer || hostOf(url) })
+                  return set({ url, retailer: p.retailer || hostOf(url) })
                 }}
               />
             </Field>
@@ -425,9 +428,9 @@ function DrawerContent({
                   className="input"
                   type="url"
                   value={p.imageUrl}
-                  onCommit={(v) => {
+                  onCommit={async (v) => {
                     const imageUrl = normalizeUrl(v)
-                    void set({ imageUrl })
+                    await set({ imageUrl })
                     // Keep a local copy when possible; otherwise the link is shown as is.
                     if (safeHref(imageUrl)) void loadProductImage({ ...p, imageUrl }, imageUrl).catch(() => {})
                   }}
@@ -574,7 +577,7 @@ function DrawerContent({
                     const next = { ...p.purchase, status: s }
                     // An order that is now here arrived today, unless a day is already known.
                     const arrived = s === 'purchased' && p.purchase.status === 'ordered' && !p.purchase.receivedOn
-                    await savePurchase(arrived ? withReceivedOn(next, todayIso()) : next)
+                    await savePurchase(() => (arrived ? withReceivedOn(next, todayIso()) : next))
                   }}
                 >
                   {m.purchase[s]}
@@ -614,7 +617,7 @@ function DrawerContent({
             {p.purchase.status !== 'none' && (
               <div className="grid-2">
                 <Field label={m.field.purchaseDate}>
-                  <CommitInput className="input" type="date" value={p.purchase.date} onCommit={(v) => set({ purchase: withPurchaseDate(p.purchase, v) })} />
+                  <CommitInput className="input" type="date" value={p.purchase.date} onCommit={(v) => setPurchase((c) => withPurchaseDate(c, v))} />
                 </Field>
                 <Field label={m.field.receivedOn}>
                   <CommitInput
@@ -624,7 +627,7 @@ function DrawerContent({
                     onCommit={(v) => {
                       const next = withReceivedOn(p.purchase, v)
                       // The day it arrived turns an order into a purchase, like choosing "Bought".
-                      void (next.status === p.purchase.status ? set({ purchase: next }) : savePurchase(next))
+                      return next.status === p.purchase.status ? setPurchase((c) => withReceivedOn(c, v)) : savePurchase((c) => withReceivedOn(c, v))
                     }}
                   />
                 </Field>
@@ -633,14 +636,14 @@ function DrawerContent({
                     className="input"
                     inputMode="decimal"
                     value={fmt.amount(p.purchase.price)}
-                    onCommit={(v) => set({ purchase: { ...p.purchase, price: parsePrice(v) } })}
+                    onCommit={(v) => setPurchase((c) => ({ ...c, price: parsePrice(v) }))}
                   />
                 </Field>
                 <Field label={m.field.purchaseRetailer}>
-                  <CommitInput className="input" value={p.purchase.retailer} onCommit={(v) => set({ purchase: { ...p.purchase, retailer: v } })} />
+                  <CommitInput className="input" value={p.purchase.retailer} onCommit={(v) => setPurchase((c) => ({ ...c, retailer: v }))} />
                 </Field>
                 <Field label={m.field.purchaseNote} hint={m.fieldHint.purchaseNote}>
-                  <CommitInput className="input" value={p.purchase.note} onCommit={(v) => set({ purchase: { ...p.purchase, note: v } })} />
+                  <CommitInput className="input" value={p.purchase.note} onCommit={(v) => setPurchase((c) => ({ ...c, note: v }))} />
                 </Field>
                 <label className="check private-sale">
                   <input
@@ -655,7 +658,7 @@ function DrawerContent({
                     className="input"
                     type="date"
                     value={p.purchase.returnUntil ?? ''}
-                    onCommit={(v) => set({ purchase: { ...p.purchase, returnUntil: v } })}
+                    onCommit={(v) => setPurchase((c) => ({ ...c, returnUntil: v }))}
                   />
                 </Field>
                 <Field label={m.field.warrantyUntil} hint={datesHint}>
@@ -663,7 +666,7 @@ function DrawerContent({
                     className="input"
                     type="date"
                     value={p.purchase.warrantyUntil ?? ''}
-                    onCommit={(v) => set({ purchase: { ...p.purchase, warrantyUntil: v } })}
+                    onCommit={(v) => setPurchase((c) => ({ ...c, warrantyUntil: v }))}
                   />
                 </Field>
                 {p.purchase.status === 'purchased' && (
@@ -672,7 +675,7 @@ function DrawerContent({
                       className="input"
                       type="date"
                       value={p.purchase.retiredOn ?? ''}
-                      onCommit={(v) => set({ purchase: { ...p.purchase, retiredOn: v } })}
+                      onCommit={(v) => setPurchase((c) => ({ ...c, retiredOn: v }))}
                     />
                   </Field>
                 )}
