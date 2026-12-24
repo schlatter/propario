@@ -6,7 +6,28 @@
  */
 import type { ProductFacts } from '../shared/product-facts.ts'
 
-const SMALL = new Set(['mit', 'und', 'in', 'im', 'für', 'fuer', 'aus', 'von', 'zum', 'zur', 'der', 'die', 'das', 'with', 'and', 'for', 'of', 'the'])
+/** Words written small inside a product's name. */
+export const SMALL = new Set([
+  'auf',
+  'mit',
+  'und',
+  'in',
+  'im',
+  'für',
+  'fuer',
+  'aus',
+  'von',
+  'zum',
+  'zur',
+  'der',
+  'die',
+  'das',
+  'with',
+  'and',
+  'for',
+  'of',
+  'the',
+])
 /** Where the name ends: a quantity ("1-st"), a dimension ("b120"), a unit, or a long run of keywords. */
 const STOP = /^(\d+|st|stk|b\d+|t\d+|h\d+|cm|mm|m)$/
 const DIMENSION: Record<string, string> = { b: 'Breite', t: 'Tiefe', h: 'Höhe' }
@@ -24,10 +45,11 @@ export function factsFromUrl(url: string): ProductFacts {
     .filter((s) => (s.match(/-/g) ?? []).length >= 2)
     .sort((a, b) => b.length - a.length)[0]
   if (!slug) return {}
-  // A trailing article number ("…-AB12CD34", "…-123456") is not part of the name.
+  // An article number before the name ("203700792_-…") or after it ("…-AB12CD34", "…-123456") is not part of it.
   const words = slug
     .replace(/\.(html?|php|aspx?)$/i, '')
     .replace(/-[A-Z0-9]{6,}$/, '')
+    .replace(/^\d{7,}[-_]+/, '')
     .toLowerCase()
     .split(/[-_]+/)
     .filter(Boolean)

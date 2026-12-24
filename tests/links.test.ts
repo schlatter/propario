@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct } from '../src/db/factories'
-import { sameLink } from '../src/domain/links'
+import { behindShortLink, sameLink, withoutTracking } from '../src/domain/links'
 import { planFacts } from '../src/domain/page-import'
 
 describe('the same product link', () => {
@@ -15,6 +15,33 @@ describe('the same product link', () => {
     expect(sameLink('https://a.example/p?id=1', 'https://a.example/p?id=2')).toBe(false)
     expect(sameLink('https://a.example/p/1', 'https://b.example/p/1')).toBe(false)
     expect(sameLink('', '')).toBe(false)
+  })
+})
+
+describe('an Amazon address', () => {
+  const ad = 'https://www.amazon.de/Nordhaus-Regal-Cleo/dp/B0ABCDEF12/ref=asc_df_B0ABCDEF12?mcid=64fb&th=1&psc=1&hvadid=69&tag=someshop-21&linkCode=df0'
+
+  it('is the same product with or without title and ad parameters, but not another one or another country', () => {
+    for (const same of ['https://amazon.de/dp/B0ABCDEF12', 'https://www.amazon.de/gp/product/B0ABCDEF12?smid=A1', 'https://m.amazon.de/gp/aw/d/B0ABCDEF12/'])
+      expect(sameLink(ad, same)).toBe(true)
+    expect(sameLink(ad, 'https://www.amazon.de/dp/B0ABCDEF13')).toBe(false)
+    expect(sameLink(ad, 'https://www.amazon.fr/dp/B0ABCDEF12')).toBe(false)
+    expect(sameLink('https://amazon.evil.example/dp/B0ABCDEF12?a=1', 'https://amazon.evil.example/dp/B0ABCDEF12?a=2')).toBe(false)
+  })
+
+  it('is kept with its title and variant, without what belongs to the click', () => {
+    expect(withoutTracking(`${ad}#customerReviews`)).toBe(withoutTracking(ad))
+    expect(withoutTracking(ad)).toBe('https://www.amazon.de/Nordhaus-Regal-Cleo/dp/B0ABCDEF12?th=1&psc=1')
+    expect(withoutTracking('https://www.amazon.de/s?k=regal&page=2')).toBe('https://www.amazon.de/s?k=regal&page=2')
+  })
+
+  it('replaces a short link only by the product it led to', () => {
+    expect(behindShortLink('https://amzn.eu/d/abc', ad)).toBe(withoutTracking(ad))
+    expect(behindShortLink('https://amzn.eu/d/abc', 'https://www.amazon.de/errors/validateCaptcha?x=1')).toBeNull()
+    expect(behindShortLink('https://amzn.eu/d/abc', 'https://shop.example/dp/B0ABCDEF12')).toBeNull()
+    for (const lookalike of ['https://www.amazon.xyz/dp/B0ABCDEF12', 'https://www.amazon.com.de/dp/B0ABCDEF12'])
+      expect(behindShortLink('https://amzn.eu/d/abc', lookalike)).toBeNull()
+    expect(behindShortLink('https://shop.example/x', ad)).toBeNull()
   })
 })
 

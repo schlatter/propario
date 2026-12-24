@@ -355,7 +355,7 @@ stay in view; the quick filters fold behind the filter button next to the filter
 
 ## Add from any shop page
 
-A share only carries the link. The **Add to Propario** bookmark has your own browser read the
+A share only carries the link and the name. The **Add to Propario** bookmark has your own browser read the
 product page you are on: price, picture and data sheet, also from a shop that refuses your server
 or shows it a captcha. Get it under **Settings → Add from any shop page**:
 
@@ -364,7 +364,9 @@ or shows it a captcha. Get it under **Settings → Add from any shop page**:
   paste what you copied as its address. On a product page, type the name into the address bar and
   tap the bookmark. Not every phone browser runs such bookmarks.
 
-On a product page, click it and pick the comparison. Only empty fields are filled; a product that
+While a product's picture and price are missing, its details show these steps in the picture's
+place, with **Set up the bookmark**. On a product page, click the bookmark and pick the product it
+completes, or a comparison to add it to. Only empty fields are filled; a product that
 is already there gets what it is still missing. The bookmark sends only the page's product parts,
 to your Propario and nowhere else; your server then copies the pictures from the shop.
 

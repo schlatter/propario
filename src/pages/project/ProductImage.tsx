@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { updateProduct } from '../../db/repo'
 import type { Product } from '../../db/types'
 import type { Size } from '../../domain/size'
@@ -12,10 +12,13 @@ import {
   isPicture,
   loadProductImage,
   makeMainPicture,
+  pageState,
   productImage,
   removePicture,
+  watchPages,
   type ImageErrorCode,
 } from '../../images'
+import { isDemo } from '../../demo'
 import { MAX_PICTURES } from '../../shared/records.ts'
 import type { ProductFacts } from '../../shared/product-facts.ts'
 import { Glyph } from '../../ui/Glyph'
@@ -24,6 +27,7 @@ import { filledLabels } from '../../domain/display'
 import { Gallery } from './Gallery'
 import { Menu } from '../../ui/Menu'
 import { viewsOf } from '../../domain/pictures'
+import { BookmarkSetup, PageStep } from './PageStep'
 import { PictureViewDialog } from './PictureViewDialog'
 
 /**
@@ -32,12 +36,26 @@ import { PictureViewDialog } from './PictureViewDialog'
  * One menu loads, adds or removes pictures. Ctrl+V anywhere in the details (outside a text field)
  * or dropping on the strip adds a picture; a new picture never replaces one (src/images.ts).
  */
-export function ProductImage({ product: p, name, actions, size }: { product: Product; name: string; actions?: ReactNode; size?: Size }) {
+export function ProductImage({
+  product: p,
+  name,
+  canEdit,
+  actions,
+  size,
+}: {
+  product: Product
+  name: string
+  canEdit: boolean
+  actions?: ReactNode
+  size?: Size
+}) {
   const { m, fmt } = useI18n()
   const file = useRef<HTMLInputElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ImageErrorCode | null>(null)
+  /** Whether that error is the shop page's, not a picture's. */
+  const [pageError, setPageError] = useState(false)
   const [over, setOver] = useState(false)
   // Large view beside the drawer: on hover or keyboard focus (a tap opens the gallery instead).
   const box = useRef<HTMLDivElement>(null)
@@ -54,10 +72,15 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
   const src = productImage(p)
   const stored = !!p.image
   const link = safeHref(p.url)
+  const page = useSyncExternalStore(watchPages, () => pageState(p))
+  // Neither picture nor price: the server could not read the page, the person's browser can. With
+  // a price the page was read or is not needed, and a picture can still be pasted.
+  const [setup, setSetup] = useState(false)
+  const ask = canEdit && !!link && !src && p.price === null && page !== 'reading' && !busy && !isDemo()
 
   /** How many picture jobs run; several may, they are queued in src/images.ts. */
   const jobs = useRef(0)
-  const run = async (job: () => Promise<{ facts: ProductFacts; filled: string[] } | void>) => {
+  const run = async (job: () => Promise<{ facts: ProductFacts; filled: string[] } | void>, readsPage = false) => {
     jobs.current++
     setBusy(true)
     setError(null)
@@ -70,6 +93,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
       if (got && got.facts.price !== undefined && p.price !== null && got.facts.price !== p.price) setPagePrice(got.facts.price)
     } catch (e) {
       setError(e instanceof ImageError ? e.code : 'failed')
+      setPageError(readsPage)
       if (e instanceof ImageError && e.filled) setFilled(e.filled)
     } finally {
       if (--jobs.current === 0) setBusy(false)
@@ -154,7 +178,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
         return (
           <>
             {link && (
-              <button type="button" disabled={busy} onClick={act(() => void run(() => loadProductImage(p, link)))}>
+              <button type="button" disabled={busy} onClick={act(() => void run(() => loadProductImage(p, link), true))}>
                 <Glyph name="refresh" /> {stored ? m.image.reload : m.image.fromLink}
               </button>
             )}
@@ -209,7 +233,8 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
           </button>
         </p>
       )}
-      {error && (
+      {/* The step in the picture's place says it already. */}
+      {error && !(ask && pageError && error === 'blocked') && (
         <p className="small pimg-error" role="alert">
           {m.image.error[error]}
         </p>
@@ -226,7 +251,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
     <div className="pimg">
       <div
         ref={box}
-        className={`pimg-stage${over ? ' over' : ''}${src ? ' zoomable' : ' empty'}`}
+        className={`pimg-stage${over ? ' over' : ''}${src ? ' zoomable' : ' empty'}${ask ? ' ask' : ''}`}
         tabIndex={0}
         onPointerEnter={(e) => src && e.pointerType === 'mouse' && setZoom(true)}
         // Also when the picture appears under a resting pointer (e.g. right after opening the details).
@@ -254,7 +279,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
         role="group"
         aria-roledescription={pictures.length > 1 ? 'carousel' : undefined}
         aria-label={src ? m.image.openGallery(pictures.length) : m.image.dropLabel}
-        aria-busy={busy}
+        aria-busy={busy || page === 'reading'}
         onDragOver={(e) => {
           e.preventDefault()
           setOver(true)
@@ -279,6 +304,8 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
               </div>
             ))}
           </div>
+        ) : ask ? (
+          <PageStep href={link} refused={page === 'refused'} onSetup={() => setSetup(true)} />
         ) : (
           <span className="pimg-hint">{m.image.dropHint}</span>
         )}
@@ -319,7 +346,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
             </button>
           </>
         )}
-        {busy && <span className="pimg-busy">{m.image.working}</span>}
+        {(busy || page === 'reading') && <span className="pimg-busy">{m.image.working}</span>}
       </div>
       {zoom && src && box.current && <Preview anchor={box.current} src={pictures[at]} alt={name} size={zoomSize()} />}
       <div className="pimg-bar">
@@ -335,7 +362,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
         <span className="spacer" />
         {actions}
         {picturesMenu(at, () => show(0))}
-        {link && (
+        {link && !ask && (
           // The shop page, at hand: it is where the product is bought and checked.
           <a className="btn sm primary product-link" href={link} target="_blank" rel="noopener noreferrer">
             <Glyph name="out" /> {hostOf(p.url) || m.common.openLink}
@@ -357,6 +384,7 @@ export function ProductImage({ product: p, name, actions, size }: { product: Pro
       </div>
       {/* Said once, where the person is: in the gallery while it is open. */}
       {gallery === null && notes}
+      {link && <BookmarkSetup href={link} open={setup} onClose={() => setSetup(false)} />}
       {marking && <PictureViewDialog product={p} src={marking} size={size} onClose={() => setMarking(null)} />}
       <Gallery
         pictures={pictures}

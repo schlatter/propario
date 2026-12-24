@@ -8,7 +8,7 @@ import { describePlan, filledLabels } from '../../domain/display'
 import { planFacts } from '../../domain/page-import'
 import { furtherCandidates } from '../../domain/pictures'
 import { useI18n } from '../../i18n'
-import { applyProductPage, ImageError, readProductPage } from '../../images'
+import { applyProductPage, ImageError, readProductPage, whileReading } from '../../images'
 import { useConfirm, useToast } from '../../ui/Dialog'
 
 export function usePageUpdate(properties: PropertyDef[]) {
@@ -18,7 +18,7 @@ export function usePageUpdate(properties: PropertyDef[]) {
   return async (product: Product, opts: { title?: string; text?: string } = {}) => {
     let page: Awaited<ReturnType<typeof readProductPage>>
     try {
-      page = await readProductPage(product.url)
+      page = await whileReading(product.id, () => readProductPage(product.url))
     } catch (e) {
       toast(m.image.error[e instanceof ImageError ? e.code : 'failed'])
       return

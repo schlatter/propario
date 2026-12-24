@@ -107,6 +107,10 @@ switch turns a protection off, development included.
   part number, a euro amount and bounded single-line text pass, on the server and again in the
   browser (`src/shared/product-facts.ts`); the header carrying them is capped at about 6 KB.
   They fill only empty fields and are shown as plain text.
+- The title or text an app shares may become a product's name: untrusted, one short line, through the
+  same check, shown before a comparison is chosen. An Amazon short link is replaced by the address it
+  led to, only when that is a product on one of Amazon's own shops (`behindShortLink`); the
+  short link stays among the product's further links, so it is recognised again.
 - The _Add to Propario_ bookmark (`src/page-reader.js`) runs in the person's browser on the shop
   page they opened. It takes the parts describing the product (product metadata and structured
   data without reviews, authors or orders; data-sheet rows outside header, side bars and pop-ups
@@ -115,11 +119,12 @@ switch turns a protection off, development included.
   outside the same parts and, as far as the page marks them, reviews and other products), the
   page's title and
   its address – as when a link is pasted, only tracking parameters and a password are removed
-  from it. All of it travels after the `#` of `/share`, which browsers send to no server; the
+  from it (of an Amazon address all but the product with its title, variant and
+  seller). All of it travels after the `#` of `/share`, which browsers send to no server; the
   browser's history keeps that address, and the shop's own scripts, among which the bookmark
   runs, could see it. Any site can open such an address, so it is untrusted: the same parser and
   checks as a page the server read, bounded in size and time, only http(s) links, and nothing is
-  saved before the person picks a comparison. Pictures are still copied by the server through the
+  saved before the person picks a comparison or the product to complete. Pictures are still copied by the server through the
   guard above.
 - Offers and outside ratings are checked entry by entry: exactly the known fields, numbers,
   http(s) links, ISO dates, at most 50 entries per product (`checkItems` in `src/shared/records.ts`).

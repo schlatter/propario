@@ -111,8 +111,18 @@ const ToastCtx = createContext<(msg: string) => void>(() => {})
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [msg, setMsg] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  const box = useRef<HTMLDivElement>(null)
+  // As a popover it lies above an open dialog such as the details; shown anew, also above a later one.
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    const el = box.current
+    if (!el?.showPopover) return
+    if (el.matches(':popover-open')) el.hidePopover()
+    el.showPopover()
+  }, [shown])
   const show = useCallback((text: string) => {
     setMsg(text)
+    setShown((n) => n + 1)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setMsg(null), 3200)
   }, [])
@@ -120,7 +130,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={show}>
       {children}
       <div aria-live="polite" role="status">
-        {msg && <div className="toast">{msg}</div>}
+        {msg && (
+          <div ref={box} popover="manual" className="toast">
+            {msg}
+          </div>
+        )}
       </div>
     </ToastCtx.Provider>
   )
