@@ -198,7 +198,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
                   value={fmt.amount(project.budget)}
                   onCommit={(v) => {
                     const n = parsePrice(v)
-                    void updateProject(project.id, { budget: n !== null && n >= 0 ? n : null })
+                    return updateProject(project.id, { budget: n !== null && n >= 0 ? n : null })
                   }}
                 />
               </label>

@@ -279,7 +279,7 @@ export function ProductTable({
               spoken={[p.price !== null ? fmt.money(p.price) : p.priceNote, stale ? m.product.priceStale : '', note?.text ?? ''].filter(Boolean).join(' ')}
               onCommit={(v) => {
                 const n = parsePrice(v)
-                void updateProduct(p, n === null && v.trim() ? { price: null, priceNote: v.trim() } : { price: n })
+                return updateProduct(p, n === null && v.trim() ? { price: null, priceNote: v.trim() } : { price: n })
               }}
               display={
                 <span className="price-cell" style={{ padding: 0, minHeight: 0 }}>
@@ -466,7 +466,7 @@ export function ProductTable({
       label: string,
       width: number,
       get: (p: Product) => string,
-      set: (p: Product, v: string) => void,
+      set: (p: Product, v: string) => Promise<void>,
       long: boolean,
       optional: boolean,
     ): Col {
@@ -1329,7 +1329,7 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
   const typed = v === undefined || isTyped(prop, v)
   const commit = (text: string) => {
     const c = coerceValue(prop.type, text, fmt.decimal)
-    void setProductValue(product, prop.id, c.value)
+    return setProductValue(product, prop.id, c.value)
   }
   if (prop.type === 'boolean' && typed) {
     const next = v === true ? false : v === false ? null : true

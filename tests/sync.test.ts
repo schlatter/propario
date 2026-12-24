@@ -3,12 +3,17 @@ import { AppDB, useCache } from '../src/db/db'
 import { makeProduct, makeProject } from '../src/db/factories'
 import { applyLocal, commit, onSaving, pull, useTransport, type SyncResult } from '../src/sync'
 
+/** A pull scheduled by an earlier test may land here: it must not say that the comparison is gone. */
+const noPull = async (): Promise<SyncResult> => {
+  throw new Error('offline')
+}
+
 /** A server that answers when the test says so – like a phone whose connection is waking up. */
 function slowServer() {
   let settle: (ok: boolean) => void = () => {}
   useTransport({
     push: () => new Promise<void>((resolve, reject) => (settle = (ok) => (ok ? resolve() : reject(new Error('offline'))))),
-    pull: async () => ({ seq: 1, full: false, projects: [], records: [], deleted: [] }) as unknown as SyncResult,
+    pull: noPull,
   })
   return { answer: (ok: boolean) => settle(ok) }
 }
@@ -56,6 +61,46 @@ describe('saving changes', () => {
     expect((await cache.products.get(product.id))?.price).toBe(499)
     expect(await cache.products.get(added.id)).toBeUndefined()
     expect((await cache.projects.get(project.id))?.updatedAt).toBe(changedAt)
+  })
+
+  it.each([
+    [[0, 1], 'in order'],
+    [[1, 0], 'the later one first'],
+  ])('takes two overlapping changes back when both fail, %s (%s)', async (order) => {
+    const answers: ((e: Error) => void)[] = []
+    useTransport({ push: () => new Promise<void>((_, reject) => answers.push(reject)), pull: noPull })
+    const { cache, project, product } = await cacheWithProduct()
+    const patch = (fields: Record<string, unknown>) =>
+      commit([{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: fields }]).catch(() => 'failed')
+    const first = patch({ pros: 'light' })
+    await expect.poll(() => answers.length).toBe(1)
+    const second = patch({ cons: 'loud' })
+    await expect.poll(() => answers.length).toBe(2)
+    const both = [first, second]
+    answers[order[0]](new Error('offline'))
+    await both[order[0]]
+    // The one still on its way stays shown.
+    expect(await cache.products.get(product.id)).toMatchObject(order[0] ? { pros: 'light', cons: '' } : { pros: '', cons: 'loud' })
+    answers[order[1]](new Error('offline'))
+    await both[order[1]]
+    expect(await cache.products.get(product.id)).toMatchObject({ pros: '', cons: '' })
+  })
+
+  it('keeps a later change that was saved when an earlier one fails', async () => {
+    const answers: { ok: () => void; fail: (e: Error) => void }[] = []
+    useTransport({ push: () => new Promise<void>((ok, fail) => answers.push({ ok, fail })), pull: noPull })
+    const { cache, project, product } = await cacheWithProduct()
+    const patch = (fields: Record<string, unknown>) =>
+      commit([{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: fields }]).catch(() => 'failed')
+    const first = patch({ pros: 'light' })
+    await expect.poll(() => answers.length).toBe(1)
+    const second = patch({ cons: 'loud' })
+    await expect.poll(() => answers.length).toBe(2)
+    answers[1].ok()
+    await second
+    answers[0].fail(new Error('offline'))
+    await first
+    expect(await cache.products.get(product.id)).toMatchObject({ pros: '', cons: 'loud' })
   })
 })
 

@@ -8,12 +8,15 @@ export function Modal({
   children,
   className,
   labelledBy,
+  mustDecide,
 }: {
   open: boolean
   onClose: () => void
   children: ReactNode
   className?: string
   labelledBy?: string
+  /** Only its buttons close it, not Escape or a tap beside it. */
+  mustDecide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -27,15 +30,16 @@ export function Modal({
       ref={ref}
       className={className}
       aria-labelledby={labelledBy}
+      {...(mustDecide && { closedby: 'none' })}
       onCancel={(e) => {
         // React hands a nested dialog's Escape on to the outer one too; only its own counts.
         if (e.target !== ref.current) return
         e.preventDefault()
-        onClose()
+        if (!mustDecide) onClose()
       }}
       onMouseDown={(e) => {
         // Click on the backdrop closes the dialog.
-        if (e.target === ref.current) onClose()
+        if (e.target === ref.current && !mustDecide) onClose()
       }}
     >
       {open && children}
@@ -51,6 +55,8 @@ interface ConfirmOptions {
   confirmLabel?: string
   cancelLabel?: string
   danger?: boolean
+  /** It opens by itself, maybe while someone types: no stray key or tap may dismiss it. */
+  mustDecide?: boolean
 }
 
 type ConfirmFn = (o: ConfirmOptions) => Promise<boolean>
@@ -58,18 +64,29 @@ const ConfirmCtx = createContext<ConfirmFn | null>(null)
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const { m } = useI18n()
-  const [state, setState] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null)
-  const confirm = useCallback<ConfirmFn>((o) => new Promise((resolve) => setState({ ...o, resolve })), [])
+  // One after another: a question that comes while another is open waits for its answer.
+  const [queue, setQueue] = useState<(ConfirmOptions & { id: number; resolve: (v: boolean) => void })[]>([])
+  const state = queue[0]
+  const asked = useRef(0)
+  const confirmButton = useRef<HTMLButtonElement>(null)
+  // After the modal has opened: the browser itself focuses the first button.
+  useEffect(() => {
+    if (state?.mustDecide) confirmButton.current?.focus()
+  }, [state])
+  const confirm = useCallback<ConfirmFn>((o) => {
+    const id = ++asked.current
+    return new Promise((resolve) => setQueue((q) => [...q, { ...o, id, resolve }]))
+  }, [])
   const done = (v: boolean) => {
     state?.resolve(v)
-    setState(null)
+    setQueue((q) => q.slice(1))
   }
   return (
     <ConfirmCtx.Provider value={confirm}>
       {children}
-      <Modal open={!!state} onClose={() => done(false)} labelledBy="confirm-title">
+      <Modal open={!!state} onClose={() => done(false)} labelledBy="confirm-title" mustDecide={state?.mustDecide}>
         {state && (
-          <div className="dialog" role="alertdialog" aria-describedby={state.text ? 'confirm-text' : undefined}>
+          <div key={state.id} className="dialog" role="alertdialog" aria-describedby={state.text ? 'confirm-text' : undefined}>
             <h2 id="confirm-title">{state.title}</h2>
             {(state.text || state.items) && (
               <div id="confirm-text">
@@ -87,7 +104,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               <button className="btn" onClick={() => done(false)} autoFocus>
                 {state.cancelLabel ?? m.common.cancel}
               </button>
-              <button className={`btn ${state.danger ? 'danger' : 'primary'}`} onClick={() => done(true)}>
+              <button ref={confirmButton} className={`btn ${state.danger ? 'danger' : 'primary'}`} onClick={() => done(true)}>
                 {state.confirmLabel ?? m.common.confirm}
               </button>
             </div>

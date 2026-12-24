@@ -10,6 +10,8 @@ export class ApiError extends Error {
   reason: string
   /** The server's own words for it, e.g. what a provider answered. */
   detail: string
+  /** Sends the same change again; set by the field it was typed in (src/ui/inputs.tsx). */
+  retry?: () => Promise<void>
   constructor(status: number, code: string, reason = '', detail = '') {
     super(code)
     this.status = status
@@ -18,6 +20,9 @@ export class ApiError extends Error {
     this.detail = detail
   }
 }
+
+/** Failures that may be over in a moment: no connection, a server in trouble, too many changes. */
+export const mayPass = (e: unknown): e is ApiError => e instanceof ApiError && (e.code === 'offline' || e.status === 429 || e.status >= 500)
 
 /** Called when the server says the session is gone (set by the session provider). */
 let onSignedOut: () => void = () => {}

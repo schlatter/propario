@@ -68,7 +68,7 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
   const change = (id: string, patch: Partial<Offer>) => {
     // A price someone enters is a price seen today, as for the product's own price.
     const dated = ('price' in patch || 'shipping' in patch) && !('date' in patch) ? { ...patch, date: todayIso() } : patch
-    void changeOffers(p, (list) => list.map((o) => (o.id === id ? { ...o, ...dated } : o)))
+    return changeOffers(p, (list) => list.map((o) => (o.id === id ? { ...o, ...dated } : o)))
   }
   const add = () => {
     // The first offer starts from what the product already knows.
@@ -123,7 +123,7 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
                 value={o.url}
                 onCommit={(v) => {
                   const url = normalizeUrl(v)
-                  change(o.id, { url, shop: o.shop || hostOf(url) })
+                  return change(o.id, { url, shop: o.shop || hostOf(url) })
                 }}
               />
             </Mini>
@@ -193,7 +193,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
                   const source = v.trim()
                   // A known source brings its usual scale and subject, as long as no value is set yet.
                   const known = r.value === null ? KNOWN_SOURCES.find((k) => k.name.toLowerCase() === source.toLowerCase()) : undefined
-                  void change(r.id, known ? { source: known.name, scale: known.scale, about: known.about } : { source })
+                  return change(r.id, known ? { source: known.name, scale: known.scale, about: known.about } : { source })
                 }}
               />
             </Mini>
@@ -240,7 +240,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
                 value={r.count !== null ? String(r.count) : ''}
                 onCommit={(v) => {
                   const c = parseNumber(v, 'money') // a count: dots and commas only group
-                  void change(r.id, { count: c !== null && c >= 0 ? Math.round(c) : null })
+                  return change(r.id, { count: c !== null && c >= 0 ? Math.round(c) : null })
                 }}
               />
             </Mini>

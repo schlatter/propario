@@ -112,6 +112,31 @@ async function snapshot(changes: Change[], database: AppDB): Promise<Snapshot> {
   return Promise.all([...keys.values()].map(async (k) => ({ ...k, record: await table(database, k.kind).get(k.id) })))
 }
 
+/** Changes sent and not yet answered, in order; answered ones stay while an earlier one waits. */
+const inFlight: { database: AppDB; changes: Change[]; before: Snapshot; saved: boolean }[] = []
+
+/**
+ * Takes one failed change back and keeps those made after it. Their snapshots still held it: it
+ * leaves those too, or a second failure would bring it back, looking saved.
+ */
+function without(failed: (typeof inFlight)[number]): Snapshot {
+  const now = failed.before.map((s) => ({ ...s }))
+  for (const later of inFlight.slice(inFlight.indexOf(failed) + 1)) {
+    if (later.database !== failed.database) continue // another account's cache
+    for (const s of now) {
+      const old = later.before.find((x) => x.kind === s.kind && x.id === s.id)
+      if (old) old.record = s.record
+      for (const c of later.changes) {
+        if (c.kind !== s.kind || (c.op === 'create' ? c.record.id : c.id) !== s.id) continue
+        if (c.op === 'create') s.record = c.record
+        else if (c.op === 'delete') s.record = undefined
+        else if (s.record) s.record = applyPatch(s.record, c.patch)
+      }
+    }
+  }
+  return now
+}
+
 async function restore(before: Snapshot, database: AppDB) {
   await database.transaction('rw', [database.projects, database.products, database.properties, database.requirements], async () => {
     for (const s of before) {
@@ -134,9 +159,10 @@ export async function commit(changes: Change[]): Promise<void> {
     return
   }
   const started = performance.now()
-  const before = await snapshot(changes, database)
+  const mine = { database, changes, before: await snapshot(changes, database), saved: false }
   localWrites++
   await applyLocal(changes, database)
+  inFlight.push(mine)
   // Counted only from here, so a failed local write cannot leave it raised for good; until here
   // `localWrites` already marks any pull on its way.
   unanswered++
@@ -145,12 +171,16 @@ export async function commit(changes: Change[]): Promise<void> {
   const slow = setTimeout(() => report('slow', `saving ${changes.length} change(s) for 15 s`), 15_000)
   try {
     await transport.push(changes)
+    mine.saved = true
   } catch (e) {
     debugLog('save', `${changes.length} change(s) not saved, taken back: ${(e as Error).message}`)
     // Signed out or switched account meanwhile: that cache is gone anyway.
+    const before = without(mine)
+    inFlight.splice(inFlight.indexOf(mine), 1)
     if (database === db) await restore(before, database)
     throw e
   } finally {
+    while (inFlight[0]?.saved) inFlight.shift()
     unanswered--
     clearTimeout(slow)
     setSaving(-1)

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+import { useSave } from '../../ui/inputs'
+
 export type EditorKind = 'text' | 'longtext' | 'number' | 'date' | 'url' | 'select'
 
 /**
@@ -22,7 +24,7 @@ export function EditableCell({
   display?: ReactNode
   /** What screen readers hear when `display` is more than text: it must contain what is shown. */
   spoken?: string
-  onCommit: (v: string) => void
+  onCommit: (v: string) => unknown
   options?: string[]
   label: string
   className?: string
@@ -32,6 +34,7 @@ export function EditableCell({
   const [draft, setDraft] = useState(value)
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement & HTMLSelectElement>(null)
   const cancelled = useRef(false)
+  const save = useSave(onCommit)
 
   useEffect(() => {
     if (editing) {
@@ -47,7 +50,7 @@ export function EditableCell({
   }
   const finish = () => {
     setEditing(false)
-    if (!cancelled.current && draft !== value) onCommit(draft)
+    if (!cancelled.current && draft !== value) void save(draft)
   }
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
