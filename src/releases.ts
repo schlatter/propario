@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.37.0',
+    notes: {
+      en: [
+        'A shop refuses Propario? The product’s details now show how your own browser fetches picture and price.',
+        'The “Add to Propario” bookmark completes a product that is already in a comparison.',
+        'Sharing from an app takes the product’s name along and says when a shop refused.',
+        'The start page shows the product at first sight, in the dark theme too.',
+      ],
+      de: [
+        'Ein Shop weist Propario ab? Die Produktdetails zeigen jetzt, wie dein Browser Bild und Preis holt.',
+        'Das Lesezeichen „Zu Propario hinzufügen“ ergänzt ein Produkt, das schon in einem Vergleich ist.',
+        'Teilen aus einer App nimmt den Produktnamen mit und sagt, wenn ein Shop abweist.',
+        'Die Startseite zeigt das Produkt auf den ersten Blick, auch im dunklen Design.',
+      ],
+    },
+  },
+  {
     version: '0.36.0',
     notes: {
       en: [
