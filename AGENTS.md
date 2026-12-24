@@ -74,7 +74,8 @@ Changes to who may see or change what need a test in `server/access.test.ts`. UI
 looked at in a browser at 390 px and desktop width, light and dark, English and German; the page
 must not grow wider than the screen (`e2e/visual.spec.ts` measures it for every tab). A new
 screen or change people see goes to the `ux-reviewer`, new or changed logic that derives a result
-from people's data (`src/domain/`, `src/shared/`, `src/import/`, exports) to the `logic-reviewer`,
+from people's data (`src/domain/`, `src/shared/`, `src/import/`, exports) or that saves, loads or
+syncs (`src/db/`, `src/sync.ts`, `src/images.ts`, `src/service-worker.js`) to the `logic-reviewer`,
 one that touches what the security reviewer covers to the `security-reviewer`: **before** it is
 called done, in parallel, with the intent and the rules stated (thresholds, what must never
 happen). Whatever the demo cannot show is not looked at: give the demo the data first. A reviewer's finding left unfixed is named to the person with the reason, also when it concerns existing text. A text longer than one short sentence goes behind ⓘ (`docs/brand.md`); look where it is shown, as the length test lets every `…Hint` key pass. For
