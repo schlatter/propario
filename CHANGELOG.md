@@ -13,6 +13,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
   products in the table are larger on a phone. Small links in the lists are easier to tap.
 - **Fixed: a column stops following the pointer** when the system interrupts resizing it.
 - **A shared link to the website shows a title and a picture.**
+- **Security: links to the server Propario runs on are no longer fetched.** Other services there may
+  trust requests from the server itself; such a link is now refused like one into a local network.
 
 ## 0.37.0 — 2026-12-24
 

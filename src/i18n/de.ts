@@ -892,7 +892,7 @@ export const de: Messages = {
       'too-large': 'Das Bild ist zu groß.',
       timeout: 'Der Shop hat zu lange nicht geantwortet.',
       'invalid-url': 'Das ist keine verwendbare Webadresse.',
-      'forbidden-address': 'Adressen im lokalen Netz werden nicht abgerufen.',
+      'forbidden-address': 'Adressen im lokalen Netz oder auf diesem Server werden nicht abgerufen.',
       unreadable: 'Diese Datei ist kein lesbares Bild.',
       failed: 'Das Bild konnte nicht geladen werden.',
       demo: 'Nicht in der Demo – Shopseiten lesen geht nur mit eigenem Konto.',
