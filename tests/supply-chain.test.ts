@@ -49,6 +49,12 @@ describe('supply chain', () => {
     for (const block of blocks) expect(Number(block.match(/default-days: (\d+)/)?.[1]), block).toBeGreaterThanOrEqual(7)
   })
 
+  it('lets npm add a version only a week after its release, and run no install scripts', () => {
+    const npmrc = read('.npmrc')
+    expect(Number(npmrc.match(/^min-release-age=(\d+)$/m)?.[1])).toBeGreaterThanOrEqual(7)
+    expect(npmrc).toMatch(/^ignore-scripts=true$/m)
+  })
+
   it('merges by itself only Dependabot’s npm minor and patch updates, running nothing from them', () => {
     const flow = read('.github/workflows/dependabot-automerge.yml')
     expect(flow).toContain("github.event.pull_request.user.login == 'dependabot[bot]'")
