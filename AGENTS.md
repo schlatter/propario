@@ -72,7 +72,8 @@ npm run verify       # format check, types, unit + integration tests, e2e story 
 
 Changes to who may see or change what need a test in `server/access.test.ts`. UI changes are
 looked at in a browser at 390 px and desktop width, light and dark, English and German; the page
-must not grow wider than the screen (`e2e/visual.spec.ts` measures it for every tab). A new
+must not grow wider than the screen (`e2e/visual.spec.ts` measures it for every tab). The skill
+`verify` (`.claude/skills/verify/`) takes these pictures in seconds. A new
 screen or change people see goes to the `ux-reviewer`, new or changed logic that derives a result
 from people's data (`src/domain/`, `src/shared/`, `src/import/`, exports) or that saves, loads or
 syncs (`src/db/`, `src/sync.ts`, `src/images.ts`, `src/service-worker.js`) to the `logic-reviewer`,
