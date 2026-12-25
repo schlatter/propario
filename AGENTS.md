@@ -18,7 +18,9 @@ by it.
 
 1. **KISS.** The simplest thing a person can read, review and operate. No new dependency, service,
    abstraction or setting without a concrete problem. One way to do a thing: no setting where a
-   good default will do. Every option is one more path to test, document and keep working.
+   good default will do. Every option is one more path to test, document and keep working. Before
+   building a larger standard function yourself, look for a maintained library or official
+   standard and say why you use it or not.
 2. **Security and privacy by design.** Private by default, shared on purpose. `SECURITY.md` is the
    baseline; every change keeps it true. When a change touches personal data: do we need to store
    it, can we store less, is it encrypted, exported and deleted with the account? Protection is
