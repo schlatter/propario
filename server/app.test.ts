@@ -346,6 +346,18 @@ describe('signing out', () => {
   })
 })
 
+describe('product pages', () => {
+  it('on this very server are not fetched', async () => {
+    const ada = newId()
+    createUser(db, { id: ada, name: 'Ada', isAdmin: true })
+    // An address as ORIGIN needs no DNS; `__Host-` is the cookie's name on https.
+    env = { ORIGIN: 'https://93.184.216.34' }
+    const res = await api('/api/product-image?url=https://93.184.216.34/', { headers: { cookie: `__Host-propario=${createSession(db, ada)}` } })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toMatchObject({ error: 'forbidden-address' })
+  })
+})
+
 describe('one’s own AI', () => {
   const key = 'fake-secret-key-' + 'x'.repeat(12)
   const models = () =>

@@ -455,7 +455,7 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       if (!config.imageFetch) throw new HttpError(503, 'disabled')
       limit(`fetch:${me.id}`, 200, 600_000)
       try {
-        const img = await fetchProductImage(url.searchParams.get('url') || '')
+        const img = await fetchProductImage(url.searchParams.get('url') || '', { origin: config.origin })
         res.writeHead(200, {
           'Content-Type': img.contentType,
           'Cache-Control': 'private, no-store',

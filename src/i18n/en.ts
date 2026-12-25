@@ -888,7 +888,7 @@ export const en = {
       'too-large': 'The image is too large.',
       timeout: 'The shop took too long to answer.',
       'invalid-url': 'This is not a usable web address.',
-      'forbidden-address': 'Addresses in local networks are not fetched.',
+      'forbidden-address': 'Addresses in local networks or on this server are not fetched.',
       unreadable: 'This file is not a readable image.',
       failed: 'The image could not be loaded.',
       demo: 'Not in the demo – reading shop pages needs your own account.',

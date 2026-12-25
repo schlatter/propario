@@ -1,7 +1,8 @@
 // @vitest-environment node
+import dns from 'node:dns'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   checkUrl,
   encodeFacts,
@@ -266,6 +267,53 @@ describe('address and URL checks', () => {
     expect(() => checkUrl('https://user:pw@a.example/')).toThrow('invalid-url')
     expect(() => checkUrl('http://a.example:22/')).toThrow('invalid-url')
     expect(checkUrl('https://a.example/p?x=1').hostname).toBe('a.example')
+  })
+})
+
+describe('links to the server Propario runs on', () => {
+  const OWN = '93.184.216.34'
+  const origin = 'https://propario.example.org'
+  const dnsError = (code: string) => Object.assign(new Error(code), { code })
+  /** Every name resolves to `address` (none: ETEST); the lookup of ORIGIN answers `own`. */
+  function resolveTo(address: string, own: unknown = [{ address: OWN, family: 4 }]) {
+    const ownLookup = vi.spyOn(dns.promises, 'lookup')
+    if (own instanceof Error) ownLookup.mockRejectedValue(own)
+    else ownLookup.mockResolvedValue(own as never)
+    return vi
+      .spyOn(dns, 'lookup')
+      .mockImplementation(((_name: string, _options: object, done: (...args: unknown[]) => void) =>
+        address ? done(null, [{ address, family: 4 }]) : done(dnsError('ETEST'))) as never)
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  it('are refused under any name', async () => {
+    resolveTo(OWN)
+    await expect(fetchProductImage('https://git.example.org/', { origin })).rejects.toMatchObject({ code: 'forbidden-address' })
+    await expect(fetchProductPage('https://git.example.org/', { origin })).rejects.toMatchObject({ code: 'forbidden-address' })
+  })
+  it('are refused by address, IPv4, IPv6 and IPv4-mapped', async () => {
+    const v6 = '2606:4700:4700::1111'
+    resolveTo('', [
+      { address: OWN, family: 4 },
+      { address: v6, family: 6 },
+    ])
+    for (const host of [OWN, `[${v6}]`, `[::ffff:${OWN}]`])
+      await expect(fetchProductImage(`https://${host}/`, { origin }), host).rejects.toMatchObject({ code: 'forbidden-address' })
+  })
+  it('stay unread when the own address cannot be looked up', async () => {
+    const target = resolveTo('', dnsError('EAI_AGAIN'))
+    await expect(fetchProductImage('https://shop.example/', { origin })).rejects.toMatchObject({ code: 'failed' })
+    expect(target).not.toHaveBeenCalled()
+  })
+  it('do not stop other links, also when ORIGIN is no public name', async () => {
+    // The lookup of the shop is reached: the guard let the link through.
+    let target = resolveTo('')
+    await expect(fetchProductImage('https://shop.example/', { origin })).rejects.toMatchObject({ code: 'failed' })
+    expect(target).toHaveBeenCalledOnce()
+    vi.restoreAllMocks()
+    target = resolveTo('', dnsError('ENOTFOUND'))
+    await expect(fetchProductImage('https://shop.example/', { origin })).rejects.toMatchObject({ code: 'failed' })
+    expect(target).toHaveBeenCalledOnce()
   })
 })
 

@@ -8,8 +8,9 @@
  * server, so pictures are fetched once and then served from here.
  *
  * Safety: only http(s) on ports 80/443, every DNS answer (including redirect hops) must be a
- * public address, size and time limits, no cookies, SVG refused. Sites that refuse automated
- * requests are reported as "blocked" – there is deliberately no attempt to get around that.
+ * public address and not this server's own, size and time limits, no cookies, SVG refused. Sites
+ * that refuse automated requests are reported as "blocked" – there is deliberately no attempt to
+ * get around that.
  */
 import dns from 'node:dns'
 import http from 'node:http'
@@ -99,21 +100,44 @@ export function isForbiddenAddress(ip: string): boolean {
   return true
 }
 
-/** dns.lookup replacement that refuses non-public answers (checked at connect time, so redirects and DNS rebinding are covered). */
-type LookupCallback = (err: Error | null, address?: any, family?: number) => void
-function safeLookup(hostname: string, options: dns.LookupOptions, callback: LookupCallback): void {
-  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) return callback(err)
-    const list = addresses as dns.LookupAddress[]
-    if (!list.length || list.some((a) => isForbiddenAddress(a.address))) {
-      return callback(new ImageFetchError('forbidden-address', 422))
-    }
-    if (options && options.all) return callback(null, list)
-    callback(null, list[0].address, list[0].family)
+/**
+ * The public addresses of this server, from the name in ORIGIN. Other services behind the same
+ * address may trust requests that come from the server itself, so a link must not lead there.
+ * A name that does not exist has no address to protect; any other DNS failure refuses the fetch.
+ */
+async function ownAddresses(origin: string): Promise<net.BlockList> {
+  const own = new net.BlockList()
+  const host = new URL(origin).hostname.replace(/^\[|\]$/g, '')
+  const answers = await dns.promises.lookup(host, { all: true }).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'ENOTFOUND') return []
+    throw new ImageFetchError('failed', 502)
   })
+  for (const a of answers) own.addAddress(a.address, a.family === 6 ? 'ipv6' : 'ipv4')
+  return own
 }
 
-export function checkUrl(raw: string, allowPrivate = false): URL {
+const isOwnAddress = (ip: string, own?: net.BlockList) => !!own?.check(ip, net.isIPv6(ip) ? 'ipv6' : 'ipv4')
+
+/**
+ * dns.lookup replacement that refuses non-public answers and this server's own (checked at connect
+ * time, so redirects and DNS rebinding are covered).
+ */
+type LookupCallback = (err: Error | null, address?: any, family?: number) => void
+const safeLookup =
+  (own?: net.BlockList) =>
+  (hostname: string, options: dns.LookupOptions, callback: LookupCallback): void => {
+    dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
+      if (err) return callback(err)
+      const list = addresses as dns.LookupAddress[]
+      if (!list.length || list.some((a) => isForbiddenAddress(a.address) || isOwnAddress(a.address, own))) {
+        return callback(new ImageFetchError('forbidden-address', 422))
+      }
+      if (options && options.all) return callback(null, list)
+      callback(null, list[0].address, list[0].family)
+    })
+  }
+
+export function checkUrl(raw: string, allowPrivate = false, own?: net.BlockList): URL {
   let u: URL
   try {
     u = new URL(raw)
@@ -125,7 +149,7 @@ export function checkUrl(raw: string, allowPrivate = false): URL {
   if (!allowPrivate && u.port && u.port !== '80' && u.port !== '443') throw new ImageFetchError('invalid-url', 400)
   // IP literals never reach the DNS lookup, so check them here.
   const host = u.hostname.replace(/^\[|\]$/g, '')
-  if (!allowPrivate && net.isIP(host) && isForbiddenAddress(host)) throw new ImageFetchError('forbidden-address', 422)
+  if (!allowPrivate && net.isIP(host) && (isForbiddenAddress(host) || isOwnAddress(host, own))) throw new ImageFetchError('forbidden-address', 422)
   return u
 }
 
@@ -142,6 +166,8 @@ interface GetOptions {
   maxBytes: number
   userAgent: string
   allowPrivate: boolean
+  /** Required, so that no redirect, retry or picture can forget to pass it on. */
+  own: net.BlockList | undefined
   deadline: number
   hops?: number
 }
@@ -153,9 +179,9 @@ interface Got {
 }
 
 /** GET with manual redirects; every hop goes through safeLookup. */
-function get(url: string, { accept, maxBytes, userAgent, allowPrivate, deadline, hops = 0 }: GetOptions): Promise<Got> {
+function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, deadline, hops = 0 }: GetOptions): Promise<Got> {
   return new Promise((resolve, reject) => {
-    const u = checkUrl(url, allowPrivate)
+    const u = checkUrl(url, allowPrivate, own)
     const lib = u.protocol === 'https:' ? https : http
     const left = deadline - Date.now()
     if (left <= 0) return reject(new ImageFetchError('timeout', 504))
@@ -168,7 +194,7 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, deadline,
           'accept-language': 'de-DE,de;q=0.9,en;q=0.8',
           'accept-encoding': 'gzip, deflate, br',
         },
-        lookup: allowPrivate ? undefined : safeLookup,
+        lookup: allowPrivate ? undefined : safeLookup(own),
         timeout: left,
       },
       (res) => {
@@ -182,7 +208,7 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, deadline,
           } catch {
             return reject(new ImageFetchError('failed', 502))
           }
-          return get(next, { accept, maxBytes, userAgent, allowPrivate, deadline, hops: hops + 1 }).then(resolve, reject)
+          return get(next, { accept, maxBytes, userAgent, allowPrivate, own, deadline, hops: hops + 1 }).then(resolve, reject)
         }
         const length = Number(res.headers['content-length'] || 0)
         if (length > maxBytes) {
@@ -245,6 +271,8 @@ const pictureType = (header: string): string | undefined => PICTURE_TYPES[header
 export interface FetchOptions {
   userAgent?: string
   allowPrivate?: boolean
+  /** This instance's public address (ORIGIN): links to the same server are refused. */
+  origin?: string
   timeoutMs?: number
 }
 
@@ -269,11 +297,13 @@ export function decodeHtml(body: Buffer, contentType: string): string {
 export async function fetchProductPage(url: string, opts: FetchOptions = {}): Promise<string> {
   const allowPrivate = !!opts.allowPrivate
   checkUrl(url, allowPrivate)
+  const own = opts.origin ? await ownAddresses(opts.origin) : undefined
   const page = await get(url, {
     accept: 'text/html,application/xhtml+xml',
     maxBytes: MAX_HTML,
     userAgent: opts.userAgent || 'Mozilla/5.0 (compatible; Propario; product image preview)',
     allowPrivate,
+    own,
     deadline: Date.now() + (opts.timeoutMs || TIMEOUT_MS),
   })
   if (page.status >= 400) throw statusError(page.status)
@@ -293,16 +323,18 @@ export async function fetchProductImage(
   const allowPrivate = !!opts.allowPrivate
   const deadline = Date.now() + (opts.timeoutMs || TIMEOUT_MS)
   checkUrl(url, allowPrivate)
+  const own = opts.origin ? await ownAddresses(opts.origin) : undefined
   const page = await get(url, {
     accept: 'text/html,application/xhtml+xml,image/avif,image/webp,image/*;q=0.9,*/*;q=0.5',
     maxBytes: MAX_HTML,
     userAgent,
     allowPrivate,
+    own,
     deadline,
   }).catch((e) => {
     // A direct image larger than the HTML limit: retry with the image limit.
     if (e instanceof ImageFetchError && e.code === 'too-large') {
-      return get(url, { accept: 'image/*', maxBytes: MAX_IMAGE, userAgent, allowPrivate, deadline })
+      return get(url, { accept: 'image/*', maxBytes: MAX_IMAGE, userAgent, allowPrivate, own, deadline })
     }
     throw e
   })
@@ -323,7 +355,14 @@ export async function fetchProductImage(
   let lastError: ImageFetchError = noImage()
   for (const c of candidates) {
     try {
-      const img = await get(c, { accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8', maxBytes: MAX_IMAGE, userAgent, allowPrivate, deadline })
+      const img = await get(c, {
+        accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8',
+        maxBytes: MAX_IMAGE,
+        userAgent,
+        allowPrivate,
+        own,
+        deadline,
+      })
       if (img.status >= 400) {
         lastError = statusError(img.status)
         continue

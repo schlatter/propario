@@ -100,7 +100,8 @@ switch turns a protection off, development included.
   fields with the expected types, ids are UUIDs, links http(s) only (also on render), pictures
   only from this server, size limits.
 - Fetching a product page is guarded against SSRF: http(s) on ports 80/443, public addresses
-  only, checked at connection time (DNS rebinding) and after every redirect, time and size
+  only and never the server's own (the addresses `ORIGIN` resolves to, as other services there may
+  trust it), checked at connection time (DNS rebinding) and after every redirect, time and size
   limits, no cookies, SVG refused, signed-in users only.
 - Facts read from a product page (GTIN, part number, price, name, brand, category, colour,
   description, data sheet, "Label: value" lines) are untrusted: only a GTIN with a valid check digit, a short plain
