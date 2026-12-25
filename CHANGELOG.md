@@ -9,6 +9,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Fixed: text you typed is no longer lost when it cannot be saved.** Without a connection, or when
   the server has a problem, Propario says so until you decide and sends the change again with _Try
   again_. A field that is still open keeps your text, marked in amber.
+- **Fixed: an iPhone no longer zooms into the page when you tap a field,** and the boxes that select
+  products in the table are larger on a phone. Small links in the lists are easier to tap.
+- **Fixed: a column stops following the pointer** when the system interrupts resizing it.
+- **A shared link to the website shows a title and a picture.**
 
 ## 0.37.0 — 2026-12-24
 

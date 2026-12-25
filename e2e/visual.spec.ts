@@ -64,6 +64,50 @@ test('no tab of a comparison makes the page wider than a phone', async ({ browse
   await page.close()
 })
 
+/** An iPhone zooms into a field with text below 16 px and stays zoomed in. Chromium does not, so measure. */
+test('no field on a phone has text small enough for an iPhone to zoom in', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: phone, locale: 'en-GB', hasTouch: true, isMobile: true })
+  await demo(page)
+  const small = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('input:not([type=checkbox], [type=radio], [type=file], [type=range]), select, textarea')]
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+        .map((el) => el.outerHTML.slice(0, 120)),
+    )
+  for (const tab of [/^Products/, /^Requirements/, /^Fields/, /^Notes/]) {
+    await page.getByRole('tab', { name: tab }).click()
+    await page.waitForTimeout(300)
+    expect(await small(), String(tab)).toEqual([])
+  }
+  await page.getByRole('tab', { name: /^Products/ }).click()
+  await page.getByRole('button', { name: 'Arvika', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Price', exact: true }).waitFor()
+  expect(await small(), 'product details').toEqual([])
+  await page.close()
+})
+
+/** The system can take a drag away (a gesture, a call): the column must not follow the pointer afterwards. */
+test('an interrupted drag stops resizing the column', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: desktop, locale: 'en-GB' })
+  await demo(page)
+  const widths = await page.evaluate(async () => {
+    const grip = document.querySelector<HTMLElement>('th[data-fit="retailer"] .resizer')!
+    const x = grip.getBoundingClientRect().x
+    const send = async (target: EventTarget, type: string, clientX: number) => {
+      target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX }))
+      await new Promise((done) => setTimeout(done, 100))
+      return grip.closest('th')!.getBoundingClientRect().width
+    }
+    const before = await send(grip, 'pointerdown', x)
+    const dragged = await send(window, 'pointermove', x + 60)
+    await send(window, 'pointercancel', x + 60)
+    return { before, dragged, after: await send(window, 'pointermove', x + 160) }
+  })
+  expect(widths.dragged).toBeGreaterThan(widths.before)
+  expect(widths.after).toBe(widths.dragged)
+  await page.close()
+})
+
 /** Neither is the start page, in either language. */
 test('the start page is no wider than a phone', async ({ browser }) => {
   for (const locale of ['en-GB', 'de-DE']) {

@@ -1311,11 +1311,14 @@ function HeaderCell({
               setActive(false)
               window.removeEventListener('pointermove', move)
               window.removeEventListener('pointerup', up)
+              window.removeEventListener('pointercancel', up)
               // A plain click (also each half of a double-click) changes nothing.
               if (last !== startW) onResizeEnd(last)
             }
             window.addEventListener('pointermove', move)
             window.addEventListener('pointerup', up)
+            // The system took the drag away: keep the width reached so far.
+            window.addEventListener('pointercancel', up)
           }}
         />
       </div>

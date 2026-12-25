@@ -408,6 +408,15 @@ svg.glyph {
   outline-offset: -1px;
   border-color: transparent;
 }
+/* Below 16 px an iPhone zooms into a field when it is tapped, and stays there. Wins over every
+   field's own size; the comparison's title is larger already. */
+@media (pointer: coarse) {
+  input:not(.title-input),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
 /* Typed, but not saved (src/ui/inputs.tsx): needs a look. */
 .unsaved:not(:focus) {
   outline: 2px solid var(--accent-text);
@@ -1404,6 +1413,7 @@ table.grid {
 .th-sort {
   flex: 1;
   min-width: 0;
+  min-height: 24px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -3361,7 +3371,8 @@ main.project-page {
 }
 .th-rule {
   flex: none;
-  min-width: 18px;
+  min-width: 24px;
+  min-height: 24px;
   border: 0;
   background: none;
   color: var(--ink-2);
@@ -3587,6 +3598,12 @@ main.project-page {
   .cell-sel .grip {
     display: none;
   }
+  .cell-sel input {
+    width: 24px;
+    height: 24px;
+    /* Clear of the stripes at the row's edge. */
+    margin: 0 0 0 6px;
+  }
   .name-cell {
     gap: 4px;
     padding: 6px 4px;
@@ -3759,7 +3776,8 @@ main.project-page {
   align-self: flex-start;
   position: relative;
   z-index: 1;
-  padding: 1px 8px;
+  min-height: 24px;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--new);
   color: var(--ink);
@@ -4034,10 +4052,10 @@ textarea.cell-input:focus {
     display: none;
   }
   .req-table:not(.fields-table) col:nth-child(2) {
-    width: 100px !important;
+    width: 120px !important;
   }
   .req-table:not(.fields-table) col:nth-child(3) {
-    width: 126px !important;
+    width: 136px !important;
   }
   .req-table:not(.fields-table) tbody tr:not(.group) > :nth-child(2),
   .req-table:not(.fields-table) thead th:nth-child(2) {
@@ -4048,7 +4066,7 @@ textarea.cell-input:focus {
   .req-table:not(.fields-table) tbody tr:not(.group) > :nth-child(3),
   .req-table:not(.fields-table) thead th:nth-child(3) {
     position: sticky;
-    left: 100px;
+    left: 120px;
     z-index: 2;
     box-shadow:
       1px 0 0 var(--line),
@@ -7975,6 +7993,8 @@ table.list-table {
   min-width: 0;
 }
 .list-name {
+  min-height: 24px;
+  padding-block: 2px;
   font-weight: 650;
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -7983,6 +8003,17 @@ table.list-table {
 .list-main > .small {
   overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* What was bought: the link to its comparison is 24 px high to tap, and cuts a long name itself. */
+.list-main > .muted.small {
+  display: flex;
+  align-items: center;
+}
+.list-main > .muted.small > a {
+  min-width: 0;
+  line-height: 24px;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 @media (max-width: 600px) {

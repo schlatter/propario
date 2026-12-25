@@ -43,6 +43,12 @@ test('the website runs from plain files and never asks a server', async ({ page 
   const picture = page.locator('table.grid tbody img').first()
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
 
+  // A shared link shows a title and a picture; the picture is one of the website's own files.
+  const preview = await page.locator('meta[property="og:image"]').getAttribute('content')
+  expect(preview).toMatch(/^https:\/\/schlatter\.github\.io\/propario\//)
+  const file = await page.request.get(url + preview!.split('/propario/')[1])
+  expect(file.headers()['content-type']).toBe('image/jpeg')
+
   // A change shows at once …
   const arvika = page.locator('table.grid tbody tr', { hasText: 'Arvika' }).first()
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
