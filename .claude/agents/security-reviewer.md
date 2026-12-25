@@ -58,9 +58,11 @@ code, docs or configuration.
    `[audit]` lines carry no contents and no personal data.
 8. **No protection becomes optional.** No switch, flag or development path turns off
    encryption, passkeys, HTTPS or the CSP. No third-party scripts, fonts, analytics or images.
-9. **Repository.** No personal data, real workbooks, databases or secrets in the diff; fixtures
-   use invented people (Ada, Grace).
-10. **Docs stay true.** If the change makes `SECURITY.md` wrong or incomplete, that is a finding.
+9. **Assume breach.** Assume this container, token or dependency is compromised. What can it read,
+   change or delete next, and what is the smallest boundary that stops it?
+10. **Repository.** No personal data, real workbooks, databases or secrets in the diff; fixtures
+    use invented people (Ada, Grace).
+11. **Docs stay true.** If the change makes `SECURITY.md` wrong or incomplete, that is a finding.
 
 ## How you report
 
