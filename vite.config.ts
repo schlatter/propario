@@ -5,6 +5,9 @@ import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { CSP_RULES } from './server/csp.ts'
 
+/** Where the website lives (GitHub Pages). */
+const WEBSITE = 'https://schlatter.github.io/propario/'
+
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
 /**
@@ -51,10 +54,23 @@ function website(): Plugin {
     apply: (_, env) => env.command === 'build' && process.env.VITE_DEMO_ONLY === '1',
     // Right after the charset, before the inline style and the scripts it governs.
     transformIndexHtml: (html) =>
-      html.replace(
-        '<meta charset="UTF-8" />',
-        `$&\n    <meta http-equiv="Content-Security-Policy" content="${CSP_RULES.filter((r) => !r.startsWith('frame-ancestors')).join('; ')}" />`,
-      ),
+      html
+        .replace(
+          '<meta charset="UTF-8" />',
+          `$&\n    <meta http-equiv="Content-Security-Policy" content="${CSP_RULES.filter((r) => !r.startsWith('frame-ancestors')).join('; ')}" />`,
+        )
+        // What a shared link shows; the address has to be a full one.
+        .replace(
+          '<title>Propario</title>',
+          `$&
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="${WEBSITE}" />
+    <meta property="og:title" content="Propario: compare faster, decide better" />
+    <meta property="og:image" content="${WEBSITE}landing/hero-en-light.jpg" />
+    <meta property="og:image:width" content="1770" />
+    <meta property="og:image:height" content="900" />
+    <meta name="twitter:card" content="summary_large_image" />`,
+        ),
     generateBundle() {
       this.emitFile({
         type: 'asset',
