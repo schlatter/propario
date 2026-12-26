@@ -135,6 +135,16 @@ number (with a unit), yes/no, date, choice, rating or link – and can say wheth
 larger is better**. In _Side by side_ the best value then shows green and the worst red.
 _Quick add_ offers common fields such as width, height, depth and weight.
 
+**LEGO sets:** when a comparison has a LEGO product, _Quick add_ also offers pieces, minifigures,
+theme, subtheme, release year and recommended age. A link to lego.com gives the set's name and number (LEGO refuses
+automated access, so nothing more). For the rest choose _Fill from Brickset_ where the picture is missing or in the ⋮ of the set's
+details: Propario reads the set's page at [Brickset](https://brickset.com), a LEGO database, shows
+what it would take and fills only empty fields. The first time it adds the LEGO fields too. The set number
+is the _Manufacturer part no._ under _More details_; type it there when Propario does not know it.
+It also takes a missing picture, name and EAN; list price, launch date and model size go under
+_Imported extras_. Brickset learns only the set number, from your server. The links to LEGO,
+BrickLink and Brickset open in your own browser and carry only the set number.
+
 ## Requirements
 
 Requirements say what the purchase has to do. Each has a **priority**; _Must_, _Important_ and

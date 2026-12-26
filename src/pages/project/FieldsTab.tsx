@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { addProperty, deleteProperty, reorder, updateProperty } from '../../db/repo'
+import { addLegoFields, addProperty, deleteProperty, reorder, updateProperty } from '../../db/repo'
 import { PROPERTY_TYPES, type PropertyDef, type PropertyType } from '../../db/types'
+import { isLego, missingLegoFields } from '../../domain/lego'
 import { useI18n } from '../../i18n'
 import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
@@ -14,6 +15,7 @@ export function FieldsTab({ data }: { data: ProjectData }) {
   const [name, setName] = useState('')
   const [type, setType] = useState<PropertyType>('text')
   const [unit, setUnit] = useState('')
+  const lego = data.products.some(isLego) ? missingLegoFields(properties) : []
   const existing = new Set(properties.map((p) => p.name.toLowerCase()))
 
   const add = (n: string, t: PropertyType, u: string) => addProperty(project.id, { name: n.trim(), type: t, unit: u.trim() })
@@ -82,6 +84,11 @@ export function FieldsTab({ data }: { data: ProjectData }) {
                 {u ? ` (${u})` : ''}
               </button>
             ))}
+          {lego.length > 0 && (
+            <button className="chip" onClick={() => addLegoFields(project.id)}>
+              + LEGO: {lego.map((f) => m.lego.field[f.key]).join(', ')}
+            </button>
+          )}
         </div>
       </div>
 

@@ -41,6 +41,8 @@ const paths = {
   euro: 'M11.5 4.3A4.4 4.4 0 1 0 11.5 11.7M3 7h6.5M3 9.2h6.5',
   // Fetching again from the shop page: an open circle.
   refresh: 'M13.5 8A5.5 5.5 0 1 1 9.7 2.77',
+  /** A LEGO set, looked up at Brickset. */
+  brick: 'M2 7h12v6.5H2zM3.5 7V3.5h3V7M9.5 7V3.5h3V7',
   // Weighing up: a balance with two pans.
   compare: 'M8 2.5v11M5.5 13.5h5M3 4.5h10M3 4.5L1 9M3 4.5L5 9M1 9a2 2 0 0 0 4 0M13 4.5L11 9M13 4.5L15 9M11 9a2 2 0 0 0 4 0',
   // Two products face to face: crossed swords.

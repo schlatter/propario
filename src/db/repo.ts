@@ -12,6 +12,7 @@ import { commit, rolesOf, setLocalRole } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
+import { missingLegoFields } from '../domain/lego'
 import { planRule } from '../domain/start'
 import { asReference } from '../domain/owned'
 import { asMoved } from '../domain/move'
@@ -269,6 +270,25 @@ export function takeFacts(product: Product, facts: ProductFacts, opts: { refresh
     const patch = { ...plan.patch, ...(Object.keys(values).length ? { values } : {}) }
     if (Object.keys(patch).length) await updateProduct(p, patch)
     return plan.filled
+  })
+  listQueue = run.catch(() => {})
+  return run
+}
+
+/** Adds the LEGO fields the comparison lacks (src/domain/lego.ts), in the same queue, so each comes once. */
+export function addLegoFields(projectId: string): Promise<void> {
+  const run = listQueue.then(async () => {
+    const missing = missingLegoFields(await db.properties.where('projectId').equals(projectId).toArray())
+    const order = await nextOrder('properties', projectId)
+    const names = activeMessages().lego.field
+    if (missing.length)
+      await commit(
+        missing.map(({ key, type }, i): Change => ({
+          op: 'create',
+          kind: 'properties',
+          record: makeProperty(projectId, { name: names[key], type, order: order + i }),
+        })),
+      )
   })
   listQueue = run.catch(() => {})
   return run

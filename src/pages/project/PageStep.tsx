@@ -15,10 +15,10 @@ function How() {
   )
 }
 
-function OpenPage({ href }: { href: string }) {
+function OpenPage({ href, plain }: { href: string; plain?: boolean }) {
   const { m } = useI18n()
   return (
-    <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">
+    <a className={plain ? 'btn' : 'btn primary'} href={href} target="_blank" rel="noopener noreferrer">
       <Glyph name="out" /> {m.common.openLink}
     </a>
   )
@@ -27,14 +27,20 @@ function OpenPage({ href }: { href: string }) {
 /**
  * In the picture's place while picture and price are missing: the server could not read the shop
  * page, the person's own browser can, with the "Add to Propario" bookmark (src/page-reader.js).
+ * For a LEGO set Brickset is one click away and comes first.
  */
-export function PageStep({ href, refused, onSetup }: { href: string; refused: boolean; onSetup: () => void }) {
+export function PageStep({ href, refused, onSetup, onBrickset }: { href: string; refused: boolean; onSetup: () => void; onBrickset?: () => void }) {
   const { m } = useI18n()
   return (
     <div className="page-step">
       <b>{refused ? m.pageStep.refused : m.pageStep.missing}</b>
+      {onBrickset && (
+        <button type="button" className="btn primary" title={m.lego.hint} onClick={onBrickset}>
+          <Glyph name="brick" /> {m.lego.button}
+        </button>
+      )}
       <How />
-      <OpenPage href={href} />
+      <OpenPage href={href} plain={!!onBrickset} />
       <button type="button" className="link-btn" onClick={onSetup}>
         {m.pageStep.setup}
       </button>

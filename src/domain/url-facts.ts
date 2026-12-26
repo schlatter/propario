@@ -4,7 +4,8 @@
  * address: …/nordhaus-sideboard-mit-led-beleuchtung-…-b140-t42-h85-cm-…-AB12CD34/.
  * Read without any request; it only fills empty fields, like a page would.
  */
-import type { ProductFacts } from '../shared/product-facts.ts'
+import { cleanFacts, type ProductFacts } from '../shared/product-facts.ts'
+import { setNumberInUrl } from './lego.ts'
 
 /** Words written small inside a product's name. */
 export const SMALL = new Set([
@@ -32,12 +33,24 @@ export const SMALL = new Set([
 const STOP = /^(\d+|st|stk|b\d+|t\d+|h\d+|cm|mm|m)$/
 const DIMENSION: Record<string, string> = { b: 'Breite', t: 'Tiefe', h: 'Höhe' }
 
+const titled = (words: string[]) => words.map((w, i) => (i > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ')
+
 export function factsFromUrl(url: string): ProductFacts {
   let path: string
   try {
     path = decodeURIComponent(new URL(url).pathname)
   } catch {
     return {}
+  }
+  // …/product/notre-dame-de-paris-21061: LEGO names the set and its number.
+  const set = setNumberInUrl(url)
+  if (set) {
+    const words = path
+      .match(/\/product\/([^/]+)-\d+\/?$/)?.[1]
+      .toLowerCase()
+      .split('-')
+      .filter(Boolean)
+    return cleanFacts({ brand: 'LEGO', mpn: set, name: words && titled(words) })
   }
   // The longest hyphenated part of the path is the readable one.
   const slug = path
@@ -58,7 +71,7 @@ export function factsFromUrl(url: string): ProductFacts {
   const end = words.findIndex((w) => STOP.test(w))
   const nameWords = (end < 0 ? words : words.slice(0, end)).slice(0, 12)
   if (nameWords.length >= 2) {
-    facts.name = nameWords.map((w, i) => (i > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ')
+    facts.name = titled(nameWords)
   }
 
   // "b120-t40-h179-cm": width, depth, height in centimetres, in any order, before "cm".

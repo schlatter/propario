@@ -165,7 +165,7 @@ People scan, they do not read. The interface shows facts; the help explains them
 
 - **One symbol, one meaning,** everywhere: a balance compares side by side, crossed swords start a
   duel, ⋯ holds more, ✕ closes, clears or takes an entry out of a list, a funnel filters, the
-  columns symbol chooses columns, an open circle fetches again from the shop page, the arrow
+  columns symbol chooses columns, an open circle fetches again from the shop page, a brick asks Brickset about a LEGO set, the arrow
   down exports or downloads, the bin deletes something for good. A new meaning gets a new glyph in [`src/ui/Glyph.tsx`](../src/ui/Glyph.tsx), never
   a symbol already in use.
 - **A button with only a symbol still has a name:** `aria-label` and `title` with the same words
