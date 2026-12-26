@@ -12,6 +12,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Fixed: an iPhone no longer zooms into the page when you tap a field,** and the boxes that select
   products in the table are larger on a phone. Small links in the lists are easier to tap.
 - **Fixed: a column stops following the pointer** when the system interrupts resizing it.
+- **Every page has its own name in the browser tab,** a comparison its own, so tabs and the history
+  can be told apart. After moving to another page, screen readers say its heading and the keyboard
+  goes on from there.
 - **A shared link to the website shows a title and a picture.**
 - **Security: links to the server Propario runs on are no longer fetched.** Other services there may
   trust requests from the server itself; such a link is now refused like one into a local network.

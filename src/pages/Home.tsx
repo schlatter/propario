@@ -20,6 +20,7 @@ import { isNew, productName } from '../domain/display'
 import { openReturns } from '../domain/purchase'
 import { COMPARISON_ORDERS, orderComparisons, type ComparisonOrder } from '../domain/comparison-order'
 import { useStored } from '../ui/useStored'
+import { PageHeading } from '../ui/PageHeading'
 
 const VIEWS = ['cards', 'table'] as const
 
@@ -90,7 +91,7 @@ export function HomePage() {
   return (
     <main>
       <div className="page-head">
-        <h1>{m.home.title}</h1>
+        <PageHeading title={m.home.title} />
         <span className="count">{projects.filter((p) => p.status !== 'archived').length}</span>
         <span className="spacer" />
         {/* Without comparisons the empty state below offers it, next to importing a table. */}

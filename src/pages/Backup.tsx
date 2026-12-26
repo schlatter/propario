@@ -8,6 +8,7 @@ import { useSettings } from '../hooks'
 import { useI18n } from '../i18n'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
+import { PageHeading } from '../ui/PageHeading'
 
 export function BackupPage() {
   const { m, fmt } = useI18n()
@@ -53,7 +54,7 @@ export function BackupPage() {
   return (
     <main style={{ maxWidth: 860 }}>
       <div className="page-head">
-        <h1>{m.backup.title}</h1>
+        <PageHeading title={m.backup.title} />
       </div>
 
       <p className="muted">{m.backup.intro}</p>

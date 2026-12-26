@@ -15,6 +15,7 @@ import { useI18n } from '../i18n'
 import { SYMBOLS, type SymbolName } from '../shared/symbols.ts'
 import { asset } from '../site'
 import { Ring } from './Ring'
+import { PageHeading } from '../ui/PageHeading'
 
 const DOCS = [
   `${SOURCE_URL}/blob/main/docs/user-guide.md`,
@@ -118,10 +119,10 @@ export function Overview({ signIn, landing = false }: { signIn?: ReactNode; land
 
       <section className="landing-hero" aria-labelledby="overview-title">
         <div className="landing-hero-text">
-          <h1 id="overview-title">
+          <PageHeading id="overview-title" title={standalone ? '' : m.nav.overview}>
             {first}
             <em>{second}</em>
-          </h1>
+          </PageHeading>
           <p className="landing-lead">{o.lead}</p>
           {signIn ? (
             <div className="landing-signin">

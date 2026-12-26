@@ -177,6 +177,10 @@ h3 {
 h1 {
   font-size: clamp(26px, 3.2vw, 34px);
 }
+/* Takes the focus after moving to a page (src/ui/PageHeading.tsx); it is no control, so no ring. */
+h1:focus {
+  outline: none;
+}
 h2 {
   font-size: 20px;
 }
