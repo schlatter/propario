@@ -1,0 +1,153 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { extractProductFacts } from '../server/product-image'
+import { makeProduct, makeProperty } from '../src/db/factories'
+import { isLego, LEGO_FIELDS, missingLegoFields, readableFacts, setNumber, setNumberInUrl } from '../src/domain/lego'
+import { lookupLinks } from '../src/domain/lookup'
+import { meaning, planFacts } from '../src/domain/page-import'
+import { factsFromUrl } from '../src/domain/url-facts'
+import { de } from '../src/i18n/de'
+import { en } from '../src/i18n/en'
+
+/** A page built like Brickset's, about an invented set. */
+const row = (name: string, value: string) => `<dt>${name}</dt>\n<dd>${value}</dd>`
+const PAGE = `<html><head><title>LEGO 99123 Harbour Mill | Brickset</title>
+<meta property="og:title" content="LEGO 99123 Harbour Mill"><meta property="og:description" content="Comprehensive information about LEGO 99123">
+</head><body><section><dl>
+${row('Number', '99123-1')}
+${row('Name', 'Harbour Mill')}
+${row('Theme', '<a href="/sets/theme-Inventa">Inventa</a>')}
+${row('Subtheme', 'Mills')}
+${row('Year released', '2024')}
+${row('Launch/exit', '05 Mar 24 - {t.b.a}')}
+${row('Tags', 'Mill Water')}
+${row('Pieces', '<a href="/inventories/99123-1">2345</a>')}
+${row('Minifigs', '<a href="/minifigs/in-99123-1">7</a>, all unique to this set')}
+${row('Designers', 'Ada Example')}
+${row('RRP', '£189.99, $219.99, €209.99')}
+${row('Age range', '18+')}
+${row('Weight', '3.1Kg')}
+${row('Barcodes', 'UPC: 673419375306<br/>EAN: 4006381333931')}
+</dl></section></body></html>`
+const URL = 'https://brickset.com/sets/99123-1/'
+
+describe('a LEGO set’s number', () => {
+  it('comes from the address, the part number or the name', () => {
+    expect(setNumberInUrl('https://www.lego.com/de-de/product/harbour-mill-99123')).toBe('99123')
+    expect(setNumberInUrl('https://www.lego.com/product/99123?icmp=x')).toBe('99123')
+    expect(setNumberInUrl('https://brickset.com/sets/99123-1/Harbour-Mill')).toBe('99123')
+    expect(setNumberInUrl('https://brickset.com/sets/71999-3/')).toBe('71999-3')
+    expect(setNumber(makeProduct('p', { brand: 'LEGO®', mpn: '99123' }))).toBe('99123')
+    expect(setNumber(makeProduct('p', { model: 'LEGO Inventa 99123 Harbour Mill, 2345 Teile, ab 2024' }))).toBe('99123')
+    expect(setNumber(makeProduct('p', { brand: 'LEGO', model: 'Tower 99124 with 10001 pieces' }))).toBe('99124')
+  })
+
+  it('is not guessed', () => {
+    // LEGO's own article number, two candidates, no number, another site's address.
+    expect(setNumber(makeProduct('p', { brand: 'LEGO', mpn: '6426503' }))).toBe('')
+    for (const model of ['Tower 10001 Teile', 'World Map (11695 Teile)', 'Tower, 10001-teilig', 'Tower 10001 Pieces', 'Mill 99123 or 99124'])
+      expect(setNumber(makeProduct('p', { brand: 'LEGO', model })), model).toBe('')
+    expect(setNumber(makeProduct('p', { brand: 'LEGO', model: 'Harbour Mill 2024' }))).toBe('')
+    expect(setNumberInUrl('https://lego.com.example/product/harbour-mill-99123')).toBe('')
+    expect(setNumberInUrl('https://www.lego.com/de-de/themes/icons')).toBe('')
+  })
+
+  it('belongs to LEGO only: a lamp for a set and other brands are none', () => {
+    expect(isLego(makeProduct('p', { brand: 'Lumina', model: 'LEGO 99123 lighting kit' }))).toBe(false)
+    expect(isLego(makeProduct('p', { model: 'Lighting for LEGO 99123' }))).toBe(false)
+    expect(isLego(makeProduct('p', { brand: 'Legowood', model: 'Bench 99123' }))).toBe(false)
+    expect(lookupLinks(makeProduct('p', { brand: 'Nordhaus', model: 'Arvika', mpn: '99123' })).some((l) => l.id === 'brickset')).toBe(false)
+  })
+
+  it('gives name, brand and number of a lego.com link without reading it', () => {
+    expect(factsFromUrl('https://www.lego.com/de-de/product/porsche-911-mill-of-the-harbour-99123')).toEqual({
+      brand: 'LEGO',
+      mpn: '99123',
+      name: 'Porsche 911 Mill of the Harbour',
+    })
+    expect(factsFromUrl('https://www.lego.com/de-de/product/99123')).toEqual({ brand: 'LEGO', mpn: '99123' })
+    // A crafted address gives no line breaks and no endless name.
+    expect(factsFromUrl('https://www.lego.com/de-de/product/harbour%0Amill-99123').name).toBe('Harbour mill')
+    expect(factsFromUrl(`https://www.lego.com/de-de/product/${'mill-'.repeat(60)}99123`)).toEqual({ brand: 'LEGO', mpn: '99123' })
+  })
+
+  it('leads to the set at LEGO, BrickLink and Brickset', () => {
+    const links = Object.fromEntries(lookupLinks(makeProduct('p', { brand: 'LEGO', mpn: '71999-3' })).map((l) => [l.id, l.href]))
+    expect(links.lego).toBe('https://www.lego.com/de-de/search?q=71999')
+    expect(links.bricklink).toBe('https://www.bricklink.com/v2/catalog/catalogitem.page?S=71999-3')
+    expect(links.brickset).toBe('https://brickset.com/sets/71999-3/')
+  })
+})
+
+describe('the LEGO fields', () => {
+  it.each([
+    ['en', en],
+    ['de', de],
+  ])('are filled from a Brickset page under their %s names', (_, m) => {
+    const props = LEGO_FIELDS.map((f) => makeProperty('p', { name: m.lego.field[f.key], type: f.type }))
+    expect(missingLegoFields(props)).toEqual([])
+    const plan = planFacts(makeProduct('p'), readableFacts(URL, extractProductFacts(PAGE))!, props)
+    expect(props.map((p) => plan.patch.values?.[p.id])).toEqual([2345, 7, 'Inventa', 'Mills', '2024', '18+'])
+    expect(plan.patch).toMatchObject({ brand: 'LEGO', model: 'Harbour Mill', mpn: '99123', gtin: '4006381333931' })
+    // The list price is no offer, the packed weight not the set's, an unknown end date nothing to keep.
+    expect(plan.patch.price).toBeUndefined()
+    expect(plan.create).toEqual([])
+    expect(plan.patch.extra).toEqual({ RRP: '£189.99, $219.99, €209.99' })
+  })
+
+  it('take a barcode only with a valid check digit', () => {
+    const page = PAGE.replace('EAN: 4006381333931', 'EAN: 4006381333932')
+    expect(readableFacts(URL, extractProductFacts(page))).not.toHaveProperty('gtin')
+  })
+
+  it('leave what someone entered, and know a comparison’s own names', () => {
+    const own = makeProperty('p', { name: 'Anzahl Teile', type: 'number' })
+    expect(missingLegoFields([own]).map((f) => f.key)).not.toContain('pieces')
+    const facts = readableFacts(URL, extractProductFacts(PAGE))!
+    expect(planFacts(makeProduct('p'), facts, [own]).patch.values).toEqual({ [own.id]: 2345 })
+    expect(planFacts(makeProduct('p', { model: 'Mühle', price: 180, values: { [own.id]: 2000 } }), facts, [own]).patch).not.toHaveProperty('values')
+  })
+
+  it('take nothing from another page than the set’s, and touch no other shop’s facts', () => {
+    expect(readableFacts('https://brickset.com/sets/99124-1/', extractProductFacts(PAGE))).toBeNull()
+    expect(readableFacts('https://brickset.com/sets/theme-Inventa', { name: 'Inventa sets' })).toBeNull()
+    const shop = { name: 'Arvika', price: 99 }
+    expect(readableFacts('https://shop.example/a', shop)).toBe(shop)
+  })
+
+  it('are cleaned for a set whose number has letters too', () => {
+    const facts = readableFacts('https://brickset.com/sets/K99123-1/', extractProductFacts(PAGE.replace('99123-1</dd>', 'K99123-1</dd>')))!
+    expect(facts.mpn).toBe('K99123')
+    const plan = planFacts(makeProduct('p'), facts, [])
+    expect(plan.create).toEqual([])
+    expect(plan.patch.extra).not.toHaveProperty('Tags')
+  })
+
+  it('take a count whatever the field’s unit', () => {
+    const own = makeProperty('p', { name: 'Teile', type: 'number', unit: 'Stück' })
+    expect(planFacts(makeProduct('p'), readableFacts(URL, extractProductFacts(PAGE))!, [own]).patch.values).toEqual({ [own.id]: 2345 })
+  })
+})
+
+describe('other comparisons', () => {
+  const facts = {
+    name: 'Bo',
+    brand: 'Nordhaus',
+    specs: [
+      { name: 'Teile', value: '4 Teller, 4 Tassen' },
+      { name: 'Anzahl Teile', value: '16' },
+    ],
+  }
+  const count = makeProperty('p', { name: 'Anzahl Teile', type: 'number' })
+  const parts = makeProperty('p', { name: 'Teile', type: 'text' })
+
+  it('keep “Teile” and “Anzahl Teile” apart', () => {
+    const one = planFacts(makeProduct('p'), facts, [count]).patch
+    expect(one.values).toEqual({ [count.id]: 16 })
+    expect(one.extra).toEqual({ Teile: '4 Teller, 4 Tassen' })
+    expect(planFacts(makeProduct('p'), facts, [count, parts]).patch.values).toEqual({ [count.id]: 16, [parts.id]: '4 Teller, 4 Tassen' })
+    expect(planFacts(makeProduct('p'), facts, []).patch.extra).toEqual({ Teile: '4 Teller, 4 Tassen', 'Anzahl Teile': '16' })
+    // The table import matches its columns by this (src/import/merge.ts).
+    expect(meaning('Teile')).not.toBe(meaning('Anzahl Teile'))
+  })
+})

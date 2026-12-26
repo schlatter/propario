@@ -2350,6 +2350,10 @@ table.map {
   max-width: 44ch;
   text-wrap: balance;
 }
+/* What follows the Brickset button is the other way, not its explanation. */
+.page-step > button.primary ~ p {
+  margin-top: 12px;
+}
 .page-setup h2:focus {
   outline: none;
 }

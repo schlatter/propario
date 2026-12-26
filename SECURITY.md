@@ -108,6 +108,9 @@ switch turns a protection off, development included.
   part number, a euro amount and bounded single-line text pass, on the server and again in the
   browser (`src/shared/product-facts.ts`); the header carrying them is capped at about 6 KB.
   They fill only empty fields and are shown as plain text.
+- _Fill from Brickset_ (`src/domain/lego.ts`) is such a page read too, through the same guards and
+  checks, and only when someone asks for it. The address is fixed; of the product only the LEGO set
+  number goes into it (digits, with the variant such as `-1`).
 - The title or text an app shares may become a product's name: untrusted, one short line, through the
   same check, shown before a comparison is chosen. An Amazon short link is replaced by the address it
   led to, only when that is a product on one of Amazon's own shops (`behindShortLink`); the

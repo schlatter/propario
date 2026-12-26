@@ -9,6 +9,7 @@ import { DEMO_ONLY } from './site'
 import { api } from './api'
 import { takeFacts, updateProduct } from './db/repo'
 import type { Corner, Crop, Drawing, PictureView, Product, ShapePart } from './db/types'
+import { readableFacts } from './domain/lego'
 import { behindShortLink, hasLink } from './domain/links'
 import { hostOf, safeHref } from './domain/values'
 import type { SharedNames } from './domain/shared-page'
@@ -87,18 +88,21 @@ export async function fetchRemoteImage(url: string, signal?: AbortSignal): Promi
   if (res.ok && type.startsWith('image/')) {
     const page = res.headers.get('x-page-address')
     const source = res.headers.get('x-image-source')
+    const facts = readableFacts(url, readFacts(res.headers.get('x-product-facts')))
+    // A Brickset address that led to another page: neither its facts nor its picture are the set's.
+    if (!facts) throw new ImageError('not-found')
     return {
       blob: await res.blob(),
       source: source ? decodeURI(source) : url,
       page: page ? decodeURI(page) : undefined,
-      facts: readFacts(res.headers.get('x-product-facts')),
+      facts,
     }
   }
   if (type.includes('json')) {
     const body = (await res.json().catch(() => ({}))) as { error?: string; facts?: unknown; page?: unknown }
     const code = KNOWN.find((c) => c === body.error)
     if (code)
-      throw Object.assign(new ImageError(code, body.facts ? cleanFacts(body.facts) : undefined), {
+      throw Object.assign(new ImageError(code, (body.facts && readableFacts(url, cleanFacts(body.facts))) || undefined), {
         page: typeof body.page === 'string' ? body.page : undefined,
       })
     if (body.error === 'disabled') throw new ImageError('unavailable')
@@ -462,15 +466,20 @@ export async function readProductPage(url: string, signal?: AbortSignal): Promis
  * filled, and – as this is an update someone asked for – a changed price. Returns what was taken.
  */
 export async function applyProductPage(p: Product, page: { facts: ProductFacts; blob?: Blob; source?: string }): Promise<string[]> {
-  const filled: string[] = []
+  // The facts first: a picture that cannot be read or stored does not hold them up.
+  const filled = await takeFacts(p, page.facts, { refreshPrice: true })
   if (!p.image && page.blob) {
-    const image = await uploadImage(p.projectId, await shrinkImage(page.blob))
-    // Only while the product still has no picture: one pasted meanwhile stays the main one.
-    await changePictures(p, (c) => (picturesOf(c).image ? null : { image, imageUrl: c.imageUrl || page.source || '' }))
-    filled.push('image')
+    try {
+      const image = await uploadImage(p.projectId, await shrinkImage(page.blob))
+      // Only while the product still has no picture: one pasted meanwhile stays the main one.
+      await changePictures(p, (c) => (picturesOf(c).image ? null : { image, imageUrl: c.imageUrl || page.source || '' }))
+      filled.unshift('image')
+    } catch {
+      /* what was taken is named; the picture is not among it */
+    }
   }
   if (!p.images?.length && page.facts.images?.length) void addFurtherFromPage(p, page.facts.images, page.source ?? '')
-  return [...filled, ...(await takeFacts(p, page.facts, { refreshPrice: true }))]
+  return filled
 }
 
 export interface BulkResult {

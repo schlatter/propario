@@ -6,9 +6,23 @@
  */
 import type { Product } from '../db/types'
 import { isValidGtin } from '../shared/product-facts.ts'
+import { bricklinkUrl, bricksetUrl, legoSearchUrl, setNumber } from './lego.ts'
 import { hostOf } from './values'
 
-export type LookupId = 'google' | 'geizhals' | 'idealo' | 'amazon' | 'ebay' | 'kleinanzeigen' | 'mydealz' | 'warentest' | 'trustpilot' | 'cashback'
+export type LookupId =
+  | 'google'
+  | 'geizhals'
+  | 'idealo'
+  | 'amazon'
+  | 'ebay'
+  | 'kleinanzeigen'
+  | 'mydealz'
+  | 'warentest'
+  | 'trustpilot'
+  | 'cashback'
+  | 'lego'
+  | 'brickset'
+  | 'bricklink'
 
 export interface LookupLink {
   id: LookupId
@@ -62,7 +76,7 @@ export function searchLinks(query: string, maxPrice: number | null = null): { sh
   }
 }
 
-export function lookupLinks(p: Pick<Product, 'brand' | 'model' | 'gtin' | 'url'>): LookupLink[] {
+export function lookupLinks(p: Pick<Product, 'brand' | 'model' | 'gtin' | 'mpn' | 'url'>): LookupLink[] {
   const name = [p.brand, p.model]
     .map((s) => s?.trim())
     .filter(Boolean)
@@ -71,6 +85,8 @@ export function lookupLinks(p: Pick<Product, 'brand' | 'model' | 'gtin' | 'url'>
   // Price comparisons find the exact product by its GTIN; test sites only by name.
   const exact = gtin || name
   const links = exact ? PRICES(exact) : []
+  const set = setNumber(p)
+  if (set) links.push({ id: 'lego', href: legoSearchUrl(set) }, { id: 'bricklink', href: bricklinkUrl(set) }, { id: 'brickset', href: bricksetUrl(set) })
   if (name) links.push({ id: 'warentest', href: `https://www.test.de/suche/?q=${q(name)}` })
   const shop = hostOf(p.url ?? '')
   if (shop) {

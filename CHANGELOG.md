@@ -6,6 +6,12 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **LEGO sets get what they are compared by:** a link to lego.com gives name and set number, although
+  LEGO refuses automated access. _Fill from Brickset_ in a set's details reads pieces, minifigures,
+  theme, release year and recommended age from the set database Brickset, only when you ask, and
+  shows them before anything is taken. The _Fields_ tab offers the same fields, and the details
+  link to the set at LEGO, BrickLink and Brickset. Other comparisons stay as they are.
+
 ## 0.38.0 — 2026-12-26
 
 - **Fixed: text you typed is no longer lost when it cannot be saved.** Without a connection, or when

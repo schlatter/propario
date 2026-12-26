@@ -15,6 +15,7 @@
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
 import { norm, splitUnit } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
+import { isLego, isLegoCount, legoField } from './lego.ts'
 import { coerceValue, parseNumber, type Decimal } from './values.ts'
 
 export type Dimension = 'width' | 'height' | 'depth' | 'weight'
@@ -215,6 +216,10 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   take('variant', facts.color)
   take('description', facts.description)
 
+  // Only a LEGO set's "Teile" and "Anzahl Teile" are the same; elsewhere they may be two fields.
+  const lego = isLego({ brand: p.brand || facts.brand || '', model: p.model || facts.name || '', url: p.url })
+  const meaningOf = (name: string) => (lego && legoField(name)) || meaning(name)
+
   // Data sheet: combined dimensions split up, colour as a line too (a comparison may have a field for it).
   const specs: Spec[] = []
   for (const s of facts.specs ?? []) {
@@ -244,14 +249,14 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   const created = new Map<Dimension, number>()
   const extra: Record<string, string> = {}
   for (const s of specs) {
-    const key = meaning(s.name)
+    const key = meaningOf(s.name)
     if (done.has(key)) continue
     if (contradicted.has(key as Dimension)) continue
     // A dimension of 0 is a placeholder, not a value.
     if (DIMENSIONS.includes(key as Dimension) && !((quantity(s, decimal)?.n ?? 0) > 0)) continue
-    const prop = properties.find((x) => meaning(x.name) === key)
+    const prop = properties.find((x) => meaningOf(x.name) === key)
     if (prop) {
-      const v = empty(p.values?.[prop.id]) ? valueFor(prop, s, decimal) : null
+      const v = empty(p.values?.[prop.id]) ? valueFor(lego && isLegoCount(key) ? { ...prop, unit: '' } : prop, s, decimal) : null
       // A size or weight that cannot be read leaves the field to a later line ("1,2 Zentner", then
       // "1.2 kg"); differing ones were dropped above. For anything else the first line decides.
       if (v === null && empty(p.values?.[prop.id]) && DIMENSIONS.includes(key as Dimension)) continue
@@ -279,8 +284,8 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   }
   // Other lines of the page's text only fill a field of that name; they are never kept by themselves.
   for (const line of facts.lines ?? []) {
-    const key = meaning(line.name)
-    const prop = properties.find((x) => meaning(x.name) === key)
+    const key = meaningOf(line.name)
+    const prop = properties.find((x) => meaningOf(x.name) === key)
     if (!prop || done.has(key) || DIMENSIONS.includes(key as Dimension) || !empty(p.values?.[prop.id])) continue
     const v = valueFor(prop, line, decimal)
     if (v === null) continue

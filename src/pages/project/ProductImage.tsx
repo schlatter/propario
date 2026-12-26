@@ -42,12 +42,15 @@ export function ProductImage({
   canEdit,
   actions,
   size,
+  onBrickset,
 }: {
   product: Product
   name: string
   canEdit: boolean
   actions?: ReactNode
   size?: Size
+  /** Fills a LEGO set from Brickset; absent for anything else. */
+  onBrickset?: () => void
 }) {
   const { m, fmt } = useI18n()
   const file = useRef<HTMLInputElement>(null)
@@ -305,7 +308,7 @@ export function ProductImage({
             ))}
           </div>
         ) : ask ? (
-          <PageStep href={link} refused={page === 'refused'} onSetup={() => setSetup(true)} />
+          <PageStep href={link} refused={page === 'refused'} onSetup={() => setSetup(true)} onBrickset={onBrickset} />
         ) : (
           <span className="pimg-hint">{m.image.dropHint}</span>
         )}

@@ -1650,6 +1650,99 @@ test('several products bought in one comparison, one retired, all in the list of
   await page.setViewportSize({ width: 390, height: 844 })
 })
 
+test('a LEGO set: its number from the link, its details from Brickset only when asked', async () => {
+  const { page } = ada
+  await page.goto('/import')
+  const csv = 'Brand,Model\nNordhaus,Arvika\n'
+  await page.locator('input[type=file]').setInputFiles({ name: 'Mills.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('link', { name: /^Mills: 1 products/ }).click()
+
+  // lego.com refuses; Brickset (an invented set here) answers as the server passes it on.
+  const facts = {
+    name: 'LEGO 99123 Harbour Mill',
+    specs: Object.entries({ Number: '99123-1', Name: 'Harbour Mill', Theme: 'Inventa', Pieces: '2345', Minifigs: '7 , all new', 'Age range': '18+' }).map(
+      ([name, value]) => ({ name, value, table: true }),
+    ),
+  }
+  const read: string[] = []
+  let known = true
+  await page.route('**/api/product-image?**', (route) => {
+    const target = new URL(route.request().url()).searchParams.get('url')!
+    read.push(target)
+    if (!target.startsWith('https://brickset.com/')) return route.fulfill({ status: 422, json: { error: 'blocked' } })
+    if (!known) return route.fulfill({ status: 404, json: { error: 'not-found' } })
+    return route.fulfill({
+      contentType: 'image/png',
+      headers: { 'X-Product-Facts': Buffer.from(JSON.stringify(facts)).toString('base64url') },
+      body: png(240, 160),
+    })
+  })
+  const drawer = page.locator('dialog.drawer')
+  await page.getByRole('button', { name: 'Add product' }).click()
+  await page.getByPlaceholder(/shop link/).fill('https://www.lego.com/de-de/product/old-harbour-mill-99123')
+  await page.keyboard.press('Enter')
+  await expect(drawer.getByLabel('Manufacturer part no.')).toHaveValue('99123')
+  await expect(drawer.getByRole('link', { name: 'Brickset' })).toHaveAttribute('href', 'https://brickset.com/sets/99123-1/')
+  expect(read).toEqual(['https://www.lego.com/de-de/product/old-harbour-mill-99123'])
+
+  // Asked first; "Keep as it is" changes nothing, not even the fields.
+  // The box that says LEGO refused offers it first.
+  await expect(drawer.getByText('The shop refused Propario')).toBeVisible()
+  await drawer.locator('.page-step').getByRole('button', { name: 'Fill from Brickset' }).click()
+  const ask = page.getByRole('dialog', { name: 'Take details from Brickset?' })
+  await expect(ask).toContainText('Set 99123, “Harbour Mill”')
+  await ask.getByRole('button', { name: 'Keep as it is' }).click()
+  const fill = async () => {
+    await drawer.getByRole('button', { name: 'More', exact: true }).first().click()
+    await page.locator('.menu-list').getByRole('button', { name: 'Fill from Brickset' }).click()
+  }
+  await fill()
+  await expect(ask).toContainText('Pieces: 2,345 (new field)')
+  await expect(ask).toContainText('Subtheme: not stated (new field)')
+  await accessible(page, 'take a set from Brickset')
+  await ask.getByRole('button', { name: 'Keep as it is' }).click()
+  await expect(drawer.getByText('Minifigures')).toHaveCount(0)
+  await fill()
+  await ask.getByRole('button', { name: 'Take it' }).click()
+  await expect(page.getByText(/^Taken from Brickset: /)).toBeVisible()
+  await expect(drawer.locator('.fact').filter({ hasText: 'Minifigures' })).toContainText('7')
+  await expect(drawer.locator('.fact').filter({ hasText: 'Theme' }).first()).toContainText('Inventa')
+  // The name the link gave stays, and so does the link.
+  await expect(drawer.getByLabel('Model', { exact: true })).toHaveValue('Old Harbour Mill')
+  await expect(drawer.getByLabel('Product link', { exact: true })).toHaveValue('https://www.lego.com/de-de/product/old-harbour-mill-99123')
+  await fill()
+  await expect(page.getByText('Brickset has nothing new on set 99123.')).toBeVisible()
+  known = false
+  await fill()
+  await expect(page.getByText(/^Brickset has no page for set 99123\./)).toBeVisible()
+  await page.unroute('**/api/product-image?**')
+
+  // Another brand has no such entry.
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Arvika', exact: true }).click()
+  await drawer.getByRole('button', { name: 'More', exact: true }).first().click()
+  await expect(page.locator('.menu-list').getByRole('button', { name: 'Duplicate' })).toBeVisible()
+  await expect(page.locator('.menu-list').getByRole('button', { name: 'Fill from Brickset' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+
+  // A field that was removed stays removed; the Fields tab offers it again.
+  await page.getByRole('tab', { name: /Fields/ }).click()
+  await expect(page.getByRole('button', { name: /^\+ LEGO:/ })).toHaveCount(0)
+  await page
+    .getByRole('row', { name: /Subtheme/ })
+    .getByRole('button', { name: /Delete/ })
+    .click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: '+ LEGO: Subtheme' }).click()
+  await expect(page.getByRole('button', { name: /^\+ LEGO:/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+})
+
 test('a comparison exported as .json comes back on the import page whole, its picture included', async () => {
   const { page } = ada
   // As another instance exports it: the picture travels inside the file.

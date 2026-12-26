@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { changePurchase, deleteProduct, duplicateProduct, setDecision, updateProduct, updateProject } from '../../db/repo'
 import { EXCLUSION_CATEGORIES, STATUSES, type ExclusionCategory, type Product, type PurchaseStatus } from '../../db/types'
 import { displayName } from '../../domain/display'
+import { setNumber } from '../../domain/lego'
 import { lookupLinks } from '../../domain/lookup'
 import { evaluate, OP_SYMBOL } from '../../domain/requirements'
 import { daysSince, hostOf, normalizeUrl, parsePrice, safeHref, STALE_DAYS, todayIso, written } from '../../domain/values'
@@ -175,6 +176,15 @@ function DrawerContent({
     await updateProject(project.id, { status: 'purchased', decisionProductId: project.decisionProductId ?? p.id })
   }
   const lookups = lookupLinks(p)
+  const legoSet = setNumber(p)
+  const update = async (opts?: Parameters<typeof pageUpdate>[1]) => {
+    setUpdating(true)
+    try {
+      await pageUpdate(p, opts)
+    } finally {
+      setUpdating(false)
+    }
+  }
   const priceAge = p.price !== null ? daysSince(p.priceDate) : null
   const gtinInvalid = !!p.gtin && !isValidGtin(p.gtin)
   /** Width, height and depth, shown together on one line under the price. */
@@ -230,20 +240,13 @@ function DrawerContent({
                     <Glyph name="flag" /> {isDecision ? m.product.unmarkDecision : m.product.markDecision}
                   </button>
                   {href && (
-                    <button
-                      type="button"
-                      disabled={updating}
-                      title={m.pageUpdate.hint}
-                      onClick={act(async () => {
-                        setUpdating(true)
-                        try {
-                          await pageUpdate(p)
-                        } finally {
-                          setUpdating(false)
-                        }
-                      })}
-                    >
+                    <button type="button" disabled={updating} title={m.pageUpdate.hint} onClick={act(() => update())}>
                       <Glyph name="refresh" /> {m.pageUpdate.button}
+                    </button>
+                  )}
+                  {legoSet && canEdit && (
+                    <button type="button" disabled={updating} title={m.lego.hint} onClick={act(() => update({ set: legoSet }))}>
+                      <Glyph name="brick" /> {m.lego.button}
                     </button>
                   )}
                   {p.price !== null && (
@@ -313,6 +316,7 @@ function DrawerContent({
             canEdit={canEdit}
             size={sizeOf(p, sizeFields(data.properties))}
             actions={<Open3D products={[p]} data={data} edit />}
+            onBrickset={legoSet && canEdit ? () => void update({ set: legoSet }) : undefined}
           />
           {/* What is compared first, each on one line: the price with its date, then the dimensions. */}
           <div className="key-facts">

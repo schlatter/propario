@@ -56,8 +56,8 @@ export function LookupRow({ links, label }: { links: LookupLink[]; label: string
   )
 }
 
-const PRICE_SITES: LookupId[] = ['geizhals', 'idealo', 'amazon', 'cashback']
-const TEST_SITES: LookupId[] = ['warentest', 'trustpilot']
+const PRICE_SITES: LookupId[] = ['geizhals', 'idealo', 'amazon', 'lego', 'bricklink', 'cashback']
+const TEST_SITES: LookupId[] = ['brickset', 'warentest', 'trustpilot']
 
 export function OffersSection({ product: p, lookups = [] }: { product: Product; lookups?: LookupLink[] }) {
   const { m, fmt } = useI18n()

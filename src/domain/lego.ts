@@ -1,0 +1,115 @@
+/**
+ * What only LEGO sets need: their set number, the fields people compare them by, and the page of
+ * the set database Brickset, read when someone asks for it (lego.com refuses automated access).
+ * No data of its own: the number is the product's part number, the rest are ordinary fields.
+ */
+import type { Product, PropertyDef } from '../db/types'
+import { isValidGtin, type ProductFacts, type Spec } from '../shared/product-facts.ts'
+import { norm, splitUnit } from '../import/normalize.ts'
+
+/** The set number in an address of lego.com or Brickset; a variant ("-3") stays when it is not the first. */
+export function setNumberInUrl(url: string): string {
+  try {
+    const u = new URL(url)
+    const host = u.hostname.toLowerCase().replace(/^www\./, '')
+    if (host === 'lego.com') return u.pathname.match(/^(?:\/[a-z]{2}-[a-z]{2})?\/product\/(?:[^/]*-)?(\d{4,7})\/?$/i)?.[1] ?? ''
+    if (host === 'brickset.com') return plainNumber(u.pathname.match(/^\/sets\/(\d{3,7}-\d{1,2})(?:\/|$)/)?.[1] ?? '')
+  } catch {
+    /* not an address */
+  }
+  return ''
+}
+const plainNumber = (n: string) => n.replace(/-1$/, '')
+
+/** A brand decides when there is one: a lamp "for LEGO 10316" is no set. */
+export function isLego(p: Pick<Product, 'brand' | 'model' | 'url'>): boolean {
+  if (setNumberInUrl(p.url ?? '')) return true
+  return /^lego(?![\p{L}\p{N}])/iu.test((p.brand?.trim() || p.model || '').trim())
+}
+
+/**
+ * A LEGO product's set number: from its address, its part number, or its name when exactly one
+ * number of five digits stands there that counts no pieces (four may be a year). '' when not sure.
+ * Shops often give LEGO's own seven-digit article number as part number: that is no set number.
+ */
+export function setNumber(p: Pick<Product, 'brand' | 'model' | 'mpn' | 'url'>): string {
+  if (!isLego(p)) return ''
+  const inUrl = setNumberInUrl(p.url ?? '')
+  if (inUrl) return inUrl
+  const mpn = (p.mpn ?? '').trim()
+  if (/^\d{4,6}(-\d{1,2})?$/.test(mpn)) return plainNumber(mpn)
+  const inName = new Set(
+    (p.model ?? '').match(/(?<![\p{L}\p{N}.,-])\d{5}(?![\p{L}\p{N}]|[.,-]\d|[\s-]*(?:teil|tlg|piece|pcs|parts|stück|steine|bricks))/giu) ?? [],
+  )
+  return inName.size === 1 ? [...inName][0] : ''
+}
+
+/** The number as Brickset and BrickLink write it: the first variant is "-1". */
+const withVariant = (n: string) => (n.includes('-') ? n : `${n}-1`)
+export const bricksetUrl = (n: string) => `https://brickset.com/sets/${withVariant(n)}/`
+export const bricklinkUrl = (n: string) => `https://www.bricklink.com/v2/catalog/catalogitem.page?S=${withVariant(n)}`
+export const legoSearchUrl = (n: string) => `https://www.lego.com/de-de/search?q=${n.replace(/-\d+$/, '')}`
+
+/** The fields sets are compared by; their names are texts (`m.lego`). The year is text: a number would be shown as "2,023". */
+export const LEGO_FIELDS = [
+  { key: 'pieces', type: 'number' },
+  { key: 'minifigures', type: 'number' },
+  { key: 'theme', type: 'text' },
+  { key: 'subtheme', type: 'text' },
+  { key: 'released', type: 'text' },
+  { key: 'ages', type: 'text' },
+] as const
+export type LegoField = (typeof LEGO_FIELDS)[number]['key']
+
+/** What a set's fields are called elsewhere, after `norm` and without a unit. */
+const NAMES: Record<LegoField, string[]> = {
+  pieces: ['teile', 'teileanzahl', 'teilezahl', 'anzahl teile', 'anzahl der teile', 'pieces', 'piece count', 'number of pieces'],
+  minifigures: ['minifiguren', 'minifigs', 'minifigures', 'figuren', 'anzahl figuren', 'anzahl der figuren', 'anzahl minifiguren', 'anzahl der minifiguren'],
+  theme: ['themenwelt', 'thema', 'theme'],
+  subtheme: ['unterthema', 'subtheme'],
+  released: ['erscheinungsjahr', 'year released', 'release year'],
+  ages: ['altersempfehlung', 'age range', 'recommended age'],
+}
+/** Which LEGO field a name means. For LEGO products only: other data sheets use the same words for different things. */
+export function legoField(name: string): LegoField | undefined {
+  const n = norm(splitUnit(name).name)
+  return LEGO_FIELDS.find((f) => NAMES[f.key].includes(n))?.key
+}
+/** Counts fit their field whatever its unit ("Stück"). */
+export const isLegoCount = (key: string) => key === 'pieces' || key === 'minifigures'
+
+/** The LEGO fields a comparison lacks, whatever its own are called ("Teile", "Piece count"). */
+export function missingLegoFields(properties: Pick<PropertyDef, 'name'>[]) {
+  const there = new Set(properties.map((p) => legoField(p.name)))
+  return LEGO_FIELDS.filter((f) => !there.has(f.key))
+}
+
+/** Lines of a Brickset page worth keeping, by its label; the packed weight, tags and ratings are not. */
+const KEEP = ['Theme', 'Subtheme', 'Year released', 'Age range', 'Launch/exit', 'Model size', 'RRP']
+const COUNTS = ['Pieces', 'Minifigs']
+
+/**
+ * A set's Brickset page as product facts: the set's data, without what the page says about
+ * itself, the box or the list price as if it were an offer. Null when the page is not that
+ * set's (a search, an error). Facts of any other page stay as they are.
+ */
+export function readableFacts(url: string, facts: ProductFacts): ProductFacts | null {
+  if (!/^https?:\/\/(www\.)?brickset\.com\/sets\//i.test(url)) return facts
+  const line = (name: string) => facts.specs?.find((s) => s.name === name)?.value ?? ''
+  // Some numbers have letters ("K34432-1"); the page's own line says it then.
+  const number = plainNumber(line('Number').match(/^[A-Z0-9]{3,12}-\d{1,2}$/i)?.[0] ?? '')
+  const asked = setNumberInUrl(url)
+  if (!number || (asked && asked !== number)) return null
+  const specs: Spec[] = []
+  for (const name of COUNTS) {
+    // "21 , all unique to this set": the number the line starts with.
+    const n = line(name)
+      .match(/^\d[\d,]*/)?.[0]
+      .replace(/,/g, '')
+    if (n) specs.push({ name, value: n, exact: true, table: true })
+  }
+  for (const name of KEEP) if (line(name) && !line(name).includes('{')) specs.push({ name, value: line(name), table: true })
+  const ean = line('Barcodes').match(/EAN:\s*(\d{13})(?!\d)/)?.[1] ?? ''
+  const name = line('Name') || facts.name
+  return { brand: 'LEGO', mpn: number, ...(name ? { name } : {}), ...(isValidGtin(ean) ? { gtin: ean } : {}), specs }
+}
