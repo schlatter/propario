@@ -29,7 +29,12 @@ one in [AGENTS.md](../AGENTS.md): Propario works without it, and AI only propose
   product_ or _this is what we have_. Optional, as everything at the start.
 - **Test the path with a connected AI end to end** – asking, the answer, ticking its links,
   taking its table – with the server's answers faked in the browser, so it costs no tokens. The
-  provider side is already tested with a stand-in (`server/ai.test.ts`).
+  provider side is already tested with a stand-in (`server/ai.test.ts`). One of the answers is
+  hostile, as text on a shop page could make it: an outside picture, HTML, and a link carrying
+  notes in its address. Nothing of it may load, run or be added without a click.
+- **See the whole link before adding it:** links in an AI's answer are ticked from the start, and
+  a long address is cut short (`TakeAnswer.tsx`), so what a link carries can go unseen. Show it in
+  full, or leave long ones unticked; which of the two is open.
 - **A price limit for more shops** in "Find and ask", once a shop's search address for it is
   documented or stable (today: eBay and Kleinanzeigen).
 - **Tests and best lists** – Stiftung Warentest and similar – as a source in "Find and ask".
