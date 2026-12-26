@@ -25,6 +25,7 @@ import { useSettings } from '../hooks'
 import { useI18n } from '../i18n'
 import { Glyph } from '../ui/Glyph'
 import { Field } from '../ui/inputs'
+import { PageHeading } from '../ui/PageHeading'
 
 type Step = 'choose' | 'review' | 'done'
 interface Result {
@@ -111,7 +112,7 @@ export function ImportPage() {
   return (
     <main className={step === 'review' ? 'wide' : ''}>
       <div className="page-head">
-        <h1>{m.importer.title}</h1>
+        <PageHeading title={m.importer.title} />
       </div>
       <ol className="steps" aria-label={m.importer.title}>
         {m.importer.steps.map((s, i) => (

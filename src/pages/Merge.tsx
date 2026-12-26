@@ -24,6 +24,7 @@ import { rolesOf } from '../sync'
 import { useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { useProjectData } from './project/useProjectData'
+import { PageHeading } from '../ui/PageHeading'
 
 export function MergePage() {
   const { id } = useParams()
@@ -161,7 +162,7 @@ export function MergePage() {
         <Link to={back} className="btn ghost sm">
           <Glyph name="chevronLeft" /> {data.project.name}
         </Link>
-        <h1>{m.merge.title}</h1>
+        <PageHeading title={m.merge.title} of={data.project.name} />
       </div>
       {role === 'viewer' ? (
         <p className="notice info">{m.share.readOnly}</p>

@@ -21,6 +21,7 @@ import { Menu } from '../ui/Menu'
 import { Confetti } from '../ui/Confetti'
 import { CheckMark, PriorityTag, Stars, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData } from './project/useProjectData'
+import { PageHeading } from '../ui/PageHeading'
 
 interface Row {
   key: string
@@ -137,7 +138,7 @@ export function ComparePage() {
           <Glyph name="chevronLeft" /> {data.project.name}
         </Link>
         <div className="page-head">
-          <h1>{m.duel.open}</h1>
+          <PageHeading title={m.duel.open} of={data.project.name} />
         </div>
         <p className="muted" style={{ marginBottom: 12 }}>
           {board?.finished ? m.duel.done : m.duel.tooFew}
@@ -358,7 +359,7 @@ export function ComparePage() {
         <Glyph name="chevronLeft" /> {data.project.name}
       </Link>
       <div className="page-head">
-        <h1>{duelMode ? m.duel.open : m.compare.title}</h1>
+        <PageHeading title={duelMode ? m.duel.open : m.compare.title} of={data.project.name} />
         {!duelMode && <span className="count">{products.length}</span>}
         <span className="spacer" />
         {!duelMode && others.length > 0 && (

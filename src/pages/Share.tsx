@@ -19,6 +19,7 @@ import { takeSharedPage } from '../images'
 import { rolesOf } from '../sync'
 import { useToast } from '../ui/Dialog'
 import { addFromLink } from './project/QuickAdd'
+import { PageHeading } from '../ui/PageHeading'
 
 export function SharePage() {
   const { m, fmt } = useI18n()
@@ -76,7 +77,7 @@ export function SharePage() {
   if (!link)
     return (
       <main>
-        <h1>{m.shareTarget.title}</h1>
+        <PageHeading title={m.shareTarget.title} />
         <p className="muted">{hash.startsWith('#page=') ? m.shareTarget.unreadable : m.shareTarget.noLink}</p>
         <Link className="btn" to="/">
           {m.shareTarget.back}
@@ -86,7 +87,7 @@ export function SharePage() {
 
   return (
     <main>
-      <h1>{m.shareTarget.title}</h1>
+      <PageHeading title={m.shareTarget.title} />
       <p className="share-what">
         {title && <b>{title}</b>}
         <span className="muted">{[hostOf(link), price !== undefined && fmt.money(price)].filter(Boolean).join(' · ')}</span>

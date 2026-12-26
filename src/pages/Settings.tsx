@@ -11,6 +11,7 @@ import { AiSection } from './AiSettings'
 import { useMe } from '../session'
 import { isDemo } from '../demo'
 import { BookmarkSection } from '../ui/Bookmark'
+import { PageHeading } from '../ui/PageHeading'
 
 export function SettingsPage() {
   const { m, locale, setLocale } = useI18n()
@@ -22,7 +23,7 @@ export function SettingsPage() {
   return (
     <main style={{ maxWidth: 760 }}>
       <div className="page-head">
-        <h1>{m.settings.title}</h1>
+        <PageHeading title={m.settings.title} />
       </div>
 
       <AccountSection />

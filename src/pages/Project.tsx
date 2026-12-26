@@ -29,6 +29,7 @@ import { rolesOf } from '../sync'
 import { isDemo } from '../demo'
 import { useSession } from '../session'
 import { startOrder } from '../domain/duel'
+import { PageHeading } from '../ui/PageHeading'
 
 const STAGES: ProjectStatus[] = ['research', 'comparing', 'decided', 'purchased', 'archived']
 type Tab = 'products' | 'requirements' | 'fields' | 'notes'
@@ -102,7 +103,7 @@ export function ProjectPage() {
           <span className="topbar-sep" aria-hidden="true">
             /
           </span>
-          <h1 className="sr-only">{project.name}</h1>
+          <PageHeading className="sr-only" title={project.name} />
           {/* The stage as a coloured dot before the name; its menu names the stages. */}
           <Menu
             label={`${m.project.stage}: ${m.status[project.status]}`}

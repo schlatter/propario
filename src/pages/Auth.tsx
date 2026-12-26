@@ -5,6 +5,7 @@ import { useI18n } from '../i18n'
 import { Field } from '../ui/inputs'
 import { Overview } from './Overview'
 import { register, signInWithPasskey, signInWithRecoveryKey, useSession } from '../session'
+import { PageHeading } from '../ui/PageHeading'
 
 /** Turns a failed ceremony into a sentence. */
 function useAuthError() {
@@ -33,7 +34,7 @@ function AuthFrame({ title, children }: { title: string; children: ReactNode }) 
   return (
     <main id="main" className="auth">
       <div className="auth-card stack">
-        <h1>{title}</h1>
+        <PageHeading title={title} />
         {children}
       </div>
     </main>

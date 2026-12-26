@@ -17,6 +17,7 @@ import { Glyph } from '../ui/Glyph'
 import { InfoTip } from '../ui/InfoTip'
 import { Menu } from '../ui/Menu'
 import { Thumb } from '../ui/Thumb'
+import { PageHeading } from '../ui/PageHeading'
 
 /** A list of purchases is no comparison to import again: spreadsheets only. */
 const FORMATS: ExportFormat[] = ['xlsx', 'ods', 'csv']
@@ -66,7 +67,7 @@ export function BoughtPage() {
   return (
     <main style={{ maxWidth: 1100 }}>
       <div className="page-head">
-        <h1>{m.bought.title}</h1>
+        <PageHeading title={m.bought.title} />
         <span className="count">{items.length}</span>
         <InfoTip text={m.bought.info} />
         <span className="spacer" />

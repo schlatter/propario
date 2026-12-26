@@ -15,6 +15,7 @@ import { startOrder } from '../domain/duel'
 import { Glyph } from '../ui/Glyph'
 import { CheckStrip, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
+import { PageHeading } from '../ui/PageHeading'
 
 /** Distance in px after which letting go counts as a vote. */
 const THRESHOLD = 110
@@ -105,7 +106,7 @@ function Deck({ data }: { data: ProjectData }) {
       {/* One line: the question and how far along – the card gets the screen. Others' verdicts stay
           out of sight here, so each judges for themselves. */}
       <div className="swipe-head">
-        <h1>{m.swipe.title}</h1>
+        <PageHeading title={m.swipe.title} of={project.name} />
         <span className="swipe-count" role="status" aria-label={m.swipe.progress(voted, open.length)}>
           {[cheer(m, voted, open.length), `${voted}/${open.length}`].filter(Boolean).join(' ')}
         </span>
