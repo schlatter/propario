@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.38.0 — 2026-12-26
+
 - **Fixed: text you typed is no longer lost when it cannot be saved.** Without a connection, or when
   the server has a problem, Propario says so until you decide and sends the change again with _Try
   again_. A field that is still open keeps your text, marked in amber.

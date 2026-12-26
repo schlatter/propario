@@ -11,6 +11,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.38.0',
+    notes: {
+      en: [
+        'Text you typed is no longer lost when it cannot be saved: Propario says so and lets you try again.',
+        'An iPhone no longer zooms into the page when you tap a field, and small targets are easier to hit.',
+        'Every page and every comparison has its own name in the browser tab.',
+      ],
+      de: [
+        'Getippter Text geht nicht mehr verloren, wenn das Speichern scheitert: Du kannst es erneut versuchen.',
+        'Ein iPhone zoomt beim Antippen eines Feldes nicht mehr, und kleine Ziele sind leichter zu treffen.',
+        'Jede Seite und jeder Vergleich hat einen eigenen Namen im Browser-Tab.',
+      ],
+    },
+  },
+  {
     version: '0.37.0',
     notes: {
       en: [
