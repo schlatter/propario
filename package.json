@@ -28,17 +28,17 @@
     "build:site": "VITE_DEMO_ONLY=1 vite build --base=/propario/ --outDir dist-site --emptyOutDir"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.20.0",
-    "@simplewebauthn/server": "14.2.0"
+    "@anthropic-ai/sdk": "1.23.0",
+    "@simplewebauthn/server": "14.2.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/public-sans": "^5.3.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@simplewebauthn/browser": "14.2.0",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -46,13 +46,13 @@
     "dexie-react-hooks": "^4.4.0",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
+    "react-router-dom": "^7.18.8",
     "three": "0.187.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
