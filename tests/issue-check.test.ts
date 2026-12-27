@@ -21,10 +21,8 @@ it.each(['', 'Better now.', 'Fixes #', 'See #12', 'No issue:', 'No issue: \r\n',
   },
 )
 
-it('skips only forks and Dependabot', () => {
-  expect(workflow.match(/^ +if: .*$/gm)).toEqual([
-    "    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'",
-  ])
+it('skips only Dependabot', () => {
+  expect(workflow.match(/^ +if: .*$/gm)).toEqual(["    if: github.event.pull_request.user.login != 'dependabot[bot]'"])
 })
 
 it('refuses the template as it comes', () => {
