@@ -64,8 +64,8 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
   write it and gets only the issue and the diff. Check what it finds, and fix or answer it.
 - **The pull request answers three lines:** `How I tried it`, `AI used` and, when AI helped,
   `Independent review`. A check (`.github/workflows/review.yml`) asks everybody but Dependabot for
-  them. It cannot tell whether they are true, so the maintainer does: answers that do not fit the
-  change, or an author who cannot explain it, close the pull request without a full review.
+  them. It cannot tell whether they are true, so the maintainer looks: when the answers do not fit
+  the change, or nobody can explain it, the maintainer asks once and then closes the pull request.
 - **Pull requests from outside:** the maintainer reads the whole diff before running any of it,
   `package.json`, `scripts/`, `.github/` and `.claude/` first, and sets the issue's status, because
   GitHub moves it only for people with rights here.

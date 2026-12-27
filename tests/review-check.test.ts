@@ -19,6 +19,13 @@ it.each([
   `${tried}\n${ai}\nIndependent review: Codex in a new session; one finding, fixed.`,
   `- **How I tried it:** Firefox\n- **AI used:** Copilot, the test\n- **Independent review:** Ada; nothing found.`,
   `${tried}\n${ai}\nSecurity review: can be merged, nothing found.`,
+  `${tried}\n${ai}\nSecurity review: not needed, version only`,
+  `${tried}\nAI used: "none"`,
+  `${tried}\nAI used: No`,
+  `${tried}\nAI used: None, all by hand`,
+  `${tried}\nAI used: none (typed it myself)`,
+  `1. ${tried}\n2. ${ai}\n3. Independent review: Ada; nothing found.`,
+  `### ${tried}\n### ${ai}\n### Independent review: none found by Ada, second look by Codex: one typo, fixed.`,
 ])('accepts %j', (body) => {
   expect(passes(body)).toBe(true)
 })
@@ -36,6 +43,11 @@ it.each([
   `${tried}\n${ai}\nIndependent review:`,
   `${tried}\n${ai}\nIndependent review: none`,
   `${tried}\n${ai}\nIndependent review: N/A.`,
+  `${tried}\n${ai}\nIndependent review: None, trivial change`,
+  `${tried}\n${ai}\nIndependent review: "none"`,
+  `${tried}\n${ai}\nIndependent review: not yet`,
+  `${tried}\n${ai}\nIndependent review: not done, too small`,
+  `${tried}\n${ai}\nIndependent review: pending`,
   `${tried}\n${ai}\n<!-- Independent review: Ada; nothing found. -->`,
   `${tried}\nAI used: none of the code, only the texts`,
 ])('refuses %j', (body) => {

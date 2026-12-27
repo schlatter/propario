@@ -21,24 +21,24 @@ jobs:
       - env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          text=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?(-->|\z)//gs; s/[*_`\r]//g')
-          none='(no|none|nothing|n/?a|todo|tbd)?[[:punct:][:space:]]*$'
-          # The line is there, and its answer is more than nothing, "none" or the placeholder.
+          text=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?(-->|\z)//gs; s/[*_`"\r]//g')
+          none='(no|none|nothing|n/?a|todo|tbd)?[[:punct:][:space:]]*$|(none|not|pending|later)( yet| done)?[[:space:]]*([[:punct:]]|$)'
+          # The line is there, and its answer is more than nothing, "none", "not yet" or the placeholder.
           answers() {
-            lines=$(grep -iE "^[-[:space:]]*$1:" <<<"$text" || true)
-            [ -n "$lines" ] && grep -qviE "^[-[:space:]]*$1:[[:space:]]*(<|$none)" <<<"$lines"
+            lines=$(grep -iE "^[^[:alpha:]]*$1:" <<<"$text" || true)
+            [ -n "$lines" ] && grep -qviE "^[^[:alpha:]]*$1:[[:space:]]*(<|$none)" <<<"$lines"
           }
           failed=0
           if ! answers 'How I tried it'; then
             echo '::error::Edit the description, on one line: "How I tried it: <where, and what you saw>".'
             failed=1
           fi
-          if ! grep -qiE '^[-[:space:]]*AI used:[[:space:]]*none[[:punct:][:space:]]*$' <<<"$text"; then
+          if ! grep -qiE '^[^[:alpha:]]*AI used:[[:space:]]*(no|none)[[:space:]]*([[:punct:]]|$)' <<<"$text"; then
             if ! answers 'AI used'; then
               echo '::error::Edit the description, on one line: "AI used: none" or "AI used: <which tool, for what>".'
               failed=1
             elif ! answers '(Independent|Security) review'; then
-              echo '::error::AI helped, so edit the description, on one line: "Independent review: <who or which AI that did not write the change, what it found, what you did about it>".'
+              echo '::error::Edit the description. Unless it says "AI used: none", add on one line: "Independent review: <who or which AI that did not write the change, what it found, what you did about it>".'
               failed=1
             fi
           fi
