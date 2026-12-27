@@ -6,6 +6,7 @@ import {
   checkChange,
   IMAGE_PATH,
   KINDS,
+  OWNER_MAX_JSON,
   PERSONAL,
   repair,
   sharedPart,
@@ -125,6 +126,8 @@ function touchProject(db: DB, projectId: string, seq: number, at: string): void 
   if (current) writeRecord(db, 'projects', { ...current.record, updatedAt: at } as AnyRecord, projectId, seq)
 }
 
+const maxFor = (role: Role) => (role === 'owner' ? OWNER_MAX_JSON : undefined)
+
 const shared = (db: DB, projectId: string) => !!db.prepare('SELECT 1 FROM members WHERE project_id = ? LIMIT 1').get(projectId)
 
 /** A star from before stars were personal: it counts for everyone who has not chosen (src/domain/verdict.ts). */
@@ -170,7 +173,8 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
           db.prepare('INSERT INTO projects (id, owner_id) VALUES (?, ?)').run(r.id, userId)
           writeRecord(db, 'projects', r, r.id, seq)
         } else {
-          requireRole(db, r.projectId!, userId, 'edit')
+          const role = requireRole(db, r.projectId!, userId, 'edit')
+          if (tooLarge(r, maxFor(role))) throw new Error('record too large')
           const existing = db.prepare('SELECT project_id FROM records WHERE kind = ? AND id = ?').get(c.kind, r.id) as { project_id: string } | undefined
           if (existing) throw new AccessError('record exists', 409)
           writeRecord(db, c.kind, shared(db, r.projectId!) ? onlyOwnEntries(r, userId) : r, r.projectId!, seq)
@@ -195,8 +199,8 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
         if (oldStar(fields) && !oldStar(current.record as unknown as Record<string, unknown>) && shared(db, c.projectId)) fields = asOwnStar(fields, userId)
         const next = applyPatch(current.record, fields)
         // Each change is small enough, their sum may not be. One that is too large already may shrink.
-        const [before, after] = [sharedPart(current.record), sharedPart(next)]
-        if (tooLarge(after) && JSON.stringify(after).length > JSON.stringify(before).length) throw new Error('record too large')
+        const size = (r: object) => JSON.stringify(sharedPart(r)).length
+        if (tooLarge(next, maxFor(role)) && size(next) > size(current.record)) throw new Error('record too large')
         writeRecord(db, c.kind, next, c.projectId, seq)
         if (c.kind !== 'projects') touched.add(c.projectId)
       } else {

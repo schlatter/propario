@@ -86,10 +86,14 @@ const MAX_STRING = 50_000
 const MAX_JSON = 512 * 1024
 
 /** Whether a stored record would be too large; asked again after each change is merged in. */
-export const tooLarge = (record: object) => JSON.stringify(record).length > MAX_JSON
+export const tooLarge = (record: object, max = MAX_JSON) => JSON.stringify(sharedPart(record)).length > max
 
-/** The size of what is shared in a record: one person's votes or ranking never block the others' changes. */
-export const sharedPart = (record: object) => Object.fromEntries(Object.entries(record).filter(([key]) => !(PERSONAL as readonly string[]).includes(key)))
+/** What only the owner may still add to, so nobody who fills a record can lock them out of it. */
+export const OWNER_MAX_JSON = 2 * MAX_JSON
+
+/** What the size counts: one person's votes or ranking, or the time of a change, never block the others. */
+export const sharedPart = (record: object) =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'updatedAt' && !(PERSONAL as readonly string[]).includes(key)))
 
 /** Further pictures per product, besides the main one. */
 export const MAX_PICTURES = 8
@@ -318,7 +322,7 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
     if (!checkStrings(value)) return `field ${key} is too large or too deep`
   }
   // Votes and rankings are bounded by their own shape, one entry per account.
-  if (tooLarge(sharedPart(fields))) return 'record too large'
+  if (tooLarge(fields, OWNER_MAX_JSON)) return 'record too large' // for all but the owner less: server/store.ts
   return null
 }
 

@@ -126,7 +126,8 @@ export function fieldFromRequirement(
 ): { name: string; unit: string; op?: 'lte' | 'gte'; value?: number } {
   const tokens = nameTokens(label)
   const name = tokens.length ? tokens.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join(' ') : label.trim()
-  const text = `${label} ${description}`
+  // The number stands at the beginning; matching a very long text could take seconds.
+  const text = `${label} ${description}`.slice(0, 1000)
   const op = LTE.test(label) || (!GTE.test(label) && LTE.test(description)) ? 'lte' : GTE.test(text) ? 'gte' : undefined
   const m = text.match(/(\d(?:[\d.,]*\d)?)\s*(cm|mm|m|kg|g|l|w|kw|zoll|db)?(?![\w])/i)
   const value = m ? (parseNumber(m[1], decimal) ?? undefined) : undefined

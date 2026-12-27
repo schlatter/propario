@@ -1,14 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type DB } from './db.ts'
-import { open, seal, useKey } from './crypto.ts'
+import { useKey } from './crypto.ts'
 import { accessibleProjects, applyChanges, collectGarbage, listMembers, projectRole, readImage, requireOwner, saveImage, setMember, sync } from './store.ts'
 import { createInvite, createUser, deleteUser, inviteValid } from './users.ts'
 import { joinShared } from './webauthn.ts'
 import { hashToken } from './crypto.ts'
 import { makeProduct, makeProject, makeProperty } from '../src/db/factories.ts'
 import { newId } from '../src/shared/ids.ts'
-import type { Change } from '../src/shared/records.ts'
+import { sharedPart, type Change } from '../src/shared/records.ts'
 import type { Product, Project } from '../src/db/types.ts'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -287,18 +287,46 @@ describe('shared on purpose', () => {
 
   it('a record cannot grow past its limit change by change, and one that is too large may shrink', () => {
     const { project, product } = seedProject(ada)
-    const patch = (values: Record<string, unknown>) =>
-      applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { values } }])
+    setMember(db, ada, project.id, grace, 'editor')
+    const patch = (who: string, values: Record<string, unknown>) =>
+      applyChanges(db, who, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { values } }])
     const block = () => Object.fromEntries(Array.from({ length: 8 }, () => [newId(), 'a'.repeat(49_000)]))
     const first = block()
-    patch(first)
-    expect(() => patch(block())).toThrow('record too large')
-    // As stored before this rule: still editable as long as it gets smaller.
-    const row = db.prepare('SELECT data FROM records WHERE id = ?').get(product.id) as { data: string }
-    const large = { ...JSON.parse(open(`record:products:${product.id}`, row.data)), pros: 'a'.repeat(300_000) }
-    db.prepare('UPDATE records SET data = ? WHERE id = ?').run(seal(`record:products:${product.id}`, JSON.stringify(large)), product.id)
-    expect(() => patch({ [newId()]: 'one more' })).toThrow('record too large')
-    patch({ [Object.keys(first)[0]]: null })
+    patch(grace, first)
+    expect(() => patch(grace, block())).toThrow('record too large')
+    // The owner has more room, but a limit as well.
+    patch(ada, block())
+    expect(() => patch(ada, block())).toThrow('record too large')
+    // Too large for Grace now: still editable as long as it gets smaller.
+    expect(() => patch(grace, { [newId()]: 'one more' })).toThrow('record too large')
+    patch(grace, { [Object.keys(first)[0]]: null })
+    // Nor all at once in a new record.
+    const large = makeProduct(project.id, { values: { ...block(), ...block() } })
+    expect(() => applyChanges(db, grace, [{ op: 'create', kind: 'products', record: large }])).toThrow('record too large')
+    applyChanges(db, ada, [{ op: 'create', kind: 'products', record: large }])
+  })
+
+  it('an editor who fills a record to the limit locks nobody out', () => {
+    const { project, product } = seedProject(ada)
+    setMember(db, ada, project.id, grace, 'editor')
+    setMember(db, ada, project.id, mallory, 'viewer')
+    const patch = (who: string, kind: 'projects' | 'products', fields: Record<string, unknown>) =>
+      applyChanges(db, who, [{ op: 'patch', kind, id: kind === 'projects' ? project.id : product.id, projectId: project.id, patch: fields }])
+    const size = (r: object) => JSON.stringify(sharedPart(r)).length
+    for (const [kind, record, key, base] of [
+      ['projects', project, 'tableView', project.tableView],
+      ['products', product, 'purchase', product.purchase],
+    ] as const) {
+      const junk = (n: number) => Array.from({ length: Math.ceil(n / 50_000) }, (_, i) => 'a'.repeat(Math.min(50_000, n - i * 50_000)))
+      let n = 512 * 1024 - size({ ...record, [key]: { ...base, junk: [] } })
+      while (size({ ...record, [key]: { ...base, junk: junk(n) } }) > 512 * 1024) n--
+      patch(grace, kind, { [key]: { ...base, junk: junk(n) }, updatedAt: '2026' })
+      expect(() => patch(grace, kind, { notes: 'more than before, and too much' })).toThrow('record too large')
+    }
+    setMember(db, ada, project.id, grace, null)
+    patch(ada, 'projects', { decisionProductId: product.id, notes: 'decided' })
+    patch(ada, 'products', { price: 1200 })
+    patch(mallory, 'products', { votes: { [mallory]: 'like' } })
   })
 
   it("a deleted account takes its verdicts, stars and rankings out of others' comparisons", () => {

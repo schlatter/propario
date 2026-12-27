@@ -5,6 +5,7 @@ import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/
 import type { Product } from '../src/db/types'
 import { avgStars, formatValue, isNew } from '../src/domain/display'
 import { parseNumber } from '../src/domain/values'
+import { fieldFromRequirement } from '../src/import/normalize'
 import { makeFormatters } from '../src/i18n'
 import { en } from '../src/i18n/en'
 import { checkFields, repair, sanitize } from '../src/shared/records'
@@ -101,6 +102,7 @@ describe('records that a rule would refuse today', () => {
     for (let i = 0; i < 20; i++) {
       expect(formatValue(makeProperty('p', { name: long, type: 'number' }), 5, en, makeFormatters('en-GB'))).toBe('5')
       expect(parseNumber('a'.repeat(49_000) + '1')).toBeNull()
+      fieldFromRequirement('1'.repeat(49_999) + 'x', '1'.repeat(49_999) + 'x')
     }
     expect(performance.now() - start).toBeLessThan(1000)
   })
