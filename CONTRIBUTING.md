@@ -47,7 +47,8 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 - **Joining in:** start with a [good first issue](https://github.com/schlatter/propario/contribute):
   small, with where to look and when it is done. `help wanted` is larger. Comment on the issue and
   it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
-  come straight as a pull request; the maintainer adds the issue.
+  come straight as a pull request; the maintainer adds the issue, and until then a check blocks the
+  merge.
 - **Security files** are the maintainer's: the paths in [.github/CODEOWNERS](.github/CODEOWNERS),
   among them the server, sync, the dependencies and the workflows, and every file in the root except
   the texts. A pull request from somebody else that touches one fails its check. If your change needs
@@ -200,7 +201,7 @@ PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files
   the problem it solves.
 - Name the issue in the description: `Fixes #12` closes it with the merge, `Part of #12` leaves it
   open (then its status is moved by hand), `No issue: <reason>` says why there is none. A check
-  (`.github/workflows/issue.yml`) asks for one of the three, except from forks.
+  (`.github/workflows/issue.yml`) asks everybody but Dependabot for one of the three.
 - `main` is protected: changes arrive only through pull requests, which are squash-merged once
   the checks pass (format, types, tests, end-to-end, secret scan, container, CodeQL, security
   files, named issue, tried and reviewed) and conversations are resolved.

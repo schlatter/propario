@@ -1,8 +1,8 @@
 name: Issue
 
 # Every change has an issue, so the board shows what is being worked on (CONTRIBUTING.md, "How we
-# work"). Asks our own pull requests to name it, or to say why there is none. Pull requests from
-# forks and Dependabot's are not asked. Reads the description only: no checkout, no permissions.
+# work"). Asks every pull request to name it, or to say why there is none; only Dependabot's are
+# not asked. Reads the description only: no checkout, no permissions.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -13,7 +13,7 @@ jobs:
   issue:
     name: Names its issue
     # A skipped job counts as passed. The author, not github.actor: that changes with who pushes.
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,5 +24,5 @@ jobs:
           if grep -qiE '\b(fix(es|ed)?|close[sd]?|resolve[sd]?|part of):? #[1-9][0-9]*\b|^No issue: *[^<[:space:]]' <<<"$text"; then
             exit 0
           fi
-          echo '::error::Edit the description: "Fixes #12", "Part of #12" or "No issue: <reason>".'
+          echo '::error::Edit the description: "Fixes #12", "Part of #12" or "No issue: <reason>". No issue yet? Open one, or the maintainer adds it.'
           exit 1
