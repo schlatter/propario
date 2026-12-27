@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
 import { db } from '../db/db'
 import { useI18n } from '../i18n'
-import { addPasskey, useMe, useSession } from '../session'
+import { confirmed, addPasskey, useMe, useSession } from '../session'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { CommitInput, Field } from '../ui/inputs'
@@ -136,7 +136,7 @@ export function AccountSection() {
             type="button"
             className="btn ghost"
             onClick={async () => {
-              await api('/api/me/sign-out-everywhere', { method: 'POST', body: {} })
+              confirmed(await api('/api/me/sign-out-everywhere', { method: 'POST', body: {} }))
               await signOut(true)
             }}
           >
@@ -152,7 +152,7 @@ export function AccountSection() {
           className="row"
           onSubmit={async (e) => {
             e.preventDefault()
-            await api('/api/me', { method: 'DELETE', body: { confirm: confirmName } })
+            confirmed(await api('/api/me', { method: 'DELETE', body: { confirm: confirmName } }))
             await signOut(true)
           }}
         >

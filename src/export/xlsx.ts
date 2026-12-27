@@ -25,6 +25,9 @@ function propHeader(p: PropertyDef) {
   return p.unit ? `${p.name} (${p.unit})` : p.name
 }
 
+/** Rows as a sheet. SheetJS takes an object for a ready cell, a formula too: no value may be one. */
+const sheetOf = (rows: unknown[][]) => XLSX.utils.aoa_to_sheet(rows.map((row) => row.map((v) => (typeof v === 'object' ? null : v))))
+
 /** Builds a workbook whose headers the importer recognises again (round trip). */
 export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
   const props = new Map(b.properties.map((p) => [p.id, p]))
@@ -93,7 +96,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
     ])
   }
   const wb = XLSX.utils.book_new()
-  const ws = XLSX.utils.aoa_to_sheet(rows)
+  const ws = sheetOf(rows)
   // Keep product links clickable in Excel.
   const urlCol = 6
   b.products.forEach((p, i) => {
@@ -106,7 +109,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
 
   const reqRows = [[m.field.category, m.field.requirement, m.field.priority, m.field.description, m.field.rule]]
   b.requirements.forEach((r, i) => reqRows.push([r.category, r.label, m.priority[r.priority], r.description, ruleText(b, m, i)]))
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(reqRows), m.excel.requirementsSheet.slice(0, 31))
+  XLSX.utils.book_append_sheet(wb, sheetOf(reqRows), m.excel.requirementsSheet.slice(0, 31))
 
   if (b.project.notes || b.project.description) {
     const notes = [b.project.description, b.project.notes]
@@ -114,7 +117,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
       .join('\n\n')
       .split('\n')
       .map((l) => [l])
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(notes), m.excel.notesSheet.slice(0, 31))
+    XLSX.utils.book_append_sheet(wb, sheetOf(notes), m.excel.notesSheet.slice(0, 31))
   }
   return wb
 }
@@ -122,7 +125,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
 /** One table as a workbook of one sheet (the list of what was bought). */
 export function rowsToWorkbook(rows: (string | number | null)[][], sheet: string): XLSX.WorkBook {
   const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), sheet.slice(0, 31))
+  XLSX.utils.book_append_sheet(wb, sheetOf(rows), sheet.slice(0, 31))
   return wb
 }
 

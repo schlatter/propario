@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { analyzeWorkbook, buildBundles, readWorkbook, reanalyzeSheet } from '../src/import/excel'
 import { bundleToWorkbook, workbookToBlob } from '../src/export/xlsx'
 import { readTableFile } from '../src/import/read-file'
-import { makeProduct, makeProject } from '../src/db/factories'
+import { makeProduct, makeProject, makeProperty } from '../src/db/factories'
 import { summarize } from '../src/domain/requirements'
 import { en } from '../src/i18n/en'
 import { de } from '../src/i18n/de'
@@ -263,6 +263,17 @@ describe('Excel export round trip', () => {
     const lines = csv.trim().split('\n')
     expect(lines).toHaveLength(original.products.length + 1)
     for (const p of original.products) expect(csv).toContain(p.model)
+  })
+
+  it('writes no formula that somebody stored as a value', async () => {
+    const project = makeProject({ name: 'Regal' })
+    const width = makeProperty(project.id, { name: 'Width' })
+    const formula = { f: '1+1', t: 'n', v: 2 } as never
+    const product = makeProduct(project.id, { model: 'Arvika', values: { [width.id]: formula } })
+    product.purchase = { ...product.purchase, status: 'purchased', date: formula, price: formula }
+    const wb = bundleToWorkbook({ project, products: [product], properties: [width], requirements: [] }, en)
+    expect(JSON.stringify(wb)).not.toContain('1+1')
+    expect(await workbookToBlob(wb, 'csv').text()).not.toContain('1+1')
   })
 
   it('writes no text into a .csv that a spreadsheet would run, and reads it back as it was', async () => {

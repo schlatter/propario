@@ -322,6 +322,7 @@ describe('fetchProductImage against a local test shop', () => {
   let server: http.Server
   let base = ''
   let endless = 0
+  let dripping = 0
   beforeAll(async () => {
     server = http.createServer((req, res) => {
       if (req.url === '/product') {
@@ -348,7 +349,21 @@ describe('fetchProductImage against a local test shop', () => {
         res.writeHead(200, { 'content-type': 'text/html', ...(zip ? { 'content-encoding': 'gzip' } : {}) })
         zip?.pipe(res)
         const drip = setInterval(() => (zip ? (zip.write('<p>'), zip.flush()) : res.write('<p>')), 20)
-        res.on('close', () => clearInterval(drip))
+        dripping++
+        res.on('close', () => {
+          dripping--
+          clearInterval(drip)
+        })
+      } else if (req.url === '/moved-endless' || req.url === '/no-gzip') {
+        // A redirect, or a page wrongly called compressed, whose body never ends.
+        if (req.url === '/no-gzip') res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+        else res.writeHead(302, { location: '/product' })
+        dripping++
+        const drip = setInterval(() => res.write('<p>'.repeat(20_000)), 20)
+        res.on('close', () => {
+          dripping--
+          clearInterval(drip)
+        })
       } else if (req.url === '/cut') {
         // Breaks off in the middle of a compressed page.
         res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
@@ -398,13 +413,20 @@ describe('fetchProductImage against a local test shop', () => {
     expect(Date.now() - started).toBeLessThan(2000)
   })
 
-  it('stops at its time limit although the shop keeps sending, plain or compressed', async () => {
+  it('leaves no connection open after a redirect or a broken page', async () => {
+    expect(await fetchProductPage(`${base}/moved-endless`, { allowPrivate: true })).toContain('og:image')
+    await expect.poll(() => dripping).toBe(0)
+    await expect(fetchProductPage(`${base}/no-gzip`, { allowPrivate: true })).rejects.toMatchObject({ code: 'failed' })
+    await expect.poll(() => dripping).toBe(0)
+  })
+
+  it('stops at its time limit although the shop keeps dripping, plain or compressed', async () => {
     for (let i = 0; i < 2; i++) {
       const started = Date.now()
       await expect(fetchProductPage(`${base}/endless`, { allowPrivate: true, timeoutMs: 200 })).rejects.toMatchObject({ code: 'timeout' })
       expect(Date.now() - started).toBeLessThan(1500)
       // The connection to the shop is closed as well.
-      await expect.poll(() => new Promise((resolve) => server.getConnections((_, n) => resolve(n)))).toBe(0)
+      await expect.poll(() => dripping).toBe(0)
     }
   })
 

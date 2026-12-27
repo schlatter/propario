@@ -124,8 +124,9 @@ export function createApp(db: DB, config: Config, version: string | null = null)
   // The setup secret lives in memory only and changes with every start.
   let setupToken: string | null = users.countUsers(db) === 0 ? newToken() : null
 
+  // Kept longer than any session: only with it the server can tell that one ended, and clear the cached pictures.
   const sessionCookie = (token: string | null) =>
-    `${cookieName}=${token ?? ''}; Path=/; HttpOnly; SameSite=Strict${https ? '; Secure' : ''}; Max-Age=${token ? users.SESSION_MAX_MS / 1000 : 0}`
+    `${cookieName}=${token ?? ''}; Path=/; HttpOnly; SameSite=Strict${https ? '; Secure' : ''}; Max-Age=${token ? 400 * 24 * 3600 : 0}`
 
   const clientAddress = (req: IncomingMessage) => {
     if (config.addressHeader) {

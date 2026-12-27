@@ -1578,7 +1578,7 @@ test('several products bought in one comparison, one retired, all in the list of
   const sheet = page.waitForEvent('download')
   await page.locator('.menu-list').getByRole('button', { name: '.csv', exact: true }).click()
   const sheetOut = fs.readFileSync(await (await sheet).path(), 'utf8')
-  expect(sheetOut).toMatch(/^\ufeffProduct,Comparison,Status,Purchase date,/)
+  expect(sheetOut).toMatch(/^\ufeff"Product","Comparison","Status","Purchase date",/)
   expect(sheetOut.trim().split('\n')).toHaveLength(4)
   // The file for Homebox: retired archived, the comparison linked.
   await more.click()

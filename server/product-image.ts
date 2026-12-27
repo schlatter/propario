@@ -208,7 +208,7 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, dead
       (res) => {
         const status = res.statusCode || 0
         if (status >= 300 && status < 400 && res.headers.location) {
-          res.resume()
+          res.destroy() // its body is of no use and may never end
           if (hops >= MAX_REDIRECTS) return reject(new ImageFetchError('failed', 502))
           let next
           try {
@@ -240,7 +240,10 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, dead
         stream.on('end', () =>
           resolve({ status, type: String(res.headers['content-type'] || '').toLowerCase(), body: Buffer.concat(chunks), url: u.toString() }),
         )
-        stream.on('error', () => reject(new ImageFetchError('failed', 502)))
+        stream.on('error', () => {
+          reject(new ImageFetchError('failed', 502))
+          res.destroy()
+        })
       },
     )
     req.on('error', (e: NodeJS.ErrnoException) =>

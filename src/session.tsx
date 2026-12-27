@@ -30,6 +30,11 @@ interface SessionApi {
   signOut: (ended?: boolean) => Promise<void>
 }
 
+/** Only this server's own "ok" counts, not a page that a proxy sends in its place. */
+export function confirmed(answer: { ok?: boolean }) {
+  if (answer.ok !== true) throw new ApiError(502, 'no-answer')
+}
+
 const SessionContext = createContext<SessionApi | null>(null)
 
 async function enter(user: SessionUser) {
@@ -84,7 +89,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async (ended = false) => {
     if (isDemo()) return void endDemo()
     // Not reached: still signed in, and the person is told (src/App.tsx) instead of believing otherwise.
-    if (!ended && !(await api<{ ok?: boolean }>('/api/auth/logout', { method: 'POST' })).ok) throw new ApiError(502, 'no-answer')
+    if (!ended) confirmed(await api('/api/auth/logout', { method: 'POST' }))
     await dropCache()
     setState({ status: 'signed-out', setupNeeded: false })
   }, [])
