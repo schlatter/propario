@@ -196,8 +196,8 @@ PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files
   open (then its status is moved by hand), `No issue: <reason>` says why there is none. A check
   (`.github/workflows/issue.yml`) asks for one of the three, except from forks.
 - `main` is protected: changes arrive only through pull requests, which are squash-merged once
-  the checks pass (format, types, tests, end-to-end, secret scan, container) and conversations
-  are resolved.
+  the checks pass (format, types, tests, end-to-end, secret scan, container, CodeQL, security
+  files, named issue) and conversations are resolved.
 - A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](CHANGELOG.md).
 
 By contributing you agree that your contribution is licensed under the AGPL-3.0-or-later.
