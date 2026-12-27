@@ -10,7 +10,7 @@
  *   seconds while the page is visible, when the window gets focus and after each commit.
  */
 import type { Table } from 'dexie'
-import { api } from './api'
+import { api, ApiError } from './api'
 import { db, type AppDB } from './db/db'
 import { applyPatch, KINDS, type AnyRecord, type Change, type Kind } from './shared/records.ts'
 import { nowIso } from './shared/ids.ts'
@@ -38,7 +38,10 @@ export interface Transport {
 export const httpTransport: Transport = {
   async push(changes) {
     // Large imports go in slices so a single request stays small.
-    for (let i = 0; i < changes.length; i += 500) await api('/api/changes', { body: { changes: changes.slice(i, i + 500) } })
+    for (let i = 0; i < changes.length; i += 500) {
+      const { seq } = await api<{ seq?: unknown }>('/api/changes', { body: { changes: changes.slice(i, i + 500) } })
+      if (typeof seq !== 'number') throw new ApiError(502, 'no-answer') // such as a proxy's sign-in page: nothing was saved
+    }
   },
   pull: (since) => api<SyncResult>(`/api/sync?since=${since}`),
 }

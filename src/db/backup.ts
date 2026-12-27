@@ -1,7 +1,7 @@
 import Dexie from 'dexie'
 import { AppDB, db, getSettings, LEGACY_DB_NAME, nowIso, saveSettings } from './db'
 import { normalizeProduct, normalizeProject } from './factories'
-import { deleteProject, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
+import { deleteProject, deleteProjects, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
 import { SCHEMA_VERSION, type BackupFile } from './types'
 import { inlineImages } from '../images'
 import { rolesOf } from '../sync'
@@ -88,22 +88,69 @@ function bundlesOf(file: BackupFile): ProjectBundle[] {
   }))
 }
 
-/** Removes the comparisons this person owns, then adds the backup's comparisons as new ones. */
-export async function restoreReplace(file: BackupFile) {
-  const roles = await rolesOf()
-  for (const [id, role] of Object.entries(roles)) if (role === 'owner') await deleteProject(id)
-  for (const b of bundlesOf(file)) await insertBundle(remapBundle(b, { name: b.project.name }))
+/** Nothing was restored. `leftover`: a part of it could not be deleted again, such as without a connection. */
+export class RestoreError extends Error {
+  leftover: boolean
+  constructor(cause: unknown, leftover: boolean) {
+    super('restore failed', { cause })
+    this.leftover = leftover
+  }
+}
+
+export interface Restored {
+  added: { id: string; name: string; products: number; requirements: number }[]
+  /** Pictures in the file that could not be stored. */
+  lostPictures: number
+}
+
+/** Adds all of the file's comparisons or, when one fails, none (RestoreError). */
+async function addAll(file: BackupFile, nameFor: (name: string) => string | Promise<string>): Promise<Restored> {
+  const tried: string[] = []
+  const added: Restored['added'] = []
+  let lostPictures = 0
+  try {
+    for (const b of bundlesOf(file)) {
+      const copy = remapBundle(b, { name: await nameFor(b.project.name) })
+      tried.push(copy.project.id)
+      lostPictures += await insertBundle(copy)
+      added.push({ id: copy.project.id, name: copy.project.name, products: copy.products.length, requirements: copy.requirements.length })
+    }
+  } catch (e) {
+    let leftover = false
+    for (const id of tried)
+      await deleteProject(id).catch((x: { status?: number; code?: string }) => {
+        // 'http-404' is not from our server but, for example, from a proxy (src/api.ts).
+        if (x.status !== 404 || x.code === 'http-404') leftover = true // 404: it is not there, as it should be
+      })
+    throw new RestoreError(e, leftover)
+  }
+  return { added, lostPictures }
+}
+
+/**
+ * Adds the backup's comparisons, then deletes those this person owned before. The old ones go only
+ * once all of the file is there, every picture and entry included; `oldKept` says that they may
+ * still be there.
+ */
+export async function restoreReplace(file: BackupFile): Promise<Restored & { oldKept: boolean }> {
+  const old = Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))
+  const restored = await addAll(file, (name) => name)
+  const known = new Set(file.projects.map((p) => p.id))
+  // An empty file replaces nothing.
+  const complete =
+    restored.added.length > 0 && !restored.lostPictures && [...file.products, ...file.properties, ...file.requirements].every((r) => known.has(r.projectId))
+  const gone =
+    complete &&
+    (await deleteProjects(old).then(
+      () => true,
+      () => false,
+    ))
+  return { ...restored, oldKept: !gone && old.length > 0 }
 }
 
 /** Adds the backup's comparisons as new copies next to existing data, pictures included; returns what it added. */
-export async function restoreMerge(file: BackupFile): Promise<{ id: string; name: string; products: number; requirements: number }[]> {
-  const added = []
-  for (const b of bundlesOf(file)) {
-    const copy = remapBundle(b, { name: await uniqueProjectName(b.project.name) })
-    await insertBundle(copy)
-    added.push({ id: copy.project.id, name: copy.project.name, products: copy.products.length, requirements: copy.requirements.length })
-  }
-  return added
+export function restoreMerge(file: BackupFile): Promise<Restored> {
+  return addAll(file, (name) => uniqueProjectName(name))
 }
 
 /** Comparisons kept only in this browser by version 0.1 (before accounts). */

@@ -433,3 +433,27 @@ describe('one’s own AI', () => {
     expect((await send('POST', '/api/ai/ask', { text: 'Which one?' }, cookie)).status).toBe(404)
   })
 })
+
+describe('a session that ended by itself', () => {
+  it('can still be told from a visit without one: the cookie outlives session and pictures', async () => {
+    const id = newId()
+    const { recoveryKey } = createUser(db, { id, name: 'Ada', isAdmin: false })
+    const cookie = (await post('/api/auth/recover', { key: recoveryKey })).headers.get('set-cookie')!
+    expect(Number(cookie.match(/Max-Age=(\d+)/)![1])).toBeGreaterThan(31536000)
+  })
+
+  it('takes the cookie and the cached pictures of this browser along, and a visit without one clears nothing', async () => {
+    const id = newId()
+    createUser(db, { id, name: 'Ada', isAdmin: false })
+    const cookie = `propario=${createSession(db, id)}`
+    const headers = async (path: string, sent: Record<string, string>) => {
+      const res = await api(path, { headers: sent })
+      return [res.headers.get('clear-site-data'), !!res.headers.get('set-cookie')]
+    }
+    for (const path of ['/api/session', '/api/sync']) {
+      expect(await headers(path, {}), path).toEqual([null, false])
+      expect((await headers(path, { cookie }))[0], path).toBeNull()
+      expect(await headers(path, { cookie: 'propario=ended' }), path).toEqual(['"cache"', true])
+    }
+  })
+})

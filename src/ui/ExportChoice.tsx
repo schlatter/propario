@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { EXPORT_FORMATS, type ExportFormat } from '../hooks'
 import { useI18n } from '../i18n'
+import { useToast } from './Dialog'
 import { Glyph } from './Glyph'
 
 /**
@@ -14,11 +15,13 @@ export function ExportChoice({
   formats = EXPORT_FORMATS,
 }: {
   close: () => void
-  run: (format: ExportFormat) => void
+  /** May say how many pictures the file lacks. */
+  run: (format: ExportFormat) => Promise<number | void>
   /** Fewer where a format has nothing to hold (a list of purchases is no comparison to import). */
   formats?: readonly ExportFormat[]
 }) {
   const { m } = useI18n()
+  const toast = useToast()
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -35,7 +38,7 @@ export function ExportChoice({
               title={m.common.formats[f]}
               onClick={() => {
                 close()
-                run(f)
+                void run(f).then((unread) => unread && toast(m.backup.unreadPictures(unread)))
               }}
             >
               .{f}

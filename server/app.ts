@@ -124,8 +124,9 @@ export function createApp(db: DB, config: Config, version: string | null = null)
   // The setup secret lives in memory only and changes with every start.
   let setupToken: string | null = users.countUsers(db) === 0 ? newToken() : null
 
+  // Kept longer than any session: only with it the server can tell that one ended, and clear the cached pictures.
   const sessionCookie = (token: string | null) =>
-    `${cookieName}=${token ?? ''}; Path=/; HttpOnly; SameSite=Strict${https ? '; Secure' : ''}; Max-Age=${token ? users.SESSION_MAX_MS / 1000 : 0}`
+    `${cookieName}=${token ?? ''}; Path=/; HttpOnly; SameSite=Strict${https ? '; Secure' : ''}; Max-Age=${token ? 400 * 24 * 3600 : 0}`
 
   const clientAddress = (req: IncomingMessage) => {
     if (config.addressHeader) {
@@ -159,8 +160,13 @@ export function createApp(db: DB, config: Config, version: string | null = null)
     const signIn = (userId: string) => ({ 'Set-Cookie': sessionCookie(users.createSession(db, userId)) })
     // Signed out in this browser: the cookie goes, and so do cached pictures (they are kept for speed).
     const signedOut = { 'Set-Cookie': sessionCookie(null), 'Clear-Site-Data': '"cache"' }
+    // The session of this browser ended by itself: the same goes for it.
+    const ended: Record<string, string> = !user && token ? signedOut : {}
     const need = () => {
-      if (!user) throw new HttpError(401, 'signed-out')
+      if (!user) {
+        for (const [name, value] of Object.entries(ended)) res.setHeader(name, value)
+        throw new HttpError(401, 'signed-out')
+      }
       return user
     }
     const needAdmin = () => {
@@ -171,12 +177,17 @@ export function createApp(db: DB, config: Config, version: string | null = null)
 
     // ---------- session and sign-in ----------
     if (path === '/api/session' && method === 'GET') {
-      return send(res, 200, {
-        user: user ? { ...user, settings: users.getSettings(db, user.id) } : null,
-        setupNeeded: setupToken !== null,
-        imageFetch: config.imageFetch,
-        version,
-      })
+      return send(
+        res,
+        200,
+        {
+          user: user ? { ...user, settings: users.getSettings(db, user.id) } : null,
+          setupNeeded: setupToken !== null,
+          imageFetch: config.imageFetch,
+          version,
+        },
+        ended,
+      )
     }
     // "Reset this browser" (public/reset.html): the browser itself clears Propario's cached files,
     // stored data and service worker – also when its storage no longer answers to scripts. The

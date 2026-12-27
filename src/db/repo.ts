@@ -135,17 +135,27 @@ export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {
   return { project, properties, products, requirements }
 }
 
-/** Creates a whole comparison (import, restore, duplicate). Images are copied into it first. */
-export async function insertBundle(b: ProjectBundle) {
-  // The comparison must exist on the server before images can be stored in it.
-  await commit([{ op: 'create', kind: 'projects', record: sanitize('projects', b.project) }])
-  await setLocalRole(b.project.id, 'owner')
-  const products = await rehostImages(b.products, b.project.id)
-  await commit([
-    ...b.properties.map((record): Change => ({ op: 'create', kind: 'properties', record: sanitize('properties', record) })),
-    ...products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })),
-    ...b.requirements.map((record): Change => ({ op: 'create', kind: 'requirements', record: sanitize('requirements', record) })),
-  ])
+/**
+ * Creates a whole comparison (import, restore, duplicate), or none: when something fails on the
+ * way, what is there of it is deleted again. Images are copied into it first; returns how many of
+ * them could not be.
+ */
+export async function insertBundle(b: ProjectBundle): Promise<number> {
+  try {
+    // The comparison must exist on the server before images can be stored in it.
+    await commit([{ op: 'create', kind: 'projects', record: sanitize('projects', b.project) }])
+    await setLocalRole(b.project.id, 'owner')
+    const { products, lost } = await rehostImages(b.products, b.project.id, 30_000)
+    await commit([
+      ...b.properties.map((record): Change => ({ op: 'create', kind: 'properties', record: sanitize('properties', record) })),
+      ...products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })),
+      ...b.requirements.map((record): Change => ({ op: 'create', kind: 'requirements', record: sanitize('requirements', record) })),
+    ])
+    return lost
+  } catch (e) {
+    await deleteProject(b.project.id).catch(() => {})
+    throw e
+  }
 }
 
 export async function duplicateProject(projectId: string, name: string): Promise<string | null> {
@@ -173,8 +183,11 @@ export async function startLike(projectId: string, name: string): Promise<string
 }
 
 /** Only the owner may delete a comparison; the server enforces it. */
-export async function deleteProject(projectId: string) {
-  await commit([{ op: 'delete', kind: 'projects', id: projectId, projectId }])
+export const deleteProject = (projectId: string) => deleteProjects([projectId])
+
+/** Deletes them in one step, so all or none (from 500 on in several, src/sync.ts). */
+export async function deleteProjects(ids: string[]) {
+  await commit(ids.map((id): Change => ({ op: 'delete', kind: 'projects', id, projectId: id })))
 }
 
 async function nextOrder(table: 'products' | 'properties' | 'requirements', projectId: string) {
@@ -341,7 +354,7 @@ export async function addOwned(projectId: string, sources: Product[]): Promise<P
     const fields = await db.properties.where('projectId').equals(src.projectId).toArray()
     made.push(makeProduct(projectId, { foundBy: me?.name ?? '', ...asReference(src, fields, targetFields), order: order++ }))
   }
-  const products = await rehostImages(made, projectId)
+  const { products } = await rehostImages(made, projectId)
   await commit(products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })))
   return products
 }
@@ -365,9 +378,8 @@ export async function moveProducts(sources: Product[], targetId: string): Promis
     const fields = await db.properties.where('projectId').equals(src.projectId).toArray()
     made.push(makeProduct(targetId, { ...asMoved(src, fields, targetFields), order: order++ }))
   }
-  const products = await rehostImages(made, targetId)
-  const pictures = (p: Product) => (p.image ? 1 : 0) + (p.images?.length ?? 0)
-  if (products.some((p, i) => pictures(p) < pictures(made[i]))) throw new MoveError('pictures')
+  const { products, lost } = await rehostImages(made, targetId)
+  if (lost) throw new MoveError('pictures')
   await commit(products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })))
   const changes: Change[] = []
   const projects = new Map<string, Project | undefined>()

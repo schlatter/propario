@@ -1578,7 +1578,7 @@ test('several products bought in one comparison, one retired, all in the list of
   const sheet = page.waitForEvent('download')
   await page.locator('.menu-list').getByRole('button', { name: '.csv', exact: true }).click()
   const sheetOut = fs.readFileSync(await (await sheet).path(), 'utf8')
-  expect(sheetOut).toMatch(/^\ufeffProduct,Comparison,Status,Purchase date,/)
+  expect(sheetOut).toMatch(/^\ufeff"Product","Comparison","Status","Purchase date",/)
   expect(sheetOut.trim().split('\n')).toHaveLength(4)
   // The file for Homebox: retired archived, the comparison linked.
   await more.click()
@@ -2197,6 +2197,11 @@ test('a start that hangs or fails says where, reports it, and resetting the brow
 
 test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   await go(ada.page, 'Settings')
+  // Without an answer from the server she is still signed in, and told so.
+  await ada.page.route('**/api/auth/logout', (route) => route.abort())
+  await ada.page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await expect(ada.page.getByText('you are still signed in')).toBeVisible()
+  await ada.page.unroute('**/api/auth/logout')
   await ada.page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(ada.page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 

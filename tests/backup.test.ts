@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../src/api'
 import { db } from '../src/db/db'
-import { exportAll, exportProject, parseBackup, restoreMerge, restoreReplace } from '../src/db/backup'
+import { exportAll, exportProject, parseBackup, restoreMerge, restoreReplace, RestoreError } from '../src/db/backup'
 import {
   addProduct,
   addProperty,
@@ -15,9 +16,12 @@ import {
   setProductValue,
   startLike,
   updateProduct,
+  updateProject,
 } from '../src/db/repo'
+import { inlineImages, rehostImages, unreadPictures } from '../src/images'
 import { newId } from '../src/shared/ids'
-import { setMember } from '../server/store.ts'
+import { useTransport, type SyncResult } from '../src/sync'
+import { applyChanges, setMember, sync } from '../server/store.ts'
 import { testServer } from './helpers/server'
 
 async function seed() {
@@ -109,7 +113,7 @@ describe('backup', () => {
 
     const parsed = parseBackup(JSON.stringify(file))
     if (!parsed.ok) throw new Error('parse failed')
-    const added = await restoreMerge(parsed.file)
+    const { added } = await restoreMerge(parsed.file)
     const copy = (await db.projects.toArray()).find((p) => p.name === 'Küchenschrank (2)')!
     // What the import page lists after taking a Propario file.
     expect(added).toEqual([{ id: copy.id, name: 'Küchenschrank (2)', products: 2, requirements: 1 }])
@@ -319,5 +323,207 @@ describe('working together', () => {
     await grace.refresh()
     expect(await grace.cache.products.get(product.id)).toBeUndefined()
     expect((await grace.cache.projects.get(project.id))?.decisionProductId).toBeNull()
+  })
+})
+
+/** Pictures of this server: `gone` answer 404, `broken` 500, `page` a sign-in page; `full` and `cutShort` are uploads. */
+function pictureServer(
+  state: {
+    gone?: string[]
+    broken?: string[]
+    page?: string[]
+    empty?: string[]
+    proxy?: string[]
+    full?: boolean
+    busy?: number
+    cutShort?: boolean
+    answer?: object
+  } = {},
+) {
+  vi.stubGlobal('fetch', async (url: string, init?: { method?: string }) => {
+    if (init?.method === 'POST')
+      return state.full || (state.busy ?? 0) > 0
+        ? Response.json({ error: 'x' }, { status: state.full ? 507 : (state.busy!--, 429) })
+        : Response.json(state.answer ?? (state.cutShort ? {} : { path: `/api/images/${newId()}` }))
+    if (state.page?.includes(url)) return new Response('<title>Sign in</title>', { headers: { 'content-type': 'text/html' } })
+    if (state.empty?.includes(url)) return new Response(new Uint8Array(), { headers: { 'content-type': 'image/jpeg' } })
+    if (state.proxy?.includes(url)) return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } })
+    if (state.gone?.includes(url)) return Response.json({ error: 'not-found' }, { status: 404 })
+    if (state.broken?.includes(url)) return Response.json({ error: 'internal' }, { status: 500 })
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { 'content-type': 'image/jpeg' } })
+  })
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      result = ''
+      onload = () => {}
+      async readAsDataURL(b: Blob) {
+        this.result = `data:${b.type};base64,${Buffer.from(await b.arrayBuffer()).toString('base64')}`
+        this.onload()
+      }
+    },
+  )
+  return state
+}
+
+describe('a restore loses nothing', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const names = async () => (await db.projects.toArray()).map((p) => p.name).sort()
+  /** What the server holds, not only this browser. */
+  const onServer = async () => {
+    await ada.refresh()
+    return { names: await names(), products: await db.products.count() }
+  }
+  async function two() {
+    for (const name of ['Lampe', 'Sideboard']) {
+      const p = await createProject({ name })
+      await addProduct(p.id, { brand: 'Nordhaus', model: name })
+    }
+    return exportAll()
+  }
+  /** Breaks the connection from the given request on; `back()` mends it. */
+  function breaksAt(n: number) {
+    let count = 0
+    let broken = true
+    useTransport({
+      async push(changes) {
+        if (broken && ++count >= n) throw new ApiError(0, 'offline')
+        applyChanges(server.db, ada.id, JSON.parse(JSON.stringify(changes)))
+      },
+      pull: async (since) => sync(server.db, ada.id, since) as SyncResult,
+    })
+    return { back: () => void (broken = false) }
+  }
+
+  it('keeps the old comparisons when the server refuses one entry of the file', async () => {
+    const file = await two()
+    const newer = await createProject({ name: 'Newer than the file' })
+    file.products[1].comments = 'a'.repeat(60_000)
+    await expect(restoreReplace(file)).rejects.toMatchObject({ name: 'Error', leftover: false })
+    expect(await onServer()).toEqual({ names: ['Lampe', newer.name, 'Sideboard'], products: 2 })
+  })
+
+  it('keeps them when the connection breaks, at every step, and says that a part may be left', async () => {
+    const file = await two()
+    for (let step = 1; step <= 4; step++) {
+      const connection = breaksAt(step)
+      const failed = await restoreReplace(file).catch((e: unknown) => e)
+      expect(failed, `step ${step}`).toBeInstanceOf(RestoreError)
+      expect((failed as RestoreError).leftover, `step ${step}`).toBe(true)
+      connection.back()
+      const now = await onServer()
+      for (const name of ['Lampe', 'Sideboard']) expect(now.names, `step ${step}`).toContain(name)
+      expect(now.products, `step ${step}`).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('deletes the old ones once all is there, and says when that failed', async () => {
+    const file = await two()
+    expect(await restoreReplace(file)).toMatchObject({ lostPictures: 0, oldKept: false })
+    expect(await onServer()).toEqual({ names: ['Lampe', 'Sideboard'], products: 2 })
+    breaksAt(5) // two comparisons with their contents, then the first delete
+    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    expect((await onServer()).names).toEqual(['Lampe', 'Lampe', 'Sideboard', 'Sideboard'])
+  })
+
+  it('keeps every old one, with what is newer than the file, when the server refuses to delete one', async () => {
+    const file = await two()
+    const [first, second] = await db.projects.toArray()
+    await updateProject(first.id, { notes: 'newer than the file' })
+    // Deleted elsewhere meanwhile, unknown to this browser: the server refuses the whole step.
+    applyChanges(server.db, ada.id, [{ op: 'delete', kind: 'projects', id: second.id, projectId: second.id }])
+    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    await ada.refresh()
+    expect((await db.projects.get(first.id))!.notes).toBe('newer than the file')
+  })
+
+  it('keeps the old ones when the file holds a product of no comparison', async () => {
+    const file = await two()
+    const ids = (await db.projects.toArray()).map((p) => p.id)
+    file.products[0] = { ...file.products[0], projectId: newId() }
+    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    expect((await db.projects.bulkGet(ids)).every(Boolean)).toBe(true)
+  })
+
+  it('counts a picture as lost when the answer was cut short or there are too many', async () => {
+    const { product } = await seed()
+    const path = () => `/api/images/${newId()}`
+    const state = pictureServer()
+    const { products, lost } = await rehostImages([{ ...product, image: path(), images: Array.from({ length: 9 }, path) }], product.projectId)
+    expect([products[0].images!.length, lost]).toEqual([8, 1])
+    state.busy = 3
+    expect((await rehostImages([{ ...product, image: path(), images: [path()] }], product.projectId, 1)).lost).toBe(0)
+    expect(state.busy).toBe(0)
+    // Only a restore waits: during a move somebody may still change the original.
+    state.busy = 1
+    expect((await rehostImages([{ ...product, image: path(), images: [] }], product.projectId)).lost).toBe(1)
+    state.cutShort = true
+    expect((await rehostImages([{ ...product, image: path(), images: [] }], product.projectId)).lost).toBe(1)
+    state.answer = { path: [path()] }
+    expect((await rehostImages([{ ...product, image: '', images: [path()] }], product.projectId)).lost).toBe(1)
+  })
+
+  it('keeps the old ones when a picture of the file could not be stored', async () => {
+    const state = pictureServer()
+    const { product } = await seed()
+    const image = `/api/images/${newId()}`
+    await updateProduct(product, { image })
+    const file = { ...(await exportAll()), products: await db.products.toArray() }
+    state.full = true
+    expect(await restoreReplace(file)).toMatchObject({ lostPictures: 1, oldKept: true })
+    expect((await onServer()).products).toBe(2)
+    expect((await db.products.get(product.id))!.image).toBe(image)
+  })
+
+  it('an empty file replaces nothing', async () => {
+    const file = { ...(await two()), projects: [], products: [], properties: [], requirements: [] }
+    expect(await restoreReplace(file)).toMatchObject({ added: [], oldKept: true })
+    expect((await onServer()).names).toEqual(['Lampe', 'Sideboard'])
+  })
+
+  it('adds all of a file or none of it', async () => {
+    const file = await two()
+    file.products[1].comments = 'a'.repeat(60_000)
+    await expect(restoreMerge(file)).rejects.toBeInstanceOf(RestoreError)
+    expect(await onServer()).toEqual({ names: ['Lampe', 'Sideboard'], products: 2 })
+  })
+
+  it('reads the pictures of one product after the other', async () => {
+    const { product } = await seed()
+    let [open, most] = [0, 0]
+    pictureServer()
+    const answer = fetch
+    vi.stubGlobal('fetch', async (url: string) => {
+      most = Math.max(most, ++open)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      open--
+      return answer(url)
+    })
+    const many = Array.from({ length: 5 }, () => ({ ...product, image: `/api/images/${newId()}`, images: [`/api/images/${newId()}`] }))
+    expect(unreadPictures(await inlineImages(many))).toBe(0)
+    expect(most).toBeLessThan(5)
+  })
+
+  it('stops asking for pictures once the server does not answer in time', async () => {
+    const { product } = await seed()
+    let asked = 0
+    vi.stubGlobal('fetch', async () => {
+      asked++
+      throw new DOMException('too slow', 'TimeoutError')
+    })
+    const many = Array.from({ length: 5 }, () => ({ ...product, image: `/api/images/${newId()}`, images: [`/api/images/${newId()}`] }))
+    expect(unreadPictures(await inlineImages(many))).toBe(10)
+    expect(asked).toBe(1)
+  })
+
+  it('never saves an error answer as a picture, and counts the ones that could not be read', async () => {
+    const { product } = await seed()
+    const [good, gone, broken, page, empty, proxy] = Array.from({ length: 6 }, () => `/api/images/${newId()}`)
+    pictureServer({ gone: [gone], broken: [broken], page: [page], empty: [empty], proxy: [proxy] })
+    await updateProduct(product, { image: good, images: [gone, broken, page, empty, proxy] })
+    const [saved] = (await exportAll()).products
+    expect(saved.image).toMatch(/^data:image\/jpeg;base64,/)
+    expect(saved.images).toEqual([broken, page, empty, proxy])
+    expect(unreadPictures([saved])).toBe(4)
   })
 })
