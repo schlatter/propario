@@ -41,9 +41,15 @@ What Propario wants to be, and how it looks and speaks: [docs/brand.md](docs/bra
 ```sh
 nvm use            # the Node.js version in .nvmrc (fnm use works too)
 npm ci
+npx playwright install --only-shell chromium   # the browser the tests use
 pre-commit install --hook-type pre-commit --hook-type pre-push
 npm run dev        # http://localhost:5173; the terminal shows the one-time setup link
 ```
+
+The hooks need [pre-commit](https://pre-commit.com/#install) (`pipx install pre-commit` or
+`brew install pre-commit`). They refuse commits with a private e-mail address, because a commit
+shows it to everyone for good. Use the address GitHub gives you (_Settings → Emails_):
+`git config user.email <id>+<name>@users.noreply.github.com`.
 
 Development data lives in `./data/` (git-ignored) and is **encrypted as in production**: on the
 first start `npm run dev` makes a key and keeps it in `.dev-data-key` (git-ignored, readable
@@ -90,7 +96,8 @@ Words: the interface says _comparison_, the code says `project` ([GLOSSARY.md](G
 - Every input is checked in `src/shared/records.ts` before it reaches the database. Record
   contents are stored encrypted (`server/crypto.ts`); secrets only as hashes.
 - Schema changes are appended to `server/migrations.ts`; released migrations are never edited.
-- Texts live in `src/i18n/en.ts` (source) and `de.ts`. No hard-coded user-facing strings.
+- Texts live in `src/i18n/en.ts` (source) and `de.ts`. No hard-coded user-facing strings. No
+  German? A machine translation is fine: say so in the pull request, and the maintainer corrects it.
 - UI: own design tokens in `src/styles/app.css` (light and dark), no component or icon library,
   no third-party scripts, fonts or images; WCAG 2.1 AA.
 - A shop page is read once, never crawled; no disguised client, no getting past a bot wall.
@@ -124,7 +131,9 @@ desktop width, in light and dark, in English and German; after a visible change,
 `e2e/visual.spec.ts` compares a few screens of the demo, on a fixed date, light and dark, with the
 pictures kept in `e2e/visual.spec.ts-snapshots/`: it catches what other tests do not see – things
 on top of each other, a panel too big for a phone. After a change meant to be seen, look at the
-new pictures, keep them with `npm run test:visual:update` and commit them.
+new pictures, keep them with `npm run test:visual:update` and commit them. The pictures are made on
+Linux, so other systems skip this comparison: say in the pull request that the look changed, and
+the maintainer renews them.
 
 The checks that decide a merge are deterministic: the ones above, gitleaks, the container start and
 CodeQL. They do not find a missing access check, a crash outside the error handler or a pattern

@@ -155,9 +155,8 @@ Early and in daily use: Propario was built for a household comparing purchases t
 grows from real use. Versions follow [Semantic Versioning](https://semver.org); while it is
 0.x, read the [changelog](CHANGELOG.md) before updating.
 
-Ideas, questions and feedback are welcome in
-[Discussions](https://github.com/schlatter/propario/discussions), bugs in
-[Issues](https://github.com/schlatter/propario/issues). Before writing code, read
+Ideas and bugs are welcome as [Issues](https://github.com/schlatter/propario/issues), questions and
+feedback in [Discussions](https://github.com/schlatter/propario/discussions). Before writing code, read
 [CONTRIBUTING.md](CONTRIBUTING.md), because Propario is small on purpose. Report vulnerabilities
 privately, as described in [SECURITY.md](SECURITY.md).
 
