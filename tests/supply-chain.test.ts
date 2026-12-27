@@ -46,6 +46,15 @@ describe('supply chain', () => {
     expect(read('.pre-commit-config.yaml')).toMatch(/id: gitleaks/)
   })
 
+  it('scans every pull request with CodeQL, from forks and Dependabot too, and runs none of its code', () => {
+    const flow = read('.github/workflows/codeql.yml')
+    // The rule for main waits for this result: a filter or a condition would block those it skips.
+    expect(flow).toMatch(/^  pull_request:\n  schedule:$/m)
+    expect(flow).not.toMatch(/^\s*(- )?(if|paths|paths-ignore|continue-on-error|upload|run):|pull_request_target/m)
+    expect(flow).toContain('language: [actions, javascript-typescript]')
+    expect(flow.match(/\w+(-\w+)*: write/g)).toEqual(['security-events: write'])
+  })
+
   it('lets Dependabot watch dependencies, Actions and the base image, each a week after release', () => {
     const config = read('.github/dependabot.yml')
     const blocks = config.split(/\n(?=  - package-ecosystem:)/).slice(1)

@@ -56,8 +56,8 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 - **AI may help you.** You have run the change yourself and can explain it, and you say that AI
   helped.
 - **Pull requests from outside:** the maintainer reads the whole diff before running any of it,
-  `package.json`, `scripts/` and `.claude/` first, and sets the issue's status, because GitHub
-  moves it only for people with rights here.
+  `package.json`, `scripts/`, `.github/` and `.claude/` first, and sets the issue's status, because
+  GitHub moves it only for people with rights here.
 - Never put personal data into issues, commits or tests: no real names, workbooks, exports or
   screenshots of private comparisons. Test fixtures use invented people and products.
 
