@@ -12,6 +12,7 @@ const url = `${origin}/propario/`
 let preview: ChildProcess
 
 test.beforeAll(async () => {
+  expect(await fetch(url).catch(() => null), `something else answers on port ${port}`).toBeNull()
   preview = spawn('node_modules/.bin/vite', ['preview', '--outDir', 'dist-site', '--base', '/propario/', '--port', port, '--strictPort'], {
     stdio: 'ignore',
   })
