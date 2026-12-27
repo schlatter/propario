@@ -47,6 +47,16 @@ describe('supply chain', () => {
     expect(read('.pre-commit-config.yaml')).toMatch(/id: gitleaks/)
   })
 
+  it('runs every part of npm run verify in CI, each also when one before it failed, and none only as a warning', () => {
+    const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
+    const ci = read('.github/workflows/ci.yml')
+    const always = "        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n"
+    const steps = [...ci.matchAll(/^      - run: (npm (?:run [\w:]+|test))\n(.*\n)/gm)]
+    expect(steps.map((s) => s[1]).join(' && ')).toBe(scripts.verify)
+    for (const [, name, next] of steps) expect(next, name).toBe(always)
+    expect(ci).not.toMatch(/continue-on-error|\|\| true/)
+  })
+
   it('scans every pull request with CodeQL, from forks and Dependabot too, and runs none of its code', () => {
     const flow = read('.github/workflows/codeql.yml')
     // The rule for main waits for this result: a filter or a condition would block those it skips.
