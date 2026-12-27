@@ -18,6 +18,9 @@ How I tried it: where (phone, browser, server) and what you saw.
 AI used: "none", or which tool, for what.
 Independent review, when AI helped: who or which AI that did not write the change, what it found, what you did about it. -->
 
+<!-- A screen changed? Drag in a picture from before and one from after, at phone width, from the
+demo or with invented data. Nothing to see: "No visible change: <reason>". -->
+
 ## Checklist
 
 - [ ] `npm run verify` passes (format, types, unit tests, end-to-end story)
