@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
  * 96-bit nonce per value. The value's identity (e.g. `record:products:<id>`) is bound in as
  * associated data, so a value cannot be moved to another row. The key (`DATA_KEY`, 32 random
  * bytes in base64) lives outside the data directory: a copied database file or backup alone
- * reveals nothing but ids, roles and timestamps. Values are stored as `v1.<base64url>`.
+ * reveals ids, roles, timestamps, picture types, display names and invitation notes. Values are stored as `v1.<base64url>`.
  *
  * Production refuses to start without a key, and `npm run dev` makes and keeps its own (env.ts):
  * there is no unencrypted mode. Only unit tests run without a key (useKey(null)); values written

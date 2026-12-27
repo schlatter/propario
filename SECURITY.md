@@ -45,8 +45,8 @@ switch turns a protection off, development included.
 - People can download everything they can see and delete their account themselves; deletion
   takes the comparisons they own along, and their verdicts, stars and rankings out of the
   comparisons of others (`forgetPerson` in `server/store.ts`). The file for Homebox (`src/export/homebox.ts`) is such a
-  download too: it holds what was bought, and cells that a spreadsheet would run as a formula
-  are kept as text.
+  download too: it holds what was bought. In it and in every CSV file, cells that a spreadsheet
+  would run as a formula are kept as text (`src/domain/csv.ts`).
 - _Add what you have_ copies a bought product into another comparison the person can edit
   (`src/domain/owned.ts`) – a copy, not a link, so everyone that comparison is shared with sees
   it on purpose and nothing of the source comparison opens up. Votes, ratings and checks stay
@@ -69,7 +69,9 @@ switch turns a protection off, development included.
   (`server/crypto.ts`), bound to its row by associated data. The key `DATA_KEY` lives outside the
   data directory; the server refuses to start in production without it, and with a key that does
   not open the stored data. `npm run dev` encrypts too, with its own key in `.dev-data-key`; there
-  is no unencrypted mode. A copied database or backup reveals only ids, roles and timestamps.
+  is no unencrypted mode. A copied database or backup reveals
+  ids, roles, timestamps, picture types, passkeys' public parts, people's display names and the
+  notes on invitations.
 - Secrets are never stored in clear: session tokens, invitation tokens and recovery keys are
   SHA-256 hashes; passkeys are public keys.
 
@@ -185,6 +187,6 @@ A technical baseline, not a certification. Known limits:
 - The encryption key sits on the same server as the data, as it must for the server to read it.
   It protects copies and backups, not a fully compromised server.
 - The browser keeps a cached copy of what the person may see (IndexedDB, and pictures in its
-  cache) for speed; signing out deletes both. Anyone with access to an unlocked, signed-in device sees what that person sees.
+  cache) for speed; signing out deletes both, and so does the next start after a session ended. Anyone with access to an unlocked, signed-in device sees what that person sees.
 - Concurrent edits merge field by field; two people changing the same field at the same moment:
   the later one wins.

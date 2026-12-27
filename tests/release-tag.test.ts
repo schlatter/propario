@@ -57,6 +57,20 @@ describe('release-tag', () => {
     expect(git(work, 'tag')).toBe('')
   })
 
+  it('names security advisories that are not published yet, and says when it could not look', () => {
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    const withGh = (script: string) => {
+      writeFileSync(join(bin, 'gh'), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` }
+      return spawnSync('bash', ['scripts/release-tag.sh'], { cwd: work, input: 'n\n', encoding: 'utf8', env }).stdout
+    }
+    expect(withGh('case "$3" in *state=draft*) echo "Unpublished security advisory: GHSA-x high A title" ;; esac')).toMatch(/GHSA-x[^]*Release v0\.18\.0/)
+    // Without the GitHub CLI (127: no such command), too.
+    expect(withGh('exit 127')).toMatch(/\(triage\) could not be listed/)
+    expect(withGh('exit 1')).toMatch(/\(draft\) could not be listed/)
+  })
+
   it('works while main is checked out in another worktree, and ignores local commits on main', () => {
     git(work, 'switch', '-q', 'main')
     writeFileSync(join(work, 'local.txt'), 'only here\n')

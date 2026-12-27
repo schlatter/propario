@@ -1,6 +1,7 @@
 // @vitest-environment node
 import dns from 'node:dns'
 import http from 'node:http'
+import zlib from 'node:zlib'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -320,6 +321,8 @@ describe('links to the server Propario runs on', () => {
 describe('fetchProductImage against a local test shop', () => {
   let server: http.Server
   let base = ''
+  let endless = 0
+  let dripping = 0
   beforeAll(async () => {
     server = http.createServer((req, res) => {
       if (req.url === '/product') {
@@ -340,6 +343,31 @@ describe('fetchProductImage against a local test shop', () => {
         // A real product page that happens to use a captcha for its newsletter form.
         res.writeHead(200, { 'content-type': 'text/html' })
         res.end('<html><head><meta property="og:image" content="/img.png"></head><body><div class="g-recaptcha"></div></body></html>')
+      } else if (req.url === '/endless') {
+        // Never finished: a little now and then keeps the connection busy. Every second time compressed.
+        const zip = ++endless % 2 ? null : zlib.createGzip()
+        res.writeHead(200, { 'content-type': 'text/html', ...(zip ? { 'content-encoding': 'gzip' } : {}) })
+        zip?.pipe(res)
+        const drip = setInterval(() => (zip ? (zip.write('<p>'), zip.flush()) : res.write('<p>')), 20)
+        dripping++
+        res.on('close', () => {
+          dripping--
+          clearInterval(drip)
+        })
+      } else if (req.url === '/moved-endless' || req.url === '/no-gzip') {
+        // A redirect, or a page wrongly called compressed, whose body never ends.
+        if (req.url === '/no-gzip') res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+        else res.writeHead(302, { location: '/product' })
+        dripping++
+        const drip = setInterval(() => res.write('<p>'.repeat(20_000)), 20)
+        res.on('close', () => {
+          dripping--
+          clearInterval(drip)
+        })
+      } else if (req.url === '/cut') {
+        // Breaks off in the middle of a compressed page.
+        res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+        res.write(zlib.gzipSync('<p>'.repeat(5000)).subarray(0, 40), () => res.socket?.end())
       } else if (req.url === '/moved') {
         res.writeHead(301, { location: '/product' })
         res.end()
@@ -379,6 +407,29 @@ describe('fetchProductImage against a local test shop', () => {
     await expect(fetchProductImage(`${base}/two-types`, { allowPrivate: true })).rejects.toMatchObject({ code: 'no-image' })
     expect((await fetchProductImage(`${base}/odd-case.jpg`, { allowPrivate: true })).contentType).toBe('image/jpeg')
   })
+  it('ends at once when a compressed page breaks off', async () => {
+    const started = Date.now()
+    await expect(fetchProductPage(`${base}/cut`, { allowPrivate: true, timeoutMs: 3000 })).rejects.toMatchObject({ code: 'failed' })
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
+  it('leaves no connection open after a redirect or a broken page', async () => {
+    expect(await fetchProductPage(`${base}/moved-endless`, { allowPrivate: true })).toContain('og:image')
+    await expect.poll(() => dripping).toBe(0)
+    await expect(fetchProductPage(`${base}/no-gzip`, { allowPrivate: true })).rejects.toMatchObject({ code: 'failed' })
+    await expect.poll(() => dripping).toBe(0)
+  })
+
+  it('stops at its time limit although the shop keeps dripping, plain or compressed', async () => {
+    for (let i = 0; i < 2; i++) {
+      const started = Date.now()
+      await expect(fetchProductPage(`${base}/endless`, { allowPrivate: true, timeoutMs: 200 })).rejects.toMatchObject({ code: 'timeout' })
+      expect(Date.now() - started).toBeLessThan(1500)
+      // The connection to the shop is closed as well.
+      await expect.poll(() => dripping).toBe(0)
+    }
+  })
+
   it('follows redirects, skips broken candidates and returns the image', async () => {
     const img = await fetchProductImage(`${base}/moved`, { allowPrivate: true })
     expect(img.contentType).toBe('image/png')

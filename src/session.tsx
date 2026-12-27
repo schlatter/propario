@@ -1,11 +1,11 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, setSignedOutHandler } from './api'
-import { AppDB, db, dropCache, openCache, useCache } from './db/db'
+import { api, ApiError, setSignedOutHandler } from './api'
+import { AppDB, db, DEMO_DB, dropCache, openCache, useCache } from './db/db'
 import type { Settings } from './db/types'
 import { applyLocal, pull, setLocalRole, startSync, useTransport } from './sync'
 import { report, setStep } from './diagnostics'
-import { clearDemo, DEMO_DB, DEMO_USER, demoAskedFor, demoChanges, demoTransport, endDemo, isDemo } from './demo'
+import { clearDemo, DEMO_USER, demoAskedFor, demoChanges, demoTransport, endDemo, isDemo } from './demo'
 import { DEMO_ONLY } from './site'
 import { releaseOf } from './releases'
 
@@ -26,7 +26,13 @@ type State =
 interface SessionApi {
   state: State
   refresh: () => Promise<void>
-  signOut: () => Promise<void>
+  /** `ended`: the server has ended the session already, such as with the account. */
+  signOut: (ended?: boolean) => Promise<void>
+}
+
+/** Only this server's own "ok" counts, not a page that a proxy sends in its place. */
+export function confirmed(answer: { ok?: boolean }) {
+  if (answer.ok !== true) throw new ApiError(502, 'no-answer')
 }
 
 const SessionContext = createContext<SessionApi | null>(null)
@@ -70,7 +76,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (DEMO_ONLY) return setState({ status: 'signed-out', setupNeeded: false })
     setStep('session')
     const s = await api<{ user: SessionUser | null; setupNeeded: boolean; imageFetch: boolean }>('/api/session')
+    if (s.user === undefined) throw new ApiError(502, 'no-answer') // not from this server, such as a proxy's page
     if (!s.user) {
+      await dropCache() // the session ended while this browser was closed
       setState({ status: 'signed-out', setupNeeded: s.setupNeeded })
       return
     }
@@ -78,9 +86,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState({ status: 'signed-in', user: s.user, imageFetch: s.imageFetch })
   }, [])
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (ended = false) => {
     if (isDemo()) return void endDemo()
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
+    // Not reached: still signed in, and the person is told (src/App.tsx) instead of believing otherwise.
+    if (!ended) confirmed(await api('/api/auth/logout', { method: 'POST' }))
     await dropCache()
     setState({ status: 'signed-out', setupNeeded: false })
   }, [])

@@ -9,7 +9,10 @@ const defaultPort =
     .digest()
     .readUInt16BE(0) %
     800)
-process.env.E2E_ORIGIN = `http://localhost:${Number(process.env.E2E_PORT || defaultPort)}`
+const port = Number(process.env.E2E_PORT || defaultPort)
+process.env.E2E_ORIGIN = `http://localhost:${port}`
+// The website of e2e/static-demo.spec.ts: 5200–5999, away from the checkouts' ports and those browsers refuse (5060).
+process.env.E2E_SITE_PORT = String(port + 1000)
 
 /** End-to-end tests run against the production server and build (`npm run test:e2e` builds first). */
 export default defineConfig({

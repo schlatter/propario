@@ -14,6 +14,7 @@
  * Pure: no browser, no Dexie, so it is tested on its own.
  */
 import type { Product, Project } from '../db/types'
+import { guarded } from '../domain/csv'
 import { displayName } from '../domain/display'
 import type { Messages } from '../i18n/en'
 
@@ -41,12 +42,6 @@ export const HOMEBOX_HEADERS = [
   'HB.field.GTIN',
   'HB.field.Propario',
 ] as const
-
-/**
- * Spreadsheets run a cell that starts with = + - @ as a formula; a leading ' keeps it text, and
- * Homebox removes that ' again on import (its csv_formula.go does the same on export).
- */
-const neutral = (s: string) => (/^'*[=+\-@\t\r]/.test(s) ? `'${s}` : s)
 
 const cell = (s: string) => (/[",\n\r]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
 
@@ -91,20 +86,20 @@ export function homeboxCsv(items: { product: Product; project: Project }[], m: M
         ),
       ]
       return [
-        ...text.map(neutral),
+        ...text.map(guarded),
         '1',
         // Homebox puts every item in a place; one place for what came from here, to sort later.
         'Propario',
-        neutral(clip(label(project), TEXT_MAX)),
-        p.purchase.date,
-        p.purchase.price === null ? '' : String(p.purchase.price),
-        neutral(clip(p.purchase.retailer.trim(), TEXT_MAX)),
-        p.purchase.warrantyUntil ?? '',
+        guarded(clip(label(project), TEXT_MAX)),
+        guarded(String(p.purchase.date)),
+        typeof p.purchase.price === 'number' ? String(p.purchase.price) : '',
+        guarded(clip(p.purchase.retailer.trim(), TEXT_MAX)),
+        guarded(String(p.purchase.warrantyUntil ?? '')),
         p.purchase.retiredOn ? 'true' : 'false',
-        neutral(clip(notes, NOTES_MAX)),
+        guarded(clip(notes, NOTES_MAX)),
         // A shortened link would lead nowhere: one too long for Homebox stays out.
         /^https?:\/\//i.test(p.url) && bytes(p.url) <= FIELD_MAX ? p.url : '',
-        neutral(p.gtin.trim()),
+        guarded(p.gtin.trim()),
         `${origin}/p/${project.id}?product=${p.id}`,
       ]
     })

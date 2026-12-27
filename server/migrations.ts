@@ -2,8 +2,9 @@
  * Schema migrations, applied in order. Append new ones; never edit a released migration.
  *
  * Record contents (`records.data`, `images.data`, `users.settings`, `users.ai`) are encrypted at rest when
- * DATA_KEY is set (see crypto.ts). Only what the server needs to route and authorise stays in
- * clear: ids, the owning project, a change counter, roles.
+ * DATA_KEY is set (see crypto.ts). In clear stay ids, the owning project, a change counter, roles, times,
+ * picture types, passkeys' public parts, and what people see before they sign in or as an
+ * administrator: display names and the notes on invitations.
  */
 export const migrations: string[] = [
   `

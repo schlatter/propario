@@ -5,6 +5,7 @@
  */
 import { readWorkbook, sheetToGrid, type Grid } from './excel'
 import { textToGrids } from './table-text'
+import { withoutGuard } from '../domain/csv'
 
 /** For a file input's `accept`. */
 export const TABLE_FILES =
@@ -17,5 +18,7 @@ export async function readTableFile(file: File): Promise<Record<string, Grid>> {
   }
   const base = file.name.replace(/\.[^.]+$/, '') || 'Import'
   const grids = textToGrids(await file.text())
+  if (/\.csv$/i.test(file.name))
+    for (const cell of grids.flat(2)) if (typeof cell?.v === 'string') Object.assign(cell, { v: withoutGuard(cell.v), w: withoutGuard(cell.w) })
   return Object.fromEntries(grids.map((g, i) => [grids.length > 1 ? `${base} ${i + 1}` : base, g]))
 }

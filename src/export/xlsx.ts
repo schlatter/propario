@@ -7,6 +7,7 @@ import { withCalculated } from '../domain/formula'
 import { evaluate, opText } from '../domain/requirements'
 import type { Messages } from '../i18n/en'
 import { exclusionText } from '../domain/display'
+import { guarded } from '../domain/csv'
 
 /** Rule as text, readable by humans and by the importer ("Tiefe (cm) ≤ 40"). */
 export function ruleText(b: ProjectBundle, m: Messages, reqIndex: number): string {
@@ -23,6 +24,9 @@ export function ruleText(b: ProjectBundle, m: Messages, reqIndex: number): strin
 function propHeader(p: PropertyDef) {
   return p.unit ? `${p.name} (${p.unit})` : p.name
 }
+
+/** Rows as a sheet. SheetJS takes an object for a ready cell, a formula too: no value may be one. */
+const sheetOf = (rows: unknown[][]) => XLSX.utils.aoa_to_sheet(rows.map((row) => row.map((v) => (typeof v === 'object' ? null : v))))
 
 /** Builds a workbook whose headers the importer recognises again (round trip). */
 export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
@@ -92,7 +96,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
     ])
   }
   const wb = XLSX.utils.book_new()
-  const ws = XLSX.utils.aoa_to_sheet(rows)
+  const ws = sheetOf(rows)
   // Keep product links clickable in Excel.
   const urlCol = 6
   b.products.forEach((p, i) => {
@@ -105,7 +109,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
 
   const reqRows = [[m.field.category, m.field.requirement, m.field.priority, m.field.description, m.field.rule]]
   b.requirements.forEach((r, i) => reqRows.push([r.category, r.label, m.priority[r.priority], r.description, ruleText(b, m, i)]))
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(reqRows), m.excel.requirementsSheet.slice(0, 31))
+  XLSX.utils.book_append_sheet(wb, sheetOf(reqRows), m.excel.requirementsSheet.slice(0, 31))
 
   if (b.project.notes || b.project.description) {
     const notes = [b.project.description, b.project.notes]
@@ -113,7 +117,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
       .join('\n\n')
       .split('\n')
       .map((l) => [l])
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(notes), m.excel.notesSheet.slice(0, 31))
+    XLSX.utils.book_append_sheet(wb, sheetOf(notes), m.excel.notesSheet.slice(0, 31))
   }
   return wb
 }
@@ -121,7 +125,7 @@ export function bundleToWorkbook(b: ProjectBundle, m: Messages): XLSX.WorkBook {
 /** One table as a workbook of one sheet (the list of what was bought). */
 export function rowsToWorkbook(rows: (string | number | null)[][], sheet: string): XLSX.WorkBook {
   const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), sheet.slice(0, 31))
+  XLSX.utils.book_append_sheet(wb, sheetOf(rows), sheet.slice(0, 31))
   return wb
 }
 
@@ -131,13 +135,16 @@ const SPREADSHEET_TYPES = {
   csv: 'text/csv;charset=utf-8',
 }
 
-/** A csv holds text only, so its numbers carry the language's decimal sign, as it is read back. */
+/** A csv holds text only: numbers carry the language's decimal sign, as it is read back, and no text runs as a formula. */
 function csvOf(sheet: XLSX.WorkSheet, decimal: Decimal): string {
   const cells = Object.entries(sheet).map(([at, c]) => {
     const cell = c as XLSX.CellObject
-    return [at, !at.startsWith('!') && cell.t === 'n' ? { t: 's', v: plainNumber(cell.v as number, decimal) } : c]
+    if (at.startsWith('!')) return [at, c]
+    if (cell.t === 'n') return [at, { t: 's', v: plainNumber(cell.v as number, decimal) }]
+    return [at, cell.t === 's' ? { t: 's', v: guarded(String(cell.v)) } : c]
   })
-  return XLSX.utils.sheet_to_csv(Object.fromEntries(cells))
+  // Quoted throughout, so no character inside a text begins a new cell; German spreadsheets split at ";".
+  return XLSX.utils.sheet_to_csv(Object.fromEntries(cells), { FS: decimal === ',' ? ';' : ',', forceQuotes: true })
 }
 
 /** The workbook as a file; csv holds the first sheet (the products) with a BOM, so spreadsheets read umlauts. */

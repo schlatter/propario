@@ -25,6 +25,13 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then fail "$tag exists
 # Fails without a dated "## x.y.z — YYYY-MM-DD" entry, as the release workflow would.
 notes=$(cd "$tmp/main" && scripts/release-notes.sh "$tag")
 
+# A fix for a security report goes public with this release: is its advisory ready too?
+for state in triage draft; do
+	gh api --paginate "repos/{owner}/{repo}/security-advisories?state=$state&per_page=100" \
+		--jq '.[] | "Unpublished security advisory: \(.ghsa_id) \(.severity // "-") \(.summary)"' 2>/dev/null ||
+		echo "Security advisories ($state) could not be listed; look at them on GitHub."
+done
+
 printf 'Release %s from %s\n\n%s\n\n' "$tag" "$(git log -1 --format='%h %s' "$commit")" "$notes"
 read -r -p "Publish $tag? [y/N] " answer
 [ "$answer" = y ] || [ "$answer" = Y ] || fail "nothing published"

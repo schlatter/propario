@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
 import { db } from '../db/db'
 import { useI18n } from '../i18n'
-import { addPasskey, useMe, useSession } from '../session'
+import { confirmed, addPasskey, useMe, useSession } from '../session'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { CommitInput, Field } from '../ui/inputs'
@@ -129,15 +129,15 @@ export function AccountSection() {
         )}
 
         <div className="row" style={{ marginTop: 8 }}>
-          <button type="button" className="btn" onClick={() => void signOut()}>
+          <button type="button" className="btn" onClick={() => signOut().catch(() => setError(m.account.signOutFailed))}>
             {m.account.signOut}
           </button>
           <button
             type="button"
             className="btn ghost"
             onClick={async () => {
-              await api('/api/me/sign-out-everywhere', { method: 'POST', body: {} })
-              await signOut()
+              confirmed(await api('/api/me/sign-out-everywhere', { method: 'POST', body: {} }))
+              await signOut(true)
             }}
           >
             {m.account.signOutEverywhere}
@@ -152,8 +152,8 @@ export function AccountSection() {
           className="row"
           onSubmit={async (e) => {
             e.preventDefault()
-            await api('/api/me', { method: 'DELETE', body: { confirm: confirmName } })
-            await signOut()
+            confirmed(await api('/api/me', { method: 'DELETE', body: { confirm: confirmName } }))
+            await signOut(true)
           }}
         >
           <Field label={m.account.deleteConfirmLabel(me.name)}>
