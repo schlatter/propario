@@ -19,12 +19,16 @@ export function isUnit(s: string): boolean {
   return UNIT_RE.test(s.trim())
 }
 
+/** Longer is no name of a field; matching it could take very long. */
+export const MAX_NAME = 300
+
 /**
  * Splits a header into name and unit: "Breite (cm)" → ["Breite", "cm"],
  * "Gewicht kg" → ["Gewicht", "kg"], "Preis (€)" → ["Preis", "€"].
  */
 export function splitUnit(header: string): { name: string; unit: string } {
   const h = header.trim()
+  if (h.length > MAX_NAME) return { name: h, unit: '' }
   let m = h.match(/^(.*?)\s*\(([^)]+)\)\s*$/)
   if (m && isUnit(m[2])) return { name: m[1].trim(), unit: m[2].trim() }
   m = h.match(/^(.*\S)\s+(\S+)$/)
@@ -122,7 +126,8 @@ export function fieldFromRequirement(
 ): { name: string; unit: string; op?: 'lte' | 'gte'; value?: number } {
   const tokens = nameTokens(label)
   const name = tokens.length ? tokens.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join(' ') : label.trim()
-  const text = `${label} ${description}`
+  // The number stands at the beginning; matching a very long text could take seconds.
+  const text = `${label} ${description}`.slice(0, 1000)
   const op = LTE.test(label) || (!GTE.test(label) && LTE.test(description)) ? 'lte' : GTE.test(text) ? 'gte' : undefined
   const m = text.match(/(\d(?:[\d.,]*\d)?)\s*(cm|mm|m|kg|g|l|w|kw|zoll|db)?(?![\w])/i)
   const value = m ? (parseNumber(m[1], decimal) ?? undefined) : undefined

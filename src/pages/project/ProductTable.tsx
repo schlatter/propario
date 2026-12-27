@@ -1142,7 +1142,7 @@ export function ProductTable({
                     <Glyph name="move" /> {m.move.menu}
                   </button>
                 )}
-                <ExportChoice close={close} run={(f) => void exportComparison(project.id, f, m, selection)} />
+                <ExportChoice close={close} run={(f) => exportComparison(project.id, f, m, selection)} />
                 {canEdit && (
                   <>
                     <hr />

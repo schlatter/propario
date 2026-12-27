@@ -1,7 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { db } from '../db/db'
-import { downloadJson, exportAll, fileStamp, forgetLegacyData, legacyData, markBackupDone, parseBackup, restoreMerge, restoreReplace } from '../db/backup'
+import {
+  downloadJson,
+  exportAll,
+  fileStamp,
+  forgetLegacyData,
+  legacyData,
+  markBackupDone,
+  parseBackup,
+  restoreMerge,
+  restoreReplace,
+  RestoreError,
+  type Restored,
+} from '../db/backup'
+import { unreadPictures } from '../images'
 import { rolesOf } from '../sync'
 import type { BackupFile } from '../db/types'
 import { useSettings } from '../hooks'
@@ -18,6 +31,7 @@ export function BackupPage() {
   const ownedCount = useLiveQuery(async () => Object.values(await rolesOf(db)).filter((r) => r === 'owner').length, [], 0)
   const [file, setFile] = useState<BackupFile | null>(null)
   const [error, setError] = useState('')
+  const [exportError, setExportError] = useState('')
   const [busy, setBusy] = useState(false)
   const [legacy, setLegacy] = useState<BackupFile | null>(null)
 
@@ -39,8 +53,30 @@ export function BackupPage() {
   const doExport = () =>
     run(async () => {
       const data = await exportAll()
+      const unread = unreadPictures(data.products)
       downloadJson(data, `propario-backup-${fileStamp()}.json`)
-      await markBackupDone()
+      setExportError(unread ? m.backup.unreadPictures(unread) : '')
+      if (!unread) await markBackupDone()
+    })
+
+  /** Restores and says what became of it, here and to who went on to another page meanwhile. */
+  const restore = (job: () => Promise<Restored & { oldKept?: boolean }>, done: (n: number) => string, then?: () => Promise<void>) =>
+    run(async () => {
+      setError('')
+      try {
+        const r = await job()
+        setFile(null)
+        const problem = [r.lostPictures && m.backup.lostPictures(r.lostPictures), r.oldKept && m.backup.oldKept].filter(Boolean).join(' ')
+        toast(problem || done(r.added.length))
+        setError(problem)
+        if (!problem) await then?.()
+      } catch (e) {
+        if (!(e instanceof RestoreError)) throw e
+        console.error(e)
+        const text = e.leftover ? m.backup.failedLeftover : m.backup.failed
+        toast(text)
+        setError(text)
+      }
     })
 
   const pick = async (f: File) => {
@@ -73,12 +109,14 @@ export function BackupPage() {
               className="btn primary"
               disabled={busy}
               onClick={() =>
-                run(async () => {
-                  const n = (await restoreMerge(legacy)).length
-                  toast(m.backup.legacyMoved(n))
-                  await forgetLegacyData()
-                  setLegacy(null)
-                })
+                restore(
+                  () => restoreMerge(legacy),
+                  m.backup.legacyMoved,
+                  async () => {
+                    await forgetLegacyData()
+                    setLegacy(null)
+                  },
+                )
               }
             >
               <Glyph name="upload" /> {m.backup.legacyMove}
@@ -107,6 +145,11 @@ export function BackupPage() {
           </button>
           <span className="muted small">{settings.lastBackupAt ? m.backup.lastBackup(fmt.dateTime(settings.lastBackupAt)) : m.backup.neverBackedUp}</span>
         </div>
+        {exportError && (
+          <p role="alert" style={{ color: 'var(--fail)' }}>
+            {exportError}
+          </p>
+        )}
       </section>
 
       <section className="panel stack">
@@ -139,17 +182,7 @@ export function BackupPage() {
             </p>
             <div className="grid-2">
               <div className="panel stack" style={{ padding: 16 }}>
-                <button
-                  className="btn primary"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const n = (await restoreMerge(file)).length
-                      setFile(null)
-                      toast(m.backup.restored(n))
-                    })
-                  }
-                >
+                <button className="btn primary" disabled={busy} onClick={() => restore(() => restoreMerge(file), m.backup.restored)}>
                   {m.backup.merge}
                 </button>
                 <span className="muted small">{m.backup.mergeHint}</span>
@@ -167,11 +200,7 @@ export function BackupPage() {
                         danger: true,
                       })
                       if (!ok) return
-                      await run(async () => {
-                        await restoreReplace(file)
-                        setFile(null)
-                        toast(m.backup.restored(file.projects.length))
-                      })
+                      await restore(() => restoreReplace(file), m.backup.restored)
                     }}
                   >
                     {m.backup.replace}

@@ -43,7 +43,7 @@ export function SharePage() {
   const waiting = useLiveQuery(async () => {
     if (!page || !link || !projects) return []
     const names = new Map(projects.map((p) => [p.id, p.name]))
-    const all = await db.products.filter((p) => names.has(p.projectId) && hasLink(p, link)).toArray()
+    const all = (await db.products.toArray()).filter((p) => names.has(p.projectId) && hasLink(p, link))
     return all.map((product) => ({ product, project: names.get(product.projectId)! }))
   }, [page, link, projects])
 

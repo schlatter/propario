@@ -94,10 +94,10 @@ describe('views on the server and in old records', () => {
       views: { front: { src: pic, crop: null }, side: { src: other, crop: null } },
     })
     expect(sanitize('products', p).views).toEqual({ front: { src: pic, crop: null } })
-    // Records from before views existed stay as they are.
+    // Records from before views existed have none marked.
     const old = { ...p } as Partial<typeof p>
     delete old.views
-    expect(sanitize('products', old as typeof p).views).toBeUndefined()
+    expect(sanitize('products', old as typeof p).views).toEqual({})
   })
 })
 

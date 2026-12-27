@@ -3,6 +3,7 @@ import type { Product, Project, PropertyDef, Requirement, Settings } from './typ
 import { DEFAULT_PEOPLE } from '../config'
 import { api } from '../api'
 import { report } from '../diagnostics'
+import { KINDS, repair } from '../shared/records'
 
 /**
  * The browser's copy of what the signed-in person may see. The server is the source of truth:
@@ -31,6 +32,9 @@ export class AppDB extends Dexie {
       requirements: 'id, projectId',
       meta: 'key',
     })
+    // What an older version or server let in must not break a page: put right whenever it is read.
+    // Dexie's own .filter() runs before this: filter the list that was read instead.
+    for (const kind of KINDS) this[kind].hook('reading', (r: object | undefined) => r && repair(kind, r))
   }
 }
 
