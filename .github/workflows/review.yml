@@ -4,8 +4,15 @@ name: Review
 # (CONTRIBUTING.md, "How we work"). Asks every pull request but Dependabot's for these answers. It
 # cannot tell whether they are true; the maintainer reads them. Reads the description only: no
 # checkout, no permissions.
+#
+# pull_request_target: GitHub always runs the version on main too, whatever the pull request changes
+# here, and nobody has to approve that run. Safe only because nothing from the pull request runs.
+# pull_request stays until this version is on main: without it, the pull request that brings it would
+# get no result.
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened]
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [opened, edited, synchronize, reopened]
 
 permissions: {}

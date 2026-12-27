@@ -103,7 +103,7 @@ describe('security files', () => {
     expect(workflow).toContain('-f ref="$BASE"')
     expect(workflow).toContain('.previous_filename')
     expect(workflow.match(/^ +if: .*$/gm)).toEqual(["    if: github.event.pull_request.user.login != 'dependabot[bot]'"])
-    expect(workflow).not.toMatch(/uses:|: write|pull_request_target/)
+    expect(workflow).not.toMatch(/uses:|: write/)
   })
 
   it('the list has only paths that exist, in the form the check understands, and guards itself', () => {
