@@ -27,6 +27,7 @@ import { Thumb } from '../../ui/Thumb'
 import { useUsers } from '../../users'
 import { EditableCell } from './EditableCell'
 import { QuickAdd } from './QuickAdd'
+import { isCalculated } from '../../domain/formula'
 import type { ProjectData } from './useProjectData'
 import { isFavorite, statusOf, statusPatch, tally } from '../../domain/verdict'
 import { FavoriteToggle, VerdictCell } from './Verdict'
@@ -1387,15 +1388,30 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
             : prop.type === 'text'
               ? 'longtext'
               : 'text'
+  // The calculated value is shown, not offered for editing: what is typed replaces it, cleared it comes back.
+  const calculated = isCalculated(prop, product)
+  const shown = formatValue(prop, v, m, fmt)
   return (
     <EditableCell
       kind={typed ? kind : 'text'}
       label={prop.name}
-      value={written(v, fmt.decimal)}
+      value={calculated ? '' : written(v, fmt.decimal)}
+      spoken={calculated ? `= ${shown}, ${m.fields.calculatedMark}` : undefined}
+      placeholder={calculated ? shown : undefined}
       options={prop.options}
       raw={!typed}
       className={`${prop.type === 'number' ? 'num' : ''}${prop.type === 'text' ? ' wrap' : ''}`}
-      display={typed ? formatValue(prop, v, m, fmt) : <span title={m.product.rawValue}>{String(v)}</span>}
+      display={
+        calculated ? (
+          <span title={m.fields.calculated}>
+            <span className="muted">=</span> {shown}
+          </span>
+        ) : typed ? (
+          shown
+        ) : (
+          <span title={m.product.rawValue}>{String(v)}</span>
+        )
+      }
       onCommit={commit}
     />
   )

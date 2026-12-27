@@ -18,7 +18,7 @@ import { useToast } from '../../ui/Dialog'
 import { useUsers } from '../../users'
 import type { ProjectData } from './useProjectData'
 
-const targetKey = (t: ConditionTarget) => (t.kind === 'price' ? 'price' : t.propertyId)
+const targetKey = (t: ConditionTarget) => (t.kind === 'property' ? t.propertyId : t.kind)
 
 export function TasteSection({ data, canEdit }: { data: ProjectData; canEdit: boolean }) {
   const { m, fmt } = useI18n()

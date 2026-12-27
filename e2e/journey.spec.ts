@@ -1752,6 +1752,48 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('button', { name: '+ LEGO: Subtheme' }).click()
   await expect(page.getByRole('button', { name: /^\+ LEGO:/ })).toHaveCount(0)
+  // The price per piece came with them, calculated: 2,345 pieces.
+  await expect(page.getByLabel('Factor: Price per piece')).toHaveValue('100')
+  await accessible(page, 'a calculated field')
+  // On a phone the whole calculation is within reach: the cell cuts off what does not fit.
+  const cut = await page.locator('.formula-cell').evaluateAll((list) =>
+    list.filter((x) => {
+      const cell = x.closest('td')!.getBoundingClientRect()
+      return [...x.querySelectorAll('select, input, button')].some((c) => c.getBoundingClientRect().right > cell.right + 1)
+    }),
+  )
+  expect(cut).toHaveLength(0)
+
+  // A requirement can ask for the brand; without a value it checks nothing yet.
+  await page.getByRole('tab', { name: /Requirements/ }).click()
+  await page.getByPlaceholder('e.g. Maximum depth').fill('Original LEGO')
+  await page.getByRole('button', { name: 'Add requirement' }).click()
+  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByLabel('Field: Original LEGO').selectOption({ label: 'Brand' })
+  await page.getByLabel('Value: Original LEGO').fill('lego')
+  await page.getByLabel('Value: Original LEGO').press('Enter')
+
+  await page.getByRole('tab', { name: /Products/ }).click()
+  await page.getByRole('button', { name: 'Old Harbour Mill', exact: true }).click()
+  const perPiece = drawer.locator('.fact').filter({ hasText: 'Price per piece' }).locator('dd')
+  await expect(perPiece).not.toContainText('ct')
+  await drawer.getByLabel('Price', { exact: true }).fill('234.5')
+  await drawer.getByLabel('Price', { exact: true }).press('Enter')
+  await expect(perPiece).toContainText('10 ct')
+  await expect(drawer.getByRole('button', { name: /^Original LEGO: Met/i })).toBeVisible()
+  // An entered value wins; cleared, the calculation is back.
+  const enter = async (v: string) => {
+    await perPiece.getByRole('button').click()
+    await perPiece.getByRole('textbox').fill(v)
+    await perPiece.getByRole('textbox').press('Enter')
+  }
+  await enter('9')
+  await expect(perPiece).toContainText('9 ct')
+  await enter('10')
+  await enter('')
+  await expect(perPiece).toContainText('= 10 ct')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('tab', { name: /Fields/ }).click()
 
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()

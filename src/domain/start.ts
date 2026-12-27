@@ -7,7 +7,7 @@
 import type { Decimal } from './values.ts'
 import type { ConditionOp, Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { DraftCondition } from '../import/excel'
-import { fieldFromRequirement, norm, splitUnit } from '../import/normalize'
+import { fieldFromRequirement, isBrandName, norm, splitUnit } from '../import/normalize'
 
 export interface StartSteps {
   /** The goal is written down. */
@@ -63,7 +63,7 @@ export function untouched(project: Project, firstName: string, products: Product
 }
 
 /** Where a requirement's automatic check looks: the price, a field of the comparison, or a number field still to add. */
-export type RuleTarget = { kind: 'price' } | { kind: 'field'; id: string } | { kind: 'newField'; name: string; unit: string }
+export type RuleTarget = { kind: 'price' } | { kind: 'brand' } | { kind: 'field'; id: string } | { kind: 'newField'; name: string; unit: string }
 export interface PlannedRule {
   target: RuleTarget
   op: ConditionOp
@@ -86,9 +86,10 @@ export function planRule(label: string, condition: DraftCondition | null, proper
   }
   if (condition) {
     if (condition.propertyName === null || PRICE.test(norm(condition.propertyName.replace(/\([^)]*\)/g, ''))))
-      return { target: { kind: 'price' }, op: condition.op, value: condition.value }
+      return condition.op === 'contains' ? null : { target: { kind: 'price' }, op: condition.op, value: condition.value }
     const prop = find(condition.propertyName)
     if (prop) return { target: { kind: 'field', id: prop.id }, op: condition.op, value: condition.value }
+    if (isBrandName(condition.propertyName)) return { target: { kind: 'brand' }, op: condition.op, value: condition.value }
     if (typeof condition.value !== 'number') return null
     const split = splitUnit(condition.propertyName)
     return { target: { kind: 'newField', name: split.name || condition.propertyName, unit: split.unit }, op: condition.op, value: condition.value }

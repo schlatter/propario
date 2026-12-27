@@ -9,9 +9,14 @@ export const BLOCKING: Priority[] = ['must', 'exclusion']
 /** Priorities that can be checked at all (info rows are notes only). */
 export const CHECKABLE: Priority[] = ['must', 'important', 'wish', 'bonus', 'exclusion', 'avoid']
 
+/** A rule still being written ("≤" without a value) checks nothing yet. */
+export const isComplete = (c: Condition) => c.op === 'isTrue' || c.op === 'isFalse' || (c.value !== undefined && String(c.value).trim() !== '')
+
 function conditionHolds(c: Condition, product: Product, props: Map<string, PropertyDef>): boolean | null {
+  if (!isComplete(c)) return null
   let raw: unknown
   if (c.target.kind === 'price') raw = product.price
+  else if (c.target.kind === 'brand') raw = product.brand?.trim()
   else {
     if (!props.has(c.target.propertyId)) return null
     raw = product.values[c.target.propertyId]
@@ -28,7 +33,11 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
     case 'contains':
       return String(raw)
         .toLowerCase()
-        .includes(String(c.value ?? '').toLowerCase())
+        .includes(
+          String(c.value ?? '')
+            .trim()
+            .toLowerCase(),
+        )
     case 'eq':
     case 'neq': {
       if (typeof raw === 'boolean') {
@@ -36,7 +45,8 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
         if (b === null) return null
         return (raw === b) === (c.op === 'eq')
       }
-      const a = eitherNumber(raw)
+      // A brand is a name, also with digits in it ("3M").
+      const a = c.target.kind === 'brand' ? null : eitherNumber(raw)
       const b = parseNumber(c.value, c.target.kind === 'price' ? 'money' : '.')
       const equal =
         a !== null && b !== null
@@ -138,13 +148,12 @@ export const OP_SYMBOL: Record<Condition['op'], string> = {
   isFalse: '✗',
 }
 
-/** The table column a requirement's rule looks at: `prop:<id>` or `price`; null without a rule. */
+/** The table column a requirement's rule looks at: `prop:<id>` or `price`; null without a rule or for the brand, which is part of the name. */
 export function columnOf(r: Requirement): string | null {
   if (!r.condition || !CHECKABLE.includes(r.priority)) return null
-  // A rule still being written ("≤" without a value) shows nowhere yet.
-  const { op, value } = r.condition
-  if (op !== 'isTrue' && op !== 'isFalse' && (value === undefined || value === '')) return null
-  return r.condition.target.kind === 'price' ? 'price' : `prop:${r.condition.target.propertyId}`
+  const { target } = r.condition
+  if (!isComplete(r.condition) || target.kind === 'brand') return null
+  return target.kind === 'price' ? 'price' : `prop:${target.propertyId}`
 }
 
 /** Requirements with a rule, grouped by the column they look at. */

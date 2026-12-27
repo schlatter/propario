@@ -22,7 +22,7 @@ import {
   AMOUNT,
 } from '../domain/values'
 import { normalizeGtin } from '../shared/product-facts.ts'
-import { GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory } from './normalize'
+import { isBrandName, GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory } from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
 
 // ---------- grid ----------
@@ -618,11 +618,15 @@ function readRequirementRows(grid: Grid, draft: SheetDraft): DraftRequirement[] 
 
 /** Parses rules as written by the app's own Excel export: "Tiefe (cm) ≤ 40" or "Preis ≤ 500". */
 export function parseRuleText(rule: string): DraftCondition | null {
-  const m = rule.match(/^(.*?)\s*(≤|<=|<|≥|>=|>|=|≠|!=)\s*(.+)$/)
+  const has = rule.match(/^(.+?)\s(?:enthält|contains)\s(.+)$/i)
+  if (has && !/[≤≥<>=≠]/.test(rule)) return { propertyName: has[1].trim(), op: 'contains', value: has[2].trim() }
+  const m = rule.match(/^(.*?)(≤|<=|<|≥|>=|>|=|≠|!=)\s*(.+)$/)
   if (!m) return null
   const ops: Record<string, ConditionOp> = { '≤': 'lte', '<=': 'lte', '<': 'lt', '≥': 'gte', '>=': 'gte', '>': 'gt', '=': 'eq', '≠': 'neq', '!=': 'neq' }
   const name = m[1].trim()
   const isPrice = /^(preis|price)$/i.test(name)
+  // A brand is a name, also one with digits ("3M").
+  if (isBrandName(name)) return { propertyName: name, op: ops[m[2]], value: m[3].trim() }
   const bool = parseBoolean(m[3])
   if (bool !== null && (m[2] === '=' || m[2] === '≠') && !/^\d/.test(m[3])) {
     return { propertyName: name, op: bool === (m[2] === '=') ? 'isTrue' : 'isFalse', value: '' }
@@ -862,5 +866,6 @@ function resolveCondition(c: DraftCondition | null, props: PropertyDef[]): Condi
     props.find((p) => norm(p.name) === wanted) ??
     props.find((p) => norm(`${p.name} (${p.unit})`) === wanted) ??
     props.find((p) => norm(`${p.name} ${p.unit}`) === wanted)
-  return prop ? { target: { kind: 'property', propertyId: prop.id }, op: c.op, value: c.value } : null
+  if (prop) return { target: { kind: 'property', propertyId: prop.id }, op: c.op, value: c.value }
+  return isBrandName(c.propertyName) ? { target: { kind: 'brand' }, op: c.op, value: c.value } : null
 }

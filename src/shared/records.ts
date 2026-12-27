@@ -8,7 +8,18 @@
  * deeper (per custom field / per requirement); `null` there removes the entry.
  */
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../db/factories.ts'
-import { EXCLUSION_CATEGORIES, MAX_PARTS, PICTURE_VIEWS, PRIORITIES, type Product, type Project, type PropertyDef, type Requirement } from '../db/types.ts'
+import {
+  CONDITION_OPS,
+  EXCLUSION_CATEGORIES,
+  FORMULA_OPS,
+  MAX_PARTS,
+  PICTURE_VIEWS,
+  PRIORITIES,
+  type Product,
+  type Project,
+  type PropertyDef,
+  type Requirement,
+} from '../db/types.ts'
 import { UUID } from './ids.ts'
 import { SCALE_RANGE } from './review-scales.ts'
 
@@ -66,6 +77,7 @@ const NULLABLE: Record<string, string> = {
   decisionProductId: 'string',
   condition: 'object',
   drawing: 'object',
+  formula: 'object',
 }
 const URL_FIELDS = new Set(['url', 'imageUrl'])
 const MAX_STRING = 50_000
@@ -142,6 +154,8 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
     if (key === 'images' && ((value as unknown[]).length > MAX_PICTURES || !(value as unknown[]).every((v) => typeof v === 'string' && IMAGE_PATH.test(v))))
       return `images: at most ${MAX_PICTURES} pictures from this server`
     if (key === 'better' && !['', 'lower', 'higher'].includes(String(value))) return 'field better must be lower or higher'
+    if (key === 'condition' && value !== null && !isCondition(value)) return 'field condition must be a target, a comparison and a value'
+    if (key === 'formula' && value !== null && !isFormula(value)) return 'field formula must be two parts, how they are combined and a factor'
     if ((key === 'budget' || key === 'budgetMin') && value !== null && (value as number) < 0) return `field ${key} cannot be negative`
     if ((key === 'budgetPriority' || key === 'budgetMinPriority') && !(PRIORITIES as unknown[]).includes(value)) return `field ${key} is not a priority`
     if (key === 'priceReference' && value !== '' && !UUID.test(String(value))) return 'field priceReference must be a product id'
@@ -179,6 +193,35 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
   }
   if (JSON.stringify(fields).length > MAX_JSON) return 'record too large'
   return null
+}
+
+/** An automatic check: the price, the brand or a field, a known comparison and a plain value. */
+function isCondition(v: unknown): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const { target, op, value } = v as Record<string, unknown>
+  if (!target || typeof target !== 'object') return false
+  const t = target as Record<string, unknown>
+  return (
+    (t.kind === 'price' || t.kind === 'brand' || (t.kind === 'property' && typeof t.propertyId === 'string' && UUID.test(t.propertyId))) &&
+    (CONDITION_OPS as readonly unknown[]).includes(op) &&
+    (value === undefined || value === null || ['string', 'number', 'boolean'].includes(typeof value))
+  )
+}
+
+/** A calculation: exactly two parts (the price or a field), an operation and a factor. */
+function isFormula(v: unknown): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const r = v as Record<string, unknown>
+  const part = (x: unknown) => x === 'price' || (typeof x === 'string' && UUID.test(x))
+  return (
+    Object.keys(r).length === 4 &&
+    part(r.a) &&
+    part(r.b) &&
+    (FORMULA_OPS as readonly unknown[]).includes(r.op) &&
+    typeof r.factor === 'number' &&
+    Number.isFinite(r.factor) &&
+    r.factor !== 0
+  )
 }
 
 const MAX_RANKED = 1000

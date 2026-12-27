@@ -96,7 +96,7 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
   const rule = (r: Requirement) => {
     const c = r.condition
     if (!c) return ''
-    const target = c.target.kind === 'price' ? m.field.price : (d.propMap.get(c.target.propertyId)?.name ?? '?')
+    const target = c.target.kind !== 'property' ? m.field[c.target.kind] : (d.propMap.get(c.target.propertyId)?.name ?? '?')
     return ` – ${target} ${OP_SYMBOL[c.op]}${c.value !== undefined && c.value !== '' ? ` ${written(c.value, fmt.decimal)}` : ''}`
   }
   if (d.rules.length) {

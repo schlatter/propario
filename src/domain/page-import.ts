@@ -246,6 +246,8 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   const contradicted = new Set([...stated].filter(([, vs]) => vs.some((v) => Math.abs(v - vs[0]) > Math.max(0.5, vs[0] * 0.02))).map(([d]) => d))
 
   const values: Record<string, PropertyValue> = {}
+  /** Still to fill; a calculated field fills itself. */
+  const waits = (prop: PropertyDef) => !prop.formula && empty(p.values?.[prop.id])
   const done = new Set<string>() // meanings already served, first line wins
   const created = new Map<Dimension, number>()
   const extra: Record<string, string> = {}
@@ -255,7 +257,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   const numberField = number && properties.find((x) => legoField(x.name) === 'set-number')
   if (numberField) {
     done.add('set-number')
-    const v = empty(p.values?.[numberField.id]) ? valueFor(numberField, { name: numberField.name, value: number, exact: true }, decimal) : null
+    const v = waits(numberField) ? valueFor(numberField, { name: numberField.name, value: number, exact: true }, decimal) : null
     if (v !== null) {
       values[numberField.id] = v
       filled.push(numberField.name)
@@ -269,10 +271,10 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
     if (DIMENSIONS.includes(key as Dimension) && !((quantity(s, decimal)?.n ?? 0) > 0)) continue
     const prop = properties.find((x) => meaningOf(x.name) === key)
     if (prop) {
-      const v = empty(p.values?.[prop.id]) ? valueFor(lego ? { ...prop, unit: legoUnit(key, prop.unit, s.unit) } : prop, s, decimal) : null
+      const v = waits(prop) ? valueFor(lego ? { ...prop, unit: legoUnit(key, prop.unit, s.unit) } : prop, s, decimal) : null
       // A size or weight that cannot be read leaves the field to a later line ("1,2 Zentner", then
       // "1.2 kg"); differing ones were dropped above. For anything else the first line decides.
-      if (v === null && empty(p.values?.[prop.id]) && DIMENSIONS.includes(key as Dimension)) continue
+      if (v === null && waits(prop) && DIMENSIONS.includes(key as Dimension)) continue
       done.add(key)
       if (v !== null) {
         values[prop.id] = v
@@ -301,7 +303,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   for (const line of facts.lines ?? []) {
     const key = meaningOf(line.name)
     const prop = properties.find((x) => meaningOf(x.name) === key)
-    if (!prop || done.has(key) || DIMENSIONS.includes(key as Dimension) || !empty(p.values?.[prop.id])) continue
+    if (!prop || done.has(key) || DIMENSIONS.includes(key as Dimension) || !waits(prop)) continue
     const v = valueFor(prop, line, decimal)
     if (v === null) continue
     done.add(key)

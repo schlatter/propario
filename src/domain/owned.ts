@@ -19,7 +19,7 @@ export function carryValues(
   sourceFields: PropertyDef[],
   targetFields: PropertyDef[],
 ): { values: Product['values']; left: { field: PropertyDef; value: NonNullable<Product['values'][string]> }[] } {
-  const target = new Map(targetFields.map((f) => [key(f), f.id]))
+  const target = new Map(targetFields.filter((f) => !f.formula).map((f) => [key(f), f.id]))
   const values: Product['values'] = {}
   const left: { field: PropertyDef; value: NonNullable<Product['values'][string]> }[] = []
   for (const f of sourceFields) {

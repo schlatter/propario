@@ -32,13 +32,15 @@ export function makeFormatters(tag: string): Formatters {
   const money = new Intl.NumberFormat(tag, { style: 'currency', currency: 'EUR', ...cents })
   const amount = new Intl.NumberFormat(tag, { useGrouping: false, ...cents })
   const num = new Intl.NumberFormat(tag, { maximumFractionDigits: 3 })
+  const small = new Intl.NumberFormat(tag, { maximumSignificantDigits: 3 })
   const date = new Intl.DateTimeFormat(tag, { day: '2-digit', month: '2-digit', year: 'numeric' })
   const dateTime = new Intl.DateTimeFormat(tag, { dateStyle: 'medium', timeStyle: 'short' })
   const rel = new Intl.RelativeTimeFormat(tag, { numeric: 'auto' })
   return {
     money: (n) => (n === null || n === undefined ? '' : money.format(n)),
     amount: (n) => (n === null || n === undefined ? '' : amount.format(n)),
-    number: (n) => num.format(n),
+    // Below 1 the digits that count, so 0.0046 is not shown as 0.005 while a rule checks 0.0046.
+    number: (n) => (n !== 0 && Math.abs(n) < 1 ? small : num).format(n),
     decimal: decimalOf(tag),
     date: (iso) => {
       const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00`) : new Date(iso)

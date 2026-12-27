@@ -7,8 +7,8 @@ import { db } from '../../db/db'
 import { addLegoFields } from '../../db/repo'
 import type { Product, PropertyDef } from '../../db/types'
 import { describePlan, filledLabels, formatValue } from '../../domain/display'
-import { makeProperty } from '../../db/factories'
-import { bricksetUrl, LEGO_FIELDS, legoField, missingLegoFields } from '../../domain/lego'
+import { withCalculated } from '../../domain/formula'
+import { bricksetUrl, LEGO_FIELDS, legoField, makeLegoFields, missingLegoFields } from '../../domain/lego'
 import { planFacts } from '../../domain/page-import'
 import { furtherCandidates } from '../../domain/pictures'
 import { useI18n } from '../../i18n'
@@ -23,9 +23,8 @@ export function usePageUpdate(properties: PropertyDef[]) {
   return async (product: Product, opts: { title?: string; text?: string; set?: string } = {}) => {
     const { set } = opts
     // The first set brings the LEGO fields along; once one is there, what someone removed stays removed.
-    const missing = missingLegoFields(properties)
-    const added =
-      set && missing.length === LEGO_FIELDS.length ? missing.map(({ key, type }) => makeProperty(product.projectId, { name: m.lego.field[key], type })) : []
+    const first = missingLegoFields(properties).length === LEGO_FIELDS.length
+    const added = set && first ? makeLegoFields(product.projectId, properties, m.lego.field) : []
     let page: Awaited<ReturnType<typeof readProductPage>>
     let unread = false
     try {
@@ -49,8 +48,9 @@ export function usePageUpdate(properties: PropertyDef[]) {
     const current = (await db.products.get(product.id)) ?? product
     const plan = planFacts(current, page.facts, [...properties, ...added], { refreshPrice: true })
     const lines = describePlan(current, plan, properties, m, fmt)
+    const [after] = withCalculated([{ ...current, ...plan.patch, values: { ...current.values, ...plan.patch.values } }], added)
     for (const prop of added) {
-      const value = formatValue(prop, plan.patch.values?.[prop.id], m, fmt)
+      const value = formatValue(prop, after.values[prop.id], m, fmt)
       lines.push(`${prop.name}: ${value || (unread && legoField(prop.name) === 'figures' ? m.lego.notRead : m.lego.notStated)} (${m.pageUpdate.newField})`)
     }
     if (!current.image && page.blob) lines.push(m.field.image)

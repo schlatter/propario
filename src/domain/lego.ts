@@ -6,6 +6,7 @@
 import type { Product, PropertyDef } from '../db/types'
 import { isValidGtin, type ProductFacts, type Spec } from '../shared/product-facts.ts'
 import { isPartsList } from '../shared/set-figures.ts'
+import { makeProperty } from '../db/factories.ts'
 import { norm, splitUnit } from '../import/normalize.ts'
 
 /** The set number in an address of lego.com or Brickset; a variant ("-3") stays when it is not the first. */
@@ -57,6 +58,7 @@ export const legoSearchUrl = (n: string) => `https://www.lego.com/de-de/search?q
 /** The fields sets are compared by; their names are texts (`m.lego`). The year is text: a number would be shown as "2,023". */
 export const LEGO_FIELDS = [
   { key: 'pieces', type: 'number' },
+  { key: 'price-per-piece', type: 'number' },
   { key: 'minifigures', type: 'number' },
   { key: 'figures', type: 'text' },
   { key: 'theme', type: 'text' },
@@ -74,6 +76,7 @@ const NAMES: Record<KnownField, string[]> = {
   'set-number': ['setnummer', 'set nummer', 'set nr', 'setnr', 'lego nummer', 'lego setnummer', 'set number', 'set no'],
   rrp: ['uvp', 'uvp lego', 'lego uvp', 'unverbindliche preisempfehlung', 'rrp', 'msrp', 'list price', 'listenpreis'],
   pieces: ['teile', 'teileanzahl', 'teilezahl', 'anzahl teile', 'anzahl der teile', 'pieces', 'piece count', 'number of pieces'],
+  'price-per-piece': ['preis pro teil', 'preis je teil', 'teilepreis', 'price per piece', 'price per part'],
   minifigures: ['minifiguren', 'minifigs', 'minifigures', 'figuren', 'anzahl figuren', 'anzahl der figuren', 'anzahl minifiguren', 'anzahl der minifiguren'],
   figures: [
     'weitere figuren',
@@ -106,6 +109,17 @@ export function legoUnit(key: string, unit: string, lineUnit = ''): string {
 export function missingLegoFields(properties: Pick<PropertyDef, 'name'>[]) {
   const there = new Set(properties.map((p) => legoField(p.name)))
   return LEGO_FIELDS.filter((f) => !there.has(f.key))
+}
+
+/** Those fields, ready to add. The price per piece is worked out, in cents, from the price and the field that counts the pieces. */
+export function makeLegoFields(projectId: string, properties: PropertyDef[], names: Record<LegoField, string>): PropertyDef[] {
+  const made = missingLegoFields(properties).map(({ key, type }) => makeProperty(projectId, { name: names[key], type }))
+  const pieces = [...properties, ...made].find((p) => legoField(p.name) === 'pieces')
+  return made.map((p) =>
+    legoField(p.name) !== 'price-per-piece'
+      ? p
+      : { ...p, unit: 'ct', better: 'lower', formula: pieces && !pieces.formula ? { a: 'price', op: '/', b: pieces.id, factor: 100 } : null },
+  )
 }
 
 /** Lines of a Brickset page worth keeping, by its label; the packed weight, tags and ratings are not. */

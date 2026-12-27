@@ -12,7 +12,7 @@ import { commit, rolesOf, setLocalRole } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
-import { missingLegoFields } from '../domain/lego'
+import { makeLegoFields } from '../domain/lego'
 import { planRule } from '../domain/start'
 import { asReference } from '../domain/owned'
 import { asMoved } from '../domain/move'
@@ -84,7 +84,11 @@ export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {
   const reqMap = new Map(b.requirements.map((r) => [r.id, newId()]))
   const prodMap = new Map(b.products.map((p) => [p.id, newId()]))
 
-  const properties = b.properties.map((p) => ({ ...p, id: propMap.get(p.id)!, projectId, updatedAt: now }))
+  const part = (x: string) => (x === 'price' ? x : propMap.get(x))
+  const properties = b.properties.map((p) => {
+    const [a, c] = [part(p.formula?.a ?? ''), part(p.formula?.b ?? '')]
+    return { ...p, formula: p.formula && a && c ? { ...p.formula, a, b: c } : null, id: propMap.get(p.id)!, projectId, updatedAt: now }
+  })
   const requirements = b.requirements.map((r) => {
     let condition = r.condition
     if (condition?.target.kind === 'property') {
@@ -278,17 +282,10 @@ export function takeFacts(product: Product, facts: ProductFacts, opts: { refresh
 /** Adds the LEGO fields the comparison lacks (src/domain/lego.ts), in the same queue, so each comes once. */
 export function addLegoFields(projectId: string): Promise<void> {
   const run = listQueue.then(async () => {
-    const missing = missingLegoFields(await db.properties.where('projectId').equals(projectId).toArray())
+    const properties = await db.properties.where('projectId').equals(projectId).toArray()
     const order = await nextOrder('properties', projectId)
-    const names = activeMessages().lego.field
-    if (missing.length)
-      await commit(
-        missing.map(({ key, type }, i): Change => ({
-          op: 'create',
-          kind: 'properties',
-          record: makeProperty(projectId, { name: names[key], type, order: order + i }),
-        })),
-      )
+    const made = makeLegoFields(projectId, properties, activeMessages().lego.field)
+    if (made.length) await commit(made.map((p, i): Change => ({ op: 'create', kind: 'properties', record: { ...p, order: order + i } })))
   })
   listQueue = run.catch(() => {})
   return run
@@ -344,6 +341,8 @@ export class MoveError extends Error {}
  */
 export async function moveProducts(sources: Product[], targetId: string): Promise<Product[]> {
   if (!sources.length) return []
+  // As stored: what is shown carries calculated values too.
+  sources = await Promise.all(sources.map(async (p) => (await db.products.get(p.id)) ?? p))
   const targetFields = await db.properties.where('projectId').equals(targetId).toArray()
   let order = await nextOrder('products', targetId)
   const made: Product[] = []
@@ -374,7 +373,8 @@ export async function moveProducts(sources: Product[], targetId: string): Promis
 }
 
 export async function duplicateProduct(product: Product): Promise<Product> {
-  const { id: _id, createdAt: _c, updatedAt: _u, order: _o, ...rest } = product
+  // As stored: what is shown carries calculated values too.
+  const { id: _id, createdAt: _c, updatedAt: _u, order: _o, ...rest } = (await db.products.get(product.id)) ?? product
   return addProduct(product.projectId, { ...rest, purchase: makeProduct(product.projectId).purchase })
 }
 
@@ -405,17 +405,27 @@ export async function addProperty(projectId: string, data: Partial<PropertyDef>)
 }
 
 export async function updateProperty(prop: PropertyDef, fields: Partial<PropertyDef>) {
-  await commit([patch('properties', prop, fields)])
+  // Only numbers are calculated or calculated with: another type ends its own calculation and those using it.
+  const ends = fields.type !== undefined && fields.type !== 'number'
+  const using = ends ? (await db.properties.where('projectId').equals(prop.projectId).toArray()).filter((x) => usesPart(x, prop.id)) : []
+  await commit([
+    patch('properties', prop, ends && prop.formula ? { ...fields, formula: null } : fields),
+    ...using.map((x) => patch('properties', x, { formula: null })),
+  ])
 }
 
-/** Removes a property, its values on all products and conditions that refer to it. */
+const usesPart = (x: PropertyDef, id: string) => x.formula?.a === id || x.formula?.b === id
+
+/** Removes a property, its values on all products, and the conditions and calculations that refer to it. */
 export async function deleteProperty(prop: PropertyDef) {
-  const [products, requirements] = await Promise.all([
+  const [products, properties, requirements] = await Promise.all([
     db.products.where('projectId').equals(prop.projectId).toArray(),
+    db.properties.where('projectId').equals(prop.projectId).toArray(),
     db.requirements.where('projectId').equals(prop.projectId).toArray(),
   ])
   await commit([
     ...products.filter((p) => prop.id in (p.values ?? {})).map((p) => patch('products', p, { values: { [prop.id]: null } })),
+    ...properties.filter((x) => usesPart(x, prop.id)).map((x) => patch('properties', x, { formula: null })),
     ...requirements
       .filter((r) => r.condition?.target.kind === 'property' && r.condition.target.propertyId === prop.id)
       .map((r) => patch('requirements', r, { condition: null })),
@@ -454,7 +464,7 @@ export async function addRequirementsWithRules(
       const t = rule.target
       const propertyId =
         t.kind === 'field' ? t.id : t.kind === 'newField' ? (await addProperty(projectId, { name: t.name, type: 'number', unit: t.unit })).id : null
-      condition = { target: propertyId ? { kind: 'property', propertyId } : { kind: 'price' }, op: rule.op, value: rule.value }
+      condition = { target: propertyId ? { kind: 'property', propertyId } : { kind: t.kind === 'brand' ? 'brand' : 'price' }, op: rule.op, value: rule.value }
     }
     await addRequirement(projectId, { label: d.label, priority: d.priority, description: d.description ?? '', category: d.category ?? '', condition })
   }

@@ -6,6 +6,17 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.39.0 — 2026-12-27
+
+- **Fields that calculate themselves:** a number field can be worked out from the price and other number
+  fields, such as price ÷ pieces × 100 for cents per piece or price ÷ weight for the price per kg. Choose
+  _Calculate_ in the _Fields_ tab. It follows its parts, and requirements, sorting and exports use it. LEGO
+  sets get _Price per piece_ this way.
+- **Requirements can check the brand,** such as _Brand contains LEGO_.
+- **Fixed: an automatic check without a value checks nothing** instead of counting as met or not met.
+- **Fixed: small numbers are shown with the digits that count,** 0.0046 and not 0.005.
+- **Fixed: a table exported from Propario finds its fields again** when their unit is one it does not know.
+
 ## 0.38.2 — 2026-12-27
 
 - **LEGO sets have a field for other figures:** _Fill from Brickset_ counts animals and big figures from

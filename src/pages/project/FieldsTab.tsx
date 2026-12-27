@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { addLegoFields, addProperty, deleteProperty, reorder, updateProperty } from '../../db/repo'
-import { PROPERTY_TYPES, type PropertyDef, type PropertyType } from '../../db/types'
+import { FORMULA_OPS, PROPERTY_TYPES, type Formula, type PropertyDef, type PropertyType } from '../../db/types'
+import { formulaParts, isPer, priceFactor, startFormula } from '../../domain/formula'
 import { isLego, missingLegoFields } from '../../domain/lego'
+import { parseNumber, plainNumber } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
+import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput } from '../../ui/inputs'
 import { useRowDrag, type RowDrag } from '../../ui/useRowDrag'
 import type { ProjectData } from './useProjectData'
@@ -116,7 +119,9 @@ export function FieldsTab({ data }: { data: ProjectData }) {
                 <th scope="col">{m.field.name}</th>
                 <th scope="col">{m.field.type}</th>
                 <th scope="col">{m.field.unit}</th>
-                <th scope="col">{m.fields.details}</th>
+                <th scope="col">
+                  {m.fields.details} <InfoTip text={m.fields.calculateHint} />
+                </th>
                 <th scope="col" title={m.fields.filledHint}>
                   {m.fields.filled}
                 </th>
@@ -189,9 +194,9 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
           <CommitInput
             className="cell-input"
             value={p.unit}
-            placeholder="cm"
+            placeholder={p.formula ? '' : 'cm'}
             aria-label={named(m.field.unit)}
-            onCommit={(v) => updateProperty(p, { unit: v.trim() })}
+            onCommit={(v) => updateProperty(p, withUnit(p, v.trim()))}
           />
         ) : (
           <span className="muted small">—</span>
@@ -199,17 +204,20 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
       </td>
       <td>
         {p.type === 'number' ? (
-          <select
-            className="cell-select"
-            value={p.better ?? ''}
-            aria-label={named(m.fields.better)}
-            title={m.fields.betterHint}
-            onChange={(e) => updateProperty(p, { better: e.target.value as '' | 'lower' | 'higher' })}
-          >
-            <option value="">{m.fields.betterNone}</option>
-            <option value="lower">{m.fields.betterLower}</option>
-            <option value="higher">{m.fields.betterHigher}</option>
-          </select>
+          <>
+            <select
+              className="cell-select"
+              value={p.better ?? ''}
+              aria-label={named(m.fields.better)}
+              title={m.fields.betterHint}
+              onChange={(e) => updateProperty(p, { better: e.target.value as '' | 'lower' | 'higher' })}
+            >
+              <option value="">{m.fields.betterNone}</option>
+              <option value="lower">{m.fields.betterLower}</option>
+              <option value="higher">{m.fields.betterHigher}</option>
+            </select>
+            <FormulaRow prop={p} properties={data.properties} offer={!filled || isPer(p.name)} />
+          </>
         ) : p.type === 'select' ? (
           <CommitInput
             className="cell-input"
@@ -243,5 +251,91 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
         </span>
       </td>
     </tr>
+  )
+}
+
+const SIGN: Record<Formula['op'], string> = { '/': '÷', '*': '×', '+': '+', '-': '−' }
+
+/** A new unit; a price divided follows it from € to ct and back, unless its factor is someone's own. */
+function withUnit(p: PropertyDef, unit: string): Partial<PropertyDef> {
+  const f = p.formula
+  const follows = f && f.a === 'price' && f.op === '/' && f.factor === priceFactor(p)
+  return follows ? { unit, formula: { ...f, factor: priceFactor({ ...p, unit }) } } : { unit }
+}
+
+/** A number field's calculation, offered (`offer`) where one makes sense (src/domain/formula.ts): two parts, how they are combined and, for × and ÷, a factor. */
+function FormulaRow({ prop: p, properties, offer }: { prop: PropertyDef; properties: PropertyDef[]; offer: boolean }) {
+  const { m, fmt } = useI18n()
+  const named = (what: string) => `${what}: ${p.name}`
+  const f = p.formula
+  // A field others are worked out from stays one that is filled in.
+  const used = properties.some((x) => x.formula?.a === p.id || x.formula?.b === p.id)
+  if (!f) {
+    const start = used || !offer ? null : startFormula(p, properties)
+    if (!start) return null
+    return (
+      <span className="rule-cell formula-cell">
+        <button
+          className="link-btn small"
+          title={m.fields.calculateHint}
+          aria-label={named(m.fields.calculate)}
+          onClick={() => updateProperty(p, { formula: start, ...(p.unit || start.factor !== 1 ? {} : { unit: '€' }) })}
+        >
+          + {m.fields.calculate}
+        </button>
+      </span>
+    )
+  }
+  const set = (patch: Partial<Formula>) => {
+    const next = { ...f, ...patch }
+    // Cents only when a price is divided; a sum has no factor.
+    if (patch.op) next.factor = patch.op === '+' || patch.op === '-' ? 1 : patch.op === '/' && f.op !== '/' && next.a === 'price' ? priceFactor(p) : f.factor
+    return updateProperty(p, { formula: next })
+  }
+  const part = (key: 'a' | 'b', label: string) => (
+    <select className="cell-select" value={f[key]} aria-label={named(label)} onChange={(e) => set({ [key]: e.target.value })}>
+      <option value="price">{m.field.price} (€)</option>
+      {formulaParts(p, properties).map((x) => (
+        <option key={x.id} value={x.id}>
+          {x.name}
+          {x.unit ? ` (${x.unit})` : ''}
+        </option>
+      ))}
+    </select>
+  )
+  return (
+    <span className="rule-cell formula-cell">
+      <span className="muted">=</span>
+      {part('a', m.fields.partA)}
+      <select className="cell-select" value={f.op} aria-label={named(m.fields.operation)} onChange={(e) => set({ op: e.target.value as Formula['op'] })}>
+        {FORMULA_OPS.map((o) => (
+          <option key={o} value={o}>
+            {SIGN[o]}
+          </option>
+        ))}
+      </select>
+      {part('b', m.fields.partB)}
+      <span className="formula-end">
+        {(f.op === '/' || f.op === '*') && (
+          <>
+            <span className="muted">×</span>
+            <CommitInput
+              className="cell-input num"
+              value={plainNumber(f.factor, fmt.decimal)}
+              aria-label={named(m.fields.factor)}
+              onCommit={(v) => set({ factor: parseNumber(v, fmt.decimal) || 1 })}
+            />
+          </>
+        )}
+        <button
+          className="icon-btn sm"
+          aria-label={named(m.fields.removeFormula)}
+          title={m.fields.removeFormula}
+          onClick={() => updateProperty(p, { formula: null })}
+        >
+          <Glyph name="close" />
+        </button>
+      </span>
+    </span>
   )
 }

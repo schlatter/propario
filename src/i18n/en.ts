@@ -849,6 +849,7 @@ export const en = {
     refused: (set: string) => `Brickset is not answering for set ${set} right now. Try again later.`,
     field: {
       pieces: 'Pieces',
+      'price-per-piece': 'Price per piece',
       minifigures: 'Minifigures',
       figures: 'Other figures',
       theme: 'Theme',
@@ -1004,6 +1005,15 @@ export const en = {
     betterHint: 'In the side-by-side view the best value is green, the worst red. Without a choice a rule on this field decides (≤ 40 → smaller).',
     optionsPlaceholder: 'Choices, e.g. Oak; Beech; White',
     details: 'Comparing / choices',
+    calculate: 'Calculate',
+    calculateHint: 'Works the value out from the price and number fields, e.g. price ÷ pieces × 100 for cents per piece. A value you enter wins.',
+    calculated: 'Calculated. Enter a value to replace it.',
+    calculatedMark: 'calculated',
+    partA: 'First value',
+    operation: 'Operation',
+    partB: 'Second value',
+    factor: 'Factor',
+    removeFormula: 'Remove calculation',
     filled: 'Filled in',
     filledHint: 'For how many products this field has a value',
     typeHint: {

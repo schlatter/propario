@@ -92,7 +92,7 @@ describe('the LEGO fields', () => {
     const props = LEGO_FIELDS.map((f) => makeProperty('p', { name: m.lego.field[f.key], type: f.type }))
     expect(missingLegoFields(props)).toEqual([])
     const plan = planFacts(makeProduct('p'), readableFacts(URL, extractProductFacts(PAGE))!, props)
-    expect(props.map((p) => plan.patch.values?.[p.id])).toEqual([2345, 7, undefined, 'Inventa', 'Mills', '2024', '18+'])
+    expect(props.map((p) => plan.patch.values?.[p.id])).toEqual([2345, undefined, 7, undefined, 'Inventa', 'Mills', '2024', '18+'])
     expect(plan.patch).toMatchObject({ brand: 'LEGO', model: 'Harbour Mill', mpn: '99123', gtin: '4006381333931' })
     // The list price is no offer, the packed weight not the set's, an unknown end date nothing to keep.
     expect(plan.patch.price).toBeUndefined()

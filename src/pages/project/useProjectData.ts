@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { db } from '../../db/db'
 import type { Product, Project, PropertyDef, Requirement } from '../../db/types'
 import { CHECKABLE, evaluate, summarize, BLOCKING, withBudget, type CheckResult, type Summary } from '../../domain/requirements'
+import { withCalculated } from '../../domain/formula'
 import { useI18n } from '../../i18n'
 
 export interface ProjectData {
@@ -36,15 +37,17 @@ export function useProjectData(id: string | undefined): ProjectData | null | und
   return useMemo(() => {
     if (raw === undefined) return undefined
     if (raw === null) return null
+    // Calculated fields are filled in here, for every view; what is saved starts from the stored record.
+    const products = withCalculated(raw.products, raw.properties)
     const propMap = new Map(raw.properties.map((p) => [p.id, p]))
     const rules = withBudget(raw.project, raw.requirements, {
       max: `${m.budget.label} ≤ ${fmt.money(raw.project.budget ?? 0)}`,
       min: `${m.budget.label} ≥ ${fmt.money(raw.project.budgetMin ?? 0)}`,
     })
     const checkable = rules.filter((r) => CHECKABLE.includes(r.priority))
-    const summaries = new Map(raw.products.map((p) => [p.id, summarize(rules, p, propMap)]))
+    const summaries = new Map(products.map((p) => [p.id, summarize(rules, p, propMap)]))
     const results = (p: Product) =>
       checkable.map((r) => ({ id: r.id, result: evaluate(r, p, propMap), blocking: BLOCKING.includes(r.priority), label: r.label }))
-    return { ...raw, rules, propMap, checkable, summaries, results }
+    return { ...raw, products, rules, propMap, checkable, summaries, results }
   }, [raw, m, fmt])
 }

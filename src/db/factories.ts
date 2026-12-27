@@ -97,6 +97,7 @@ export function makeProperty(projectId: string, p: Partial<PropertyDef> = {}): P
     unit: '',
     options: [],
     better: '',
+    formula: null,
     order: 0,
     updatedAt: nowIso(),
     ...p,

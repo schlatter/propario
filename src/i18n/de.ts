@@ -851,6 +851,7 @@ export const de: Messages = {
     refused: (set) => `Brickset antwortet für Set ${set} gerade nicht. Versuch es später noch einmal.`,
     field: {
       pieces: 'Teile',
+      'price-per-piece': 'Preis pro Teil',
       minifigures: 'Minifiguren',
       figures: 'Weitere Figuren',
       theme: 'Themenwelt',
@@ -1009,6 +1010,15 @@ export const de: Messages = {
       'In der Gegenüberstellung wird der beste Wert grün, der schlechteste rot. Ohne Auswahl entscheidet eine Regel auf dieses Feld (≤ 40 → kleiner).',
     optionsPlaceholder: 'Auswahlwerte, z. B. Eiche; Buche; Weiß',
     details: 'Vergleich / Auswahlwerte',
+    calculate: 'Berechnen',
+    calculateHint: 'Rechnet den Wert aus Preis und Zahlenfeldern aus, z. B. Preis ÷ Teile × 100 für Cent pro Teil. Ein eingetragener Wert hat Vorrang.',
+    calculated: 'Berechnet. Trage einen Wert ein, um ihn zu ersetzen.',
+    calculatedMark: 'berechnet',
+    partA: 'Erster Wert',
+    operation: 'Rechenart',
+    partB: 'Zweiter Wert',
+    factor: 'Faktor',
+    removeFormula: 'Berechnung entfernen',
     filled: 'Ausgefüllt',
     filledHint: 'Bei wie vielen Produkten dieses Feld einen Wert hat',
     typeHint: {

@@ -135,7 +135,16 @@ number (with a unit), yes/no, date, choice, rating or link – and can say wheth
 larger is better**. In _Side by side_ the best value then shows green and the worst red.
 _Quick add_ offers common fields such as width, height, depth and weight.
 
-**LEGO sets:** when a comparison has a LEGO product, _Quick add_ also offers pieces, minifigures, other figures,
+**Calculated fields:** a number field can work itself out from the price and other number fields. Choose
+_Calculate_ in its row of the _Fields_ tab (offered while the field is empty, or when it is named like _Price per …_): two parts, ÷, ×, + or −, and for ÷ and × a factor, such as price ÷
+pieces × 100 for cents per piece, or price ÷ weight (g) × 1000 for the price per kg. The name helps:
+_Price per piece_ starts with the field that counts the pieces. The value follows its parts, and requirements,
+sorting, _Side by side_ and exports use it like any other. A value you enter wins; clear it to calculate again.
+While a part is missing, the field stays empty. A calculated field cannot be a part of another one. Imports and
+shop pages leave calculated fields alone; an Excel file imported as a new comparison brings the numbers, not the
+calculation (a backup keeps it).
+
+**LEGO sets:** when a comparison has a LEGO product, _Quick add_ also offers pieces, price per piece (calculated), minifigures, other figures,
 theme, subtheme, release year and recommended age. A link to lego.com gives the set's name and number (LEGO refuses
 automated access, so nothing more). For the rest choose _Fill from Brickset_ where the picture is missing or in the ⋮ of the set's
 details: Propario reads the set's page at [Brickset](https://brickset.com), a LEGO database, shows
@@ -163,8 +172,8 @@ _Wish_ come first, the others are under _More_:
 | **Avoid**     | Describes something unwanted.           |
 | **Info**      | A note only, not checked.               |
 
-Give a requirement an **automatic check** – a field, a comparison and a value, such as
-_Width (cm) at most 180_ – and every product is checked: **green** met, **red** not met,
+Give a requirement an **automatic check** – the price, the brand or a field, a comparison and a value, such as
+_Width (cm) at most 180_ or _Brand contains LEGO_ – and every product is checked: **green** met, **red** not met,
 **grey** not known yet. Missing data never counts against a product. Without a check, or to
 overrule it, select the result and set it by hand (met → not met → automatic). The budget is a
 requirement too: at most, and optionally at least.

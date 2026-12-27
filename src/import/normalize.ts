@@ -10,6 +10,9 @@ export function norm(s: string): string {
     .trim()
 }
 
+/** What a rule calls the product's brand ("Hersteller / Marke = LEGO"). */
+export const isBrandName = (name: string) => /^(hersteller|marke|hersteller marke|brand|manufacturer)$/.test(norm(name))
+
 const UNIT_RE = /^(cm|mm|m|km|kg|g|l|ml|liter|€|eur|euro|w|kw|v|ah|mah|wh|h|min|db|db\(a\)|dba|zoll|"|inch|gb|tb|mb|hz|ghz|mhz|kwh\/a|kwh|lm|%|m²|qm|ps|°c|°)$/i
 
 export function isUnit(s: string): boolean {

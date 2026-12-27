@@ -132,7 +132,9 @@ export function planRequirements(grids: Grid[], existing: Pick<Requirement, 'lab
   return []
 }
 
-const byName = (properties: PropertyDef[], name: string) => properties.find((p) => norm(p.name) === norm(name))
+/** By its name, or name and unit as an export writes them ("Price per piece (ct)"). */
+const byName = (properties: PropertyDef[], name: string) =>
+  properties.find((p) => norm(p.name) === norm(name)) ?? properties.find((p) => p.unit && norm(`${p.name} (${p.unit})`) === norm(name))
 const byMeaning = (properties: PropertyDef[], name: string) => properties.find((p) => meaning(p.name) === meaning(name))
 /** The comparison's field a column header means, if any. */
 const fieldFor = (properties: PropertyDef[], header: string) => byName(properties, header) ?? byMeaning(properties, header)
@@ -156,7 +158,11 @@ function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof anal
     }
     col.target = 'property'
     const prop = exact ?? byMeaning(properties, col.propertyName) ?? byMeaning(properties, col.header)
-    if (prop) {
+    if (prop?.formula) {
+      // Worked out here: a table's number would only stand in its way.
+      columns.push({ header: col.header, kind: 'ignore', target: '' })
+      col.target = 'ignore'
+    } else if (prop) {
       propIds.set(col.index, prop.id)
       col.propertyType = prop.type
       if (prop.type === 'number' && col.unit && prop.unit && norm(col.unit) !== norm(prop.unit)) units.set(prop.id, { from: col.unit, to: prop.unit })

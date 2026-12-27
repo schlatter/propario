@@ -110,6 +110,11 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
           <option key={c} value={c} />
         ))}
       </datalist>
+      <datalist id="rule-brands">
+        {[...new Set(data.products.map((p) => p.brand.trim()).filter(Boolean))].map((b) => (
+          <option key={b} value={b} />
+        ))}
+      </datalist>
       <div className="table-wrap">
         <table className="grid req-table">
           <colgroup>
@@ -297,7 +302,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
   const set = (patch: Partial<Requirement>) => updateRequirement(req, patch)
   const c = req.condition
   const ruleProps = data.properties.filter((p) => p.type !== 'url')
-  const targetKey = c ? (c.target.kind === 'price' ? 'price' : c.target.propertyId) : ''
+  const targetKey = c ? (c.target.kind === 'property' ? c.target.propertyId : c.target.kind) : ''
   const prop = c?.target.kind === 'property' ? data.propMap.get(c.target.propertyId) : undefined
   const ops = !c
     ? []
@@ -310,10 +315,15 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
 
   const setTarget = (key: string) => {
     if (!key) return set({ condition: null })
-    const target: Condition['target'] = key === 'price' ? { kind: 'price' } : { kind: 'property', propertyId: key }
-    const p = key === 'price' ? null : data.propMap.get(key)
-    const op: ConditionOp = p?.type === 'boolean' ? 'isTrue' : p && (p.type === 'text' || p.type === 'select') ? 'contains' : 'lte'
-    return set({ condition: { target, op, value: c?.value ?? '' } })
+    const target: Condition['target'] = key === 'price' || key === 'brand' ? { kind: key } : { kind: 'property', propertyId: key }
+    const p = data.propMap.get(key)
+    const op: ConditionOp = p?.type === 'boolean' ? 'isTrue' : key === 'brand' || p?.type === 'text' || p?.type === 'select' ? 'contains' : 'lte'
+    // A number is no brand and no date: the value stays only between checks of the same kind.
+    const kind = (t: Condition['target']) => {
+      const type = t.kind === 'property' ? data.propMap.get(t.propertyId)?.type : t.kind === 'price' ? 'number' : 'text'
+      return type === 'select' ? 'text' : type
+    }
+    return set({ condition: { target, op, value: c && kind(c.target) === kind(target) ? (c.value ?? '') : '' } })
   }
 
   // A field this requirement asks about but the comparison lacks ("Maximale Tiefe 40 cm" → Tiefe, cm).
@@ -347,6 +357,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
               aria-label={named(m.requirements.ruleTarget)}
             >
               <option value="price">{m.field.price}</option>
+              <option value="brand">{m.field.brand}</option>
               {ruleProps.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -369,7 +380,9 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
             </select>
             {c.op !== 'isTrue' && c.op !== 'isFalse' && (
               <CommitInput
-                className="cell-input num"
+                className={`cell-input${ops === TEXT_OPS ? ' text' : ' num'}`}
+                placeholder={ops === TEXT_OPS ? m.requirements.ruleValue : undefined}
+                list={c.target.kind === 'brand' ? 'rule-brands' : undefined}
                 value={c.target.kind === 'price' && typeof c.value === 'number' ? fmt.amount(c.value) : written(c.value, fmt.decimal)}
                 aria-label={named(m.requirements.ruleValue)}
                 type={prop?.type === 'date' ? 'date' : 'text'}

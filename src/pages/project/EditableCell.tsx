@@ -18,6 +18,7 @@ export function EditableCell({
   label,
   className = '',
   raw,
+  placeholder,
 }: {
   kind: EditorKind
   value: string
@@ -29,6 +30,8 @@ export function EditableCell({
   label: string
   className?: string
   raw?: boolean
+  /** Shown in the empty editor: what stands there while nothing is entered. */
+  placeholder?: string
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
@@ -97,6 +100,7 @@ export function EditableCell({
       type={kind === 'date' ? 'date' : kind === 'url' ? 'url' : 'text'}
       inputMode={kind === 'number' ? 'decimal' : undefined}
       value={draft}
+      placeholder={placeholder}
       onChange={(e) => setDraft(e.target.value)}
     />
   )

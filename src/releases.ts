@@ -11,6 +11,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.39.0',
+    notes: {
+      en: [
+        'Number fields can calculate themselves, such as price ÷ pieces: choose “Calculate” in the Fields tab.',
+        'Requirements can check the brand automatically.',
+        'LEGO sets get number, pieces, figures and price per piece; “Fill from Brickset” reads the details.',
+      ],
+      de: [
+        'Zahlenfelder können sich selbst berechnen, z. B. Preis ÷ Teile: „Berechnen“ im Tab „Felder“.',
+        'Anforderungen können den Hersteller automatisch prüfen.',
+        'LEGO-Sets bekommen Nummer, Teile, Figuren und Preis pro Teil; „Von Brickset ergänzen“ liest die Angaben.',
+      ],
+    },
+  },
+  {
     version: '0.38.0',
     notes: {
       en: [

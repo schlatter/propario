@@ -5,6 +5,7 @@
  * shown, never a judgement.
  */
 import type { PropertyDef, Requirement } from '../db/types'
+import { isComplete } from './requirements'
 
 export type Better = 'lower' | 'higher'
 
@@ -47,7 +48,7 @@ export function directionOf(prop: PropertyDef, rules: Requirement[]): Better | u
   const ways = new Set<Better>()
   for (const r of rules) {
     const c = r.condition
-    if (!c || c.target.kind !== 'property' || c.target.propertyId !== prop.id) continue
+    if (!c || !isComplete(c) || c.target.kind !== 'property' || c.target.propertyId !== prop.id) continue
     const way: Better | null = c.op === 'lte' || c.op === 'lt' ? 'lower' : c.op === 'gte' || c.op === 'gt' ? 'higher' : null
     // An exclusion or avoid rule turns the wish around: "avoid depth ≥ 60" means lower is better.
     if (way) ways.add(r.priority === 'exclusion' || r.priority === 'avoid' ? (way === 'lower' ? 'higher' : 'lower') : way)

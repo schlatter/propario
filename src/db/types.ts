@@ -35,10 +35,11 @@ export type PurchaseStatus = 'none' | 'ordered' | 'purchased'
 export type Priority = 'must' | 'important' | 'wish' | 'bonus' | 'exclusion' | 'avoid' | 'info'
 export const PRIORITIES: Priority[] = ['must', 'important', 'wish', 'bonus', 'exclusion', 'avoid', 'info']
 
-export type ConditionOp = 'lte' | 'lt' | 'gte' | 'gt' | 'eq' | 'neq' | 'contains' | 'isTrue' | 'isFalse'
+export const CONDITION_OPS = ['lte', 'lt', 'gte', 'gt', 'eq', 'neq', 'contains', 'isTrue', 'isFalse'] as const
+export type ConditionOp = (typeof CONDITION_OPS)[number]
 
 /** Target of a requirement condition: a custom property id or a built-in field. */
-export type ConditionTarget = { kind: 'property'; propertyId: string } | { kind: 'price' }
+export type ConditionTarget = { kind: 'property'; propertyId: string } | { kind: 'price' } | { kind: 'brand' }
 
 export interface Condition {
   target: ConditionTarget
@@ -104,6 +105,17 @@ export interface PastTournament {
   out: string[]
 }
 
+/** A part of a calculation: the price or the id of a number field. */
+export type FormulaPart = 'price' | (string & {})
+export const FORMULA_OPS = ['/', '*', '+', '-'] as const
+/** `a op b × factor`; the factor turns units ("ct" from €: 100). */
+export interface Formula {
+  a: FormulaPart
+  op: (typeof FORMULA_OPS)[number]
+  b: FormulaPart
+  factor: number
+}
+
 export interface PropertyDef {
   id: string
   projectId: string
@@ -114,6 +126,8 @@ export interface PropertyDef {
   options: string[]
   /** For numbers: which way is better when comparing ('' = no judgement). Absent before 0.5. */
   better?: '' | 'lower' | 'higher'
+  /** For numbers: worked out from two others (src/domain/formula.ts). Absent before 0.39. */
+  formula?: Formula | null
   order: number
   updatedAt: string
 }

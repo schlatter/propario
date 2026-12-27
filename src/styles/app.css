@@ -3905,6 +3905,41 @@ textarea.cell-input:focus {
   padding: 0 4px;
   white-space: nowrap;
 }
+.rule-cell .cell-input.text {
+  width: 140px;
+}
+/* In a narrow cell the calculation goes on in a second line: nothing is cut off. */
+.formula-cell {
+  flex-wrap: wrap;
+}
+.formula-cell .cell-select {
+  min-width: 44px;
+  min-height: 32px;
+}
+.formula-end {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 600px) {
+  .formula-cell .cell-select {
+    max-width: 116px;
+  }
+}
+.formula-cell .cell-input {
+  width: 56px;
+}
+.formula-cell .link-btn {
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  .rule-cell .icon-btn,
+  .rule-cell .cell-select,
+  .rule-cell .cell-input,
+  .rule-cell .link-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .row-actions {
   display: flex;
   justify-content: flex-end;
