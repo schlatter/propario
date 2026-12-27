@@ -43,7 +43,7 @@ jobs:
               echo '::error::Edit the description, on one line: "AI used: none" or "AI used: <tool, and model with its version>".'
               failed=1
             elif ! grep -qiE '^[^[:alpha:]]*AI used:.*[0-9]' <<<"$text"; then
-              echo '::error::Name the model with its version, such as "AI used: Claude Code, Opus 5.6".'
+              echo '::error::Name the model with its version, such as "AI used: Claude Code, Opus 5.6", or write "AI used: none".'
               failed=1
             fi
             if ! answers '(Independent|Security) review'; then

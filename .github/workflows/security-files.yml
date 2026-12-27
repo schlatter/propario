@@ -58,8 +58,11 @@ jobs:
             echo '::error::Only the maintainer changes these files, for security. Please leave them out, or describe in the issue what they need.'
             exit 1
           fi
-          text=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?(-->|\z)//gs')
-          if ! grep -qiE '^[[:space:]*-]*Security review:[*[:space:]]*[^<*[:space:]]' <<<"$text"; then
+          text=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?(-->|\z)//gs; s/[*_`"\r]//g')
+          # An answer is more than nothing, "none", "not yet" or the placeholder, as in review.yml.
+          none='(no|none|nothing|n/?a|todo|tbd)?[[:punct:][:space:]]*$|(none|not|pending|later)( yet| done)?[[:space:]]*([[:punct:]]|$)'
+          lines=$(grep -iE '^[[:space:]-]*Security review:' <<<"$text" || true)
+          if [ -z "$lines" ] || ! grep -qviE "^[[:space:]-]*Security review:[[:space:]]*(<|&lt;|$none)" <<<"$lines"; then
             echo '::error::Add the result of the separate review to the description: "Security review: <verdict, what was found>".'
             exit 1
           fi

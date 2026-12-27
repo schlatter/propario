@@ -76,7 +76,13 @@ describe('security files', () => {
 
   it('asks the maintainer for the result of the review', () => {
     expect(check(['server/store.ts'], { body: reviewed }).ok).toBe(true)
-    expect(check(['server/store.ts'], { body: '- **Security review:** keeps the baseline' }).ok).toBe(true)
+    for (const body of [
+      '- **Security review:** keeps the baseline',
+      '**Security review**: fine',
+      'Security review: not needed, version only',
+      'Security review: nothing found',
+    ])
+      expect(check(['server/store.ts'], { body }).ok, body).toBe(true)
     for (const body of [
       '',
       'Why.',
@@ -85,6 +91,17 @@ describe('security files', () => {
       'Security review: <verdict>',
       '- **Security review:**',
       '- **Security review:** <verdict>',
+      '- **Security review:** _<verdict>_',
+      '- **Security review:** "<verdict, what was found>"',
+      '- **Security review:** none',
+      '- **Security review:** not yet',
+      'Security review: n/a',
+      'Security review: pending',
+      'Security review: not done',
+      'Security review: TODO',
+      'Security review: -',
+      'Security review: `<verdict>`',
+      'Security review: &lt;verdict>',
       '<!-- Security review: fine -->',
       'No Security review: later',
     ])

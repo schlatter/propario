@@ -66,8 +66,9 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
   need a second one. Check what it finds, and fix or answer it. Once, on the finished change, is
   enough; when more than spelling or layout changed since, let it look at that part again.
 - **The pull request shows what matters first:** who notices, the risk and what it touches, then the
-  problem and the solution, for people first and then how it works. A label such as `bug` is not
-  repeated in the text; the maintainer sets it.
+  problem and the solution, for people first and then how it works. _Please look at_ is the place
+  for where to start reading, doubts and questions. A label such as `bug` is not repeated in the
+  text; the maintainer sets it.
 - **It answers three lines:** `How I tried it`, `AI used` with the model and its version, such as
   "Claude Code, Opus 5.6", and, when AI helped, `Independent review`. A check
   (`.github/workflows/review.yml`) asks everybody but Dependabot for them. It cannot tell whether

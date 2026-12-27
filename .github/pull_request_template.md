@@ -34,6 +34,11 @@ functions, and changes to stored data, the API or dependencies. Three to six lin
 <!-- A screen changed? Drag a picture into each cell, at phone width, from the demo or with invented data.
 None changed: delete this fold and write "No visible change: <reason>". -->
 
+### Please look at
+
+<!-- Where to start reading, what you are unsure about, and any question or note for the maintainer.
+Nothing special: delete this section. -->
+
 ### Tried and reviewed
 
 - **How I tried it:**
@@ -60,4 +65,4 @@ Maintainer, when it touches a file in .github/CODEOWNERS, one more: "- **Securit
 - [ ] Changes a screen: I looked at it on phone and desktop, light and dark, English and German
 - [ ] Changes who may see or change what: `server/access.test.ts` covers it
 - [ ] The guide and `CHANGELOG.md` (_Unreleased_) say what people will notice
-- [ ] It holds no personal data: no real names, workbooks or private pictures
+- [ ] It holds no personal data or secrets: no real names, workbooks, databases or private pictures
