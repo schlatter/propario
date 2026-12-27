@@ -58,6 +58,11 @@ jobs:
       # The pre-commit hook can be skipped; this cannot. Private words stay on the owner's machine.
       - name: Repo policy (no databases, spreadsheets, keys or private folders)
         run: scripts/check-repo-policy.sh --tree
+      # Known weaknesses in .github/. One package without dependencies, fixed by version, not by content:
+      # it may only read, and sees no token. A new rule never turns an unrelated pull request red; raise
+      # the version now and then.
+      - name: Workflow scan (zizmor)
+        run: pipx run --spec zizmor==1.33.1 zizmor --offline --no-progress .github
 
   container:
     name: Container builds and starts

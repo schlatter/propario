@@ -41,6 +41,7 @@ describe('supply chain', () => {
     )
     expect(ci).toMatch(/gitleaks\/gitleaks-action@/)
     expect(ci).toMatch(/scripts\/check-repo-policy.sh --tree/)
+    expect(ci).toMatch(/^ +run: pipx run --spec zizmor==[\d.]+ zizmor --offline --no-progress \.github$/m)
     // CI runs code from pull requests: it may only read.
     expect(ci).not.toMatch(/:\s*write/)
     expect(read('.pre-commit-config.yaml')).toMatch(/id: gitleaks/)

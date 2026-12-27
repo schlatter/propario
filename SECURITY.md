@@ -162,7 +162,8 @@ runtime image contains only the server's one dependency.
   registry's signature on every package, and runs the full test suite. A pull request that adds a
   package with a known weakness of high severity fails, development tools included. CodeQL
   (`.github/workflows/codeql.yml`) scans every pull request, those from forks too; findings of high
-  severity or above block a merge.
+  severity or above block a merge. zizmor checks the workflows themselves, and only actions from
+  GitHub and `gitleaks/gitleaks-action` may run (a setting of the repository).
 - The files that matter most for security are listed in `.github/CODEOWNERS`. Except for
   Dependabot's updates, with their own rules above, only the maintainer changes them, after a
   separate security review. A check on every pull request refuses others and asks for the review's
