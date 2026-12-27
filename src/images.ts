@@ -641,8 +641,10 @@ export function unreadPictures(products: Pick<Product, 'image' | 'images'>[]): n
  * its path (`unreadPictures` counts these).
  */
 export async function inlineImages(products: Product[]): Promise<Product[]> {
+  // The server no longer answers: asking for each of the others would only wait again.
+  let silent = false
   const inline = async (src: string): Promise<string> => {
-    if (!IMAGE_PATH.test(src)) return src
+    if (silent || !IMAGE_PATH.test(src)) return src
     try {
       const blob = await pictureAt(src)
       return await new Promise<string>((resolve, reject) => {
@@ -652,6 +654,7 @@ export async function inlineImages(products: Product[]): Promise<Product[]> {
         r.readAsDataURL(blob)
       })
     } catch (e) {
+      if ((e as Error).name === 'TimeoutError') silent = true
       return e instanceof ImageError && e.code === 'not-found' ? '' : src
     }
   }

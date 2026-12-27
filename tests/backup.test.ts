@@ -504,6 +504,18 @@ describe('a restore loses nothing', () => {
     expect(most).toBeLessThan(5)
   })
 
+  it('stops asking for pictures once the server does not answer in time', async () => {
+    const { product } = await seed()
+    let asked = 0
+    vi.stubGlobal('fetch', async () => {
+      asked++
+      throw new DOMException('too slow', 'TimeoutError')
+    })
+    const many = Array.from({ length: 5 }, () => ({ ...product, image: `/api/images/${newId()}`, images: [`/api/images/${newId()}`] }))
+    expect(unreadPictures(await inlineImages(many))).toBe(10)
+    expect(asked).toBe(1)
+  })
+
   it('never saves an error answer as a picture, and counts the ones that could not be read', async () => {
     const { product } = await seed()
     const [good, gone, broken, page, empty, proxy] = Array.from({ length: 6 }, () => `/api/images/${newId()}`)
