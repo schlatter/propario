@@ -6,12 +6,13 @@ import { expect, test } from '@playwright/test'
  * them. It opens on the start page, runs the demo from there, keeps its routes after the #, never
  * asks for anything outside its own folder, and the demo's old address still leads to the demo.
  */
-const origin = 'http://localhost:4174'
+const port = process.env.E2E_SITE_PORT!
+const origin = `http://localhost:${port}`
 const url = `${origin}/propario/`
 let preview: ChildProcess
 
 test.beforeAll(async () => {
-  preview = spawn('node_modules/.bin/vite', ['preview', '--outDir', 'dist-site', '--base', '/propario/', '--port', '4174', '--strictPort'], {
+  preview = spawn('node_modules/.bin/vite', ['preview', '--outDir', 'dist-site', '--base', '/propario/', '--port', port, '--strictPort'], {
     stdio: 'ignore',
   })
   await expect.poll(async () => (await fetch(url).catch(() => null))?.ok ?? false, { timeout: 30_000 }).toBe(true)
