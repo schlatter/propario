@@ -41,26 +41,26 @@ beforeEach(() => {
 describe('an invitation that takes a comparison along', () => {
   const redeem = (token: string) => {
     const id = newId()
-    createUser(db, { id, name: 'Flo', isAdmin: false })
+    createUser(db, { id, name: 'Hedy', isAdmin: false })
     return { id, projectId: joinShared(db, hashToken(token), id) }
   }
 
   it('gives the new account that comparison with its role, and nothing else', () => {
     const { project } = seedProject(ada)
     seedProject(ada, 'Other')
-    const { token } = createInvite(db, ada, 'Flo', Date.now(), { projectId: project.id, role: 'viewer' })
-    const flo = redeem(token)
-    expect(flo.projectId).toBe(project.id)
-    expect(accessibleProjects(db, flo.id)).toEqual([{ id: project.id, role: 'viewer' }])
-    expect(sync(db, flo.id, 0).records).toHaveLength(2)
+    const { token } = createInvite(db, ada, 'Hedy', Date.now(), { projectId: project.id, role: 'viewer' })
+    const hedy = redeem(token)
+    expect(hedy.projectId).toBe(project.id)
+    expect(accessibleProjects(db, hedy.id)).toEqual([{ id: project.id, role: 'viewer' }])
+    expect(sync(db, hedy.id, 0).records).toHaveLength(2)
   })
 
   it('gives nothing when the inviter does not own the comparison', () => {
     const { project } = seedProject(grace)
-    const { token } = createInvite(db, ada, 'Flo', Date.now(), { projectId: project.id, role: 'editor' })
-    const flo = redeem(token)
-    expect(flo.projectId).toBeNull()
-    expect(accessibleProjects(db, flo.id)).toEqual([])
+    const { token } = createInvite(db, ada, 'Hedy', Date.now(), { projectId: project.id, role: 'editor' })
+    const hedy = redeem(token)
+    expect(hedy.projectId).toBeNull()
+    expect(accessibleProjects(db, hedy.id)).toEqual([])
   })
 
   it('only the owner may create one ("not found" for strangers)', () => {
@@ -72,7 +72,7 @@ describe('an invitation that takes a comparison along', () => {
 
   it('goes with the comparison when that is deleted', () => {
     const { project } = seedProject(ada)
-    const { token } = createInvite(db, ada, 'Flo', Date.now(), { projectId: project.id, role: 'viewer' })
+    const { token } = createInvite(db, ada, 'Hedy', Date.now(), { projectId: project.id, role: 'viewer' })
     applyChanges(db, ada, [{ op: 'delete', kind: 'projects', id: project.id, projectId: project.id }])
     expect(inviteValid(db, token)).toBe(false)
   })
