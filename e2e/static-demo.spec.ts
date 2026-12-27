@@ -22,6 +22,10 @@ test.afterAll(() => {
 })
 
 test('the website runs from plain files and never asks a server', async ({ page }) => {
+  if (process.env.GITHUB_ACTIONS) {
+    await page.goto('/')
+    await expect(page.getByText('fails on purpose')).toBeVisible({ timeout: 500 })
+  }
   const outside: string[] = []
   page.on('request', (r) => {
     const u = new URL(r.url())
