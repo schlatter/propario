@@ -7,6 +7,17 @@ Fixes #
 <!-- The issue's number. Only one step of it: "Part of #12". None, such as a typo or a release: "No issue: <reason>". -->
 <!-- Maintainer, when it touches a file in .github/CODEOWNERS: "Security review: <verdict, what was found>". -->
 
+## Tried and reviewed
+
+How I tried it:
+AI used:
+Independent review:
+
+<!-- Answer on the same line; a check asks for it.
+How I tried it: where (phone, browser, server) and what you saw.
+AI used: "none", or which tool, for what.
+Independent review, when AI helped: who or which AI that did not write the change, what it found, what you did about it. -->
+
 ## Checklist
 
 - [ ] `npm run verify` passes (format, types, unit tests, end-to-end story)

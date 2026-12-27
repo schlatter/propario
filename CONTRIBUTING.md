@@ -58,8 +58,14 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 - **What does not fit:** accounts with e-mail or password, tracking, third-party scripts, a switch
   that turns a protection off, disguised requests or ways around a bot wall, a feature that only
   works with AI, a new dependency nobody asked for.
-- **AI may help you.** You have run the change yourself and can explain it, and you say that AI
-  helped.
+- **AI is welcome, used well.** Propario is built with it too. Say which tool did what, try the
+  change yourself and be able to explain it without the AI. A change AI helped with gets at least one
+  independent review before you ask for ours: by a person, or by an AI in a new session that did not
+  write it and gets only the issue and the diff. Check what it finds, and fix or answer it.
+- **The pull request answers three lines:** `How I tried it`, `AI used` and, when AI helped,
+  `Independent review`. A check (`.github/workflows/review.yml`) asks everybody but Dependabot for
+  them. It cannot tell whether they are true, so the maintainer does: answers that do not fit the
+  change, or an author who cannot explain it, close the pull request without a full review.
 - **Pull requests from outside:** the maintainer reads the whole diff before running any of it,
   `package.json`, `scripts/`, `.github/` and `.claude/` first, and sets the issue's status, because
   GitHub moves it only for people with rights here.
@@ -197,7 +203,7 @@ PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files
   (`.github/workflows/issue.yml`) asks for one of the three, except from forks.
 - `main` is protected: changes arrive only through pull requests, which are squash-merged once
   the checks pass (format, types, tests, end-to-end, secret scan, container, CodeQL, security
-  files, named issue) and conversations are resolved.
+  files, named issue, tried and reviewed) and conversations are resolved.
 - A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](CHANGELOG.md).
 
 By contributing you agree that your contribution is licensed under the AGPL-3.0-or-later.

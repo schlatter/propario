@@ -51,6 +51,7 @@
 /tests/issue-check.test.ts @schlatter
 /tests/product-image.test.ts @schlatter
 /tests/repo-policy.test.ts @schlatter
+/tests/review-check.test.ts @schlatter
 /tests/security-files.test.ts @schlatter
 /tests/service-worker.test.ts @schlatter
 /tests/setup.ts @schlatter
