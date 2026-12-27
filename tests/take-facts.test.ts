@@ -3,11 +3,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/db/db'
 import { addProduct, addProperty, createProject, takeFacts, updateProduct } from '../src/db/repo'
 import { activeMessages } from '../src/i18n/active'
+import { applyChanges, sync } from '../server/store.ts'
+import type { Change } from '../src/shared/records.ts'
+import { useTransport } from '../src/sync'
 import { testServer } from './helpers/server'
 
+let server: ReturnType<typeof testServer>
+let ada: ReturnType<typeof server.person>
 beforeEach(async () => {
-  const server = testServer()
-  await server.person('Ada', true).use()
+  server = testServer()
+  ada = server.person('Ada', true)
+  await ada.use()
 })
 
 describe('adding a product and taking its shop page', () => {
@@ -55,5 +61,31 @@ describe('adding a product and taking its shop page', () => {
     await updateProduct(stale, { model: 'Mein Name', price: 5 })
     await takeFacts(stale, { name: 'Shop Name', price: 99 })
     expect(await db.products.get(stale.id)).toMatchObject({ model: 'Mein Name', price: 5 })
+  })
+
+  it('adds a new choice to those another device just added, and none when the product is refused', async () => {
+    const project = await createProject({ name: 'Sets' })
+    const theme = await addProperty(project.id, { name: 'Theme', type: 'select', options: ['A'] })
+    const set = await addProduct(project.id, { brand: 'LEGO' })
+    const facts = { specs: [{ name: 'Theme', value: 'City' }] }
+    const options = async () => (await db.properties.get(theme.id))!.options
+
+    const push = (changes: Change[]) => applyChanges(server.db, ada.id, JSON.parse(JSON.stringify(changes)))
+    const refusing = {
+      push: async (changes: Change[]) => {
+        if (changes.some((c) => c.kind === 'products')) throw new Error('refused')
+        push(changes)
+      },
+      pull: async (since: number) => JSON.parse(JSON.stringify(sync(server.db, ada.id, since))),
+    }
+    useTransport(refusing)
+    await expect(takeFacts(set, facts, { newOptions: true })).rejects.toThrow()
+    expect(await options()).toEqual(['A'])
+
+    await ada.use()
+    push([{ op: 'patch', kind: 'properties', id: theme.id, projectId: project.id, patch: { options: ['A', 'B'] } }])
+    await takeFacts(set, facts, { newOptions: true })
+    expect(await options()).toEqual(['A', 'B', 'City'])
+    expect((await db.products.get(set.id))!.values[theme.id]).toBe('City')
   })
 })

@@ -91,7 +91,7 @@ async function hero(browser: Browser, lang: 'en' | 'de', size: { width: number; 
   const products = page.getByRole('tab', { name: de ? /^Produkte/ : /^Products/ })
   await products.waitFor()
   const comparison = page.url()
-  const hide = (more = '') => page.addStyleTag({ content: `.demo-bar, .find-ask${more} { display: none !important; }` })
+  const hide = (more = '') => page.addStyleTag({ content: `.demo-bar, .find-ask-toggle${more} { display: none !important; }` })
 
   // The lens: the swipe on a phone, picture and buttons.
   await page.setViewportSize(phone)
@@ -183,7 +183,7 @@ async function landing(browser: Browser, lang: 'en' | 'de') {
       .click()
     await page.getByRole('link', { name: de ? /Sideboard/ : /sideboard/ }).click()
     await page.getByRole('tab', { name: de ? /^Produkte/ : /^Products/ }).waitFor()
-    await page.addStyleTag({ content: '.demo-bar, .find-ask { display: none !important; }' })
+    await page.addStyleTag({ content: '.demo-bar, .find-ask-toggle { display: none !important; } @media (min-width: 721px) { .find-ask { display: none; } }' })
   }
   const jpeg = (path: string) => ({ path, type: 'jpeg' as const, quality: 82, animations: 'disabled' as const, caret: 'hide' as const })
 

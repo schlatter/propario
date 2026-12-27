@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { deleteProject, duplicateProject, uniqueProjectName, updateProject } from '../db/repo'
-import type { ProjectStatus } from '../db/types'
+import type { ProjectStatus, TableView } from '../db/types'
 import { productName } from '../domain/display'
 import { exportComparison } from '../hooks'
 import { useI18n } from '../i18n'
@@ -31,6 +31,9 @@ import { useSession } from '../session'
 import { startOrder } from '../domain/duel'
 import { PageHeading } from '../ui/PageHeading'
 
+/** How many bought products the bar above the table names; the rest is in the list of what was bought. */
+const BOUGHT_SHOWN = 3
+
 const STAGES: ProjectStatus[] = ['research', 'comparing', 'decided', 'purchased', 'archived']
 type Tab = 'products' | 'requirements' | 'fields' | 'notes'
 
@@ -48,6 +51,8 @@ export function ProjectPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const [selection, setSelection] = useState<Set<string>>(new Set())
+  /** A viewer's own look of the table, by comparison: kept while switching tabs. */
+  const [ownViews, setOwnViews] = useState<Record<string, Partial<TableView>>>({})
   const [ownedOpen, setOwnedOpen] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -277,9 +282,12 @@ export function ProjectPage() {
 
       {bought.length > 0 && (
         <div className="decision-bar purchased">
-          <span className="label">{m.purchase.purchased}</span>
+          <span className="label">
+            {m.purchase.purchased}
+            {bought.length > BOUGHT_SHOWN && ` (${bought.length})`}
+          </span>
           <ul className="bought-list">
-            {bought.map((p) => (
+            {bought.slice(0, BOUGHT_SHOWN).map((p) => (
               <li key={p.id}>
                 <button className="btn ghost sm decision-name" onClick={() => setParam('product', p.id)}>
                   {productName(p, m.product.unnamed)}
@@ -296,6 +304,11 @@ export function ProjectPage() {
               </li>
             ))}
           </ul>
+          {bought.length > BOUGHT_SHOWN && (
+            <Link className="more-bought small" to={`/bought#q=${encodeURIComponent(project.name)}`}>
+              {m.project.allBought}
+            </Link>
+          )}
         </div>
       )}
       {decision && decision.purchase.status !== 'purchased' && (
@@ -349,6 +362,8 @@ export function ProjectPage() {
             onOrder={setOrder}
             onFields={() => setParam('tab', 'fields')}
             starting={start.open}
+            ownView={ownViews[project.id]}
+            onOwnView={(view) => setOwnViews({ ...ownViews, [project.id]: view })}
           />
         )}
         {tab === 'requirements' && <RequirementsTab data={data} canEdit={role !== 'viewer'} onOpen={(pid) => setParam('product', pid)} />}
@@ -369,7 +384,12 @@ export function ProjectPage() {
         }}
       />
       <OwnedDialog data={data} open={ownedOpen} onClose={() => setOwnedOpen(false)} />
-      <FindAndAsk data={data} canEdit={role !== 'viewer'} onOpen={(pid) => setParam('product', pid)} />
+      <FindAndAsk
+        data={data}
+        canEdit={role !== 'viewer'}
+        adds={role !== 'viewer' && tab === 'products' && products.length > 0 && !start.open}
+        onOpen={(pid) => setParam('product', pid)}
+      />
       <ShareDialog projectId={project.id} open={sharing} onClose={() => setSharing(false)} />
       <ProjectDialog open={editing} project={project} categories={[]} onClose={() => setEditing(false)} />
     </main>

@@ -478,9 +478,13 @@ export async function readSetFigures(set: string): Promise<Spec[] | null> {
  * Takes a page read into the product: the picture only when it has none yet, empty fields
  * filled, and – as this is an update someone asked for – a changed price. Returns what was taken.
  */
-export async function applyProductPage(p: Product, page: { facts: ProductFacts; blob?: Blob; source?: string }): Promise<string[]> {
+export async function applyProductPage(
+  p: Product,
+  page: { facts: ProductFacts; blob?: Blob; source?: string },
+  opts: { newOptions?: boolean } = {},
+): Promise<string[]> {
   // The facts first: a picture that cannot be read or stored does not hold them up.
-  const filled = await takeFacts(p, page.facts, { refreshPrice: true })
+  const filled = await takeFacts(p, page.facts, { refreshPrice: true, ...opts })
   if (!p.image && page.blob) {
     try {
       const image = await uploadImage(p.projectId, await shrinkImage(page.blob))

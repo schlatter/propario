@@ -8,7 +8,7 @@ import { db, newId, nowIso, type AppDB } from './db'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from './factories'
 import type { Condition, Offer, Priority, Product, Project, PropertyDef, Requirement, Review, Vote } from './types'
 import { sanitize, type Change } from '../shared/records.ts'
-import { commit, rolesOf, setLocalRole } from '../sync'
+import { commit, pull, rolesOf, setLocalRole } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
@@ -164,7 +164,9 @@ export async function startLike(projectId: string, name: string): Promise<string
   const bundle = await loadBundle(projectId)
   if (!bundle) return null
   // Cleared before the copy: remapBundle rewires decision, reference and rankings from the source.
-  const project = { ...bundle.project, decisionProductId: null, priceReference: '', rankings: {} }
+  // Nothing is bought there yet: the first purchase should not vanish from the table by itself.
+  const tableView = { ...bundle.project.tableView, hideBought: false }
+  const project = { ...bundle.project, tableView, decisionProductId: null, priceReference: '', rankings: {} }
   const copy = remapBundle({ ...bundle, project, products: [] }, { name, status: 'research', description: '', notes: '', imageUrl: '' })
   await insertBundle(copy)
   return copy.project.id
@@ -232,11 +234,15 @@ export async function mergeProducts(
   return added
 }
 
-export async function updateProduct(product: Product, fields: Partial<Product>) {
+function productPatch(product: Product, fields: Partial<Product>): Change {
   // A price someone sets is a price seen today; the date says how current it is.
   if ('price' in fields && !('priceDate' in fields) && fields.price !== product.price)
     fields = { ...fields, priceDate: fields.price === null ? '' : todayIso() }
-  await commit([patch('products', product, fields)])
+  return patch('products', product, fields)
+}
+
+export async function updateProduct(product: Product, fields: Partial<Product>) {
+  await commit([productPatch(product, fields)])
 }
 
 /**
@@ -259,11 +265,18 @@ function changeList(product: Product, change: (current: Product) => Partial<Prod
  * list edits, so several products loading at once create each field only once.
  * Returns what was filled: product field keys and field names.
  */
-export function takeFacts(product: Product, facts: ProductFacts, opts: { refreshPrice?: boolean } = {}): Promise<string[]> {
+export function takeFacts(product: Product, facts: ProductFacts, opts: { refreshPrice?: boolean; newOptions?: boolean } = {}): Promise<string[]> {
   const run = listQueue.then(async () => {
-    const p = (await db.products.get(product.id)) ?? product
-    const properties = await db.properties.where('projectId').equals(p.projectId).sortBy('order')
-    const plan = planFacts(p, facts, properties, opts)
+    let p = (await db.products.get(product.id)) ?? product
+    let properties = await db.properties.where('projectId').equals(p.projectId).sortBy('order')
+    let plan = planFacts(p, facts, properties, opts)
+    if (Object.keys(plan.options).length) {
+      // A field's choices are saved as a whole list: start from the newest one, as another device may have added to it.
+      await pull().catch(() => {})
+      p = (await db.products.get(product.id)) ?? p
+      properties = await db.properties.where('projectId').equals(p.projectId).sortBy('order')
+      plan = planFacts(p, facts, properties, opts)
+    }
     const values = { ...(plan.patch.values ?? {}) }
     const names = activeMessages().pageImport
     for (const c of plan.create) {
@@ -271,8 +284,10 @@ export function takeFacts(product: Product, facts: ProductFacts, opts: { refresh
       values[prop.id] = c.value
       plan.filled.push(prop.name)
     }
-    const patch = { ...plan.patch, ...(Object.keys(values).length ? { values } : {}) }
-    if (Object.keys(patch).length) await updateProduct(p, patch)
+    const fields = { ...plan.patch, ...(Object.keys(values).length ? { values } : {}) }
+    // A new choice and the value that needs it are saved together, or neither is.
+    const choices = properties.filter((x) => plan.options[x.id]).map((x) => patch('properties', x, { options: [...x.options, plan.options[x.id]] }))
+    if (Object.keys(fields).length) await commit([...choices, productPatch(p, fields)])
     return plan.filled
   })
   listQueue = run.catch(() => {})

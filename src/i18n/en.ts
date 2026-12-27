@@ -125,6 +125,7 @@ export const en = {
     contains: 'contains',
     isTrue: 'is yes',
     isFalse: 'is no',
+    filled: 'is filled in',
   },
   check: {
     pass: 'Met',
@@ -310,6 +311,8 @@ export const en = {
     addPlaceholder: 'Name or shop link',
     filterPlaceholder: 'Filter products…',
     hideExcluded: 'Hide excluded',
+    allBought: 'All bought',
+    hideBought: 'Hide bought',
     onlyEligible: 'Only eligible',
     columns: 'Columns',
     compare: 'Compare',
@@ -753,6 +756,7 @@ export const en = {
     apply: (added: number, updated: number, reqs = 0) =>
       `Add ${added}, update ${updated}${reqs ? `, ${reqs} ${reqs === 1 ? 'requirement' : 'requirements'}` : ''}`,
     requirements: (n: number) => `Requirements (${n})`,
+    byHand: 'checked by hand',
     another: 'Other table',
     nothing: 'Nothing to change – the table matches the comparison.',
     reading: 'Pictures and details come from the shop pages.',
@@ -809,6 +813,7 @@ export const en = {
     keep: 'Keep as it is',
     nothing: 'the shop page has nothing new.',
     newField: 'new field',
+    newOption: 'new choice',
     furtherPicture: 'A further picture – the dimension drawing, if the page has one',
     extras: (n: number) => `${n} more data-sheet ${n === 1 ? 'line' : 'lines'} under “Imported extras”`,
     duplicateTitle: (name: string) => `“${name}” is already in this comparison`,

@@ -25,7 +25,18 @@ import { AI_CHATS, copyForChat, readChat, saveChat, type Chat } from './ai-chat'
  * Settings (server/ai.ts), sent from here when asked. Either way a table in the answer comes back
  * only through "Add or update products", where every change is seen first.
  */
-export function FindAndAsk({ data, canEdit, onOpen }: { data: ProjectData; canEdit: boolean; onOpen: (id: string) => void }) {
+export function FindAndAsk({
+  data,
+  canEdit,
+  adds,
+  onOpen,
+}: {
+  data: ProjectData
+  canEdit: boolean
+  /** A round + to add a product stands next to the button: always in reach, however long the table is. */
+  adds: boolean
+  onOpen: (id: string) => void
+}) {
   const { m, fmt } = useI18n()
   const me = useMe()
   const toast = useToast()
@@ -276,21 +287,25 @@ export function FindAndAsk({ data, canEdit, onOpen }: { data: ProjectData; canEd
           )}
         </div>
       )}
-      <button
-        ref={toggle}
-        type="button"
-        className="find-ask-toggle"
-        aria-expanded={open}
-        aria-label={m.ai.open}
-        title={m.ai.open}
-        onClick={() => (open ? hide() : show())}
-      >
-        {/* The logo's own magnifier: finding is what Propario does, not a text search. */}
-        <img className="find-ask-logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={24} height={24} />
-        <span className="hide-narrow" aria-hidden="true">
-          {m.ai.open}
-        </span>
-      </button>
+      <div className="find-ask-buttons">
+        {/* The open panel has its own field for a product. */}
+        {adds && !open && <QuickAdd data={data} onOpen={onOpen} floating />}
+        <button
+          ref={toggle}
+          type="button"
+          className="find-ask-toggle"
+          aria-expanded={open}
+          aria-label={m.ai.open}
+          title={m.ai.open}
+          onClick={() => (open ? hide() : show())}
+        >
+          {/* The logo's own magnifier: finding is what Propario does, not a text search. */}
+          <img className="find-ask-logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={24} height={24} />
+          <span className="hide-narrow" aria-hidden="true">
+            {m.ai.open}
+          </span>
+        </button>
+      </div>
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { extractProductFacts } from '../server/product-image'
 import { makeProduct, makeProperty } from '../src/db/factories'
 import { isLego, LEGO_FIELDS, missingLegoFields, readableFacts, setNumber, setNumberInUrl } from '../src/domain/lego'
-import { formatValue } from '../src/domain/display'
+import { describePlan, formatValue } from '../src/domain/display'
 import { lookupLinks } from '../src/domain/lookup'
 import { meaning, planFacts } from '../src/domain/page-import'
 import { factsFromUrl } from '../src/domain/url-facts'
@@ -126,6 +126,34 @@ describe('the LEGO fields', () => {
     const plan = planFacts(makeProduct('p'), facts, [])
     expect(plan.create).toEqual([])
     expect(plan.patch.extra).not.toHaveProperty('Tags')
+  })
+
+  it('give a choice field the theme it does not offer yet, from Brickset only', () => {
+    const facts = readableFacts(URL, extractProductFacts(PAGE))!
+    const theme = makeProperty('p', { name: 'Themenwelt', type: 'select', options: ['Harry Potter'] })
+    const plan = planFacts(makeProduct('p'), facts, [theme], { newOptions: true })
+    expect([plan.patch.values, plan.options]).toEqual([{ [theme.id]: 'Inventa' }, { [theme.id]: 'Inventa' }])
+    expect(describePlan(makeProduct('p'), plan, [theme], de, makeFormatters('de-DE'))).toContain('Themenwelt: Inventa (neuer Auswahlwert)')
+    // One it offers, in its own spelling; one entered stays.
+    const known = planFacts(makeProduct('p'), facts, [{ ...theme, options: ['INVENTA'] }], { newOptions: true })
+    expect([known.patch.values, known.options]).toEqual([{ [theme.id]: 'INVENTA' }, {}])
+    expect(planFacts(makeProduct('p', { values: { [theme.id]: 'Harry Potter' } }), facts, [theme], { newOptions: true }).options).toEqual({})
+    // The list of choices is written with ";" between them.
+    const split = { ...facts, specs: [{ name: 'Theme', value: 'City; Town', table: true }] }
+    expect(planFacts(makeProduct('p'), split, [theme], { newOptions: true }).options).toEqual({})
+    // Spacing makes no second choice; a count in ranges gets none.
+    const spaced = [{ ...theme, options: ['Star\u00a0 Wars'] }, makeProperty('p', { name: 'Teile', type: 'select', options: ['0-5000'] })]
+    const wars = {
+      ...facts,
+      specs: [
+        { name: 'Theme', value: 'Star Wars' },
+        { name: 'Pieces', value: '2345' },
+      ],
+    }
+    expect(planFacts(makeProduct('p'), wars, spaced, { newOptions: true })).toMatchObject({ options: {}, patch: { values: { [theme.id]: 'Star\u00a0 Wars' } } })
+    // A shop's page adds no choices, and neither does another brand's.
+    expect(planFacts(makeProduct('p'), facts, [theme])).toMatchObject({ options: {} })
+    expect(planFacts(makeProduct('p', { brand: 'Nordhaus' }), facts, [theme], { newOptions: true }).options).toEqual({})
   })
 
   it('take a count whatever the field’s unit', () => {

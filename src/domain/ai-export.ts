@@ -17,7 +17,7 @@ import type { Messages } from '../i18n/en'
 import { isFavorite, statusOf } from './verdict.ts'
 import { linkKey, unescapeLinks, withoutTracking } from './links.ts'
 import { displayName, exclusionText, formatValue } from './display.ts'
-import { evaluate, OP_SYMBOL, type Summary } from './requirements.ts'
+import { evaluate, opText, type Summary } from './requirements.ts'
 import { reviewSummary } from './reviews.ts'
 import { productTargetFor, reqTargetFor } from '../import/synonyms.ts'
 import { markdownGrids } from '../import/table-text.ts'
@@ -97,7 +97,7 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
     const c = r.condition
     if (!c) return ''
     const target = c.target.kind !== 'property' ? m.field[c.target.kind] : (d.propMap.get(c.target.propertyId)?.name ?? '?')
-    return ` – ${target} ${OP_SYMBOL[c.op]}${c.value !== undefined && c.value !== '' ? ` ${written(c.value, fmt.decimal)}` : ''}`
+    return ` – ${target} ${opText(c.op, m)}${c.value !== undefined && c.value !== '' ? ` ${written(c.value, fmt.decimal)}` : ''}`
   }
   if (d.rules.length) {
     lines.push(`## ${m.product.requirements}`)

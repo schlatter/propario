@@ -14,7 +14,8 @@ import { loadProductImage } from '../images'
 import type { Product } from '../db/types'
 import { formatValue, productName } from '../domain/display'
 import { useI18n } from '../i18n'
-import { OP_SYMBOL } from '../domain/requirements'
+import { opText } from '../domain/requirements'
+import { rulesByHand } from '../domain/start'
 import type { DraftRequirement, Grid } from '../import/excel'
 import { planMerge, planRequirements, type MergeChange, type MergePlan } from '../import/merge'
 import { readTableFile, TABLE_FILES } from '../import/read-file'
@@ -128,7 +129,15 @@ export function MergePage() {
   const takenReqs = reqs.filter((_, i) => !skipReqs.has(i))
   const shown = !!plan || reqs.length > 0
   const ruleText = (r: DraftRequirement) =>
-    r.condition ? `${r.condition.propertyName ?? m.field.price} ${OP_SYMBOL[r.condition.op]} ${written(r.condition.value, fmt.decimal)}`.trim() : ''
+    r.condition
+      ? `${r.condition.propertyName ?? m.field.price} ${opText(r.condition.op, m)} ${written(r.condition.value, fmt.decimal)}`.trim()
+      : /[\p{L}\p{N}]/u.test(r.rule ?? '')
+        ? r.rule!
+        : ''
+
+  // Fields left out below take the checks on them along.
+  const byHand = rulesByHand(takenReqs, [...data.properties, ...fields.map((f) => ({ ...f, id: f.key }))])
+  const checkedByHand = (r: DraftRequirement) => byHand.has(takenReqs.indexOf(r))
 
   const apply = async () => {
     setBusy(true)
@@ -232,7 +241,12 @@ export function MergePage() {
                         {m.priority[r.priority]}
                       </span>
                       <b>{r.label}</b>
-                      {ruleText(r) && <span className="muted">{ruleText(r)}</span>}
+                      {ruleText(r) && (
+                        <span className="muted">
+                          {ruleText(r)}
+                          {checkedByHand(r) && ` – ${m.merge.byHand}`}
+                        </span>
+                      )}
                     </label>
                     {r.description && <p className="muted small merge-changes">{r.description}</p>}
                   </li>

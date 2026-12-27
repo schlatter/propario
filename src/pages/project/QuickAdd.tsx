@@ -16,20 +16,30 @@ import { usePageUpdate } from './usePageUpdate'
 
 /**
  * Adding a product: type a name ("Brand Model" is split when the brand is known) or paste a
- * link (opens the new product and fetches its picture). As a button in the tab row, or inline
- * while the comparison has no products yet.
+ * link (opens the new product and fetches its picture). As a button in the toolbar, `floating` as
+ * a round + next to "Find and ask", or inline while the comparison has no products yet.
  */
-export function QuickAdd({ data, onOpen, inline = false }: { data: ProjectData; onOpen: (id: string) => void; inline?: boolean }) {
+export function QuickAdd({
+  data,
+  onOpen,
+  inline = false,
+  floating = false,
+}: {
+  data: ProjectData
+  onOpen: (id: string) => void
+  inline?: boolean
+  floating?: boolean
+}) {
   const { m } = useI18n()
   if (inline) return <QuickAddForm data={data} onOpen={onOpen} />
   return (
     <Menu
       label={m.project.addProduct}
-      className="btn sm primary quick-add-btn"
+      className={`btn sm primary quick-add-btn${floating ? ' round' : ''}`}
       listClassName="quick-add-pop"
       trigger={
         <>
-          <Glyph name="plus" /> <span className="hide-narrow">{m.project.addShort}</span>
+          <Glyph name="plus" /> {!floating && m.project.addShort}
         </>
       }
     >

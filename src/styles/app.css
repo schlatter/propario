@@ -1269,6 +1269,35 @@ dialog.drawer {
   gap: 0 12px;
   min-width: 0;
 }
+/* The older ones, one tap away: beside the list where there is room, beside the label on a phone. */
+.decision-bar .more-bought {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: auto;
+  color: var(--brand-text);
+}
+@media (max-width: 600px) {
+  .decision-bar .more-bought {
+    order: 1;
+    /* The tap target reaches into the bar's edge instead of making the row taller. */
+    margin-block: -12px;
+  }
+  .decision-bar:has(.more-bought) .bought-list {
+    order: 2;
+    flex-basis: 100%;
+  }
+  /* Date and price right under their own name, not halfway to the next one. */
+  .bought-list li {
+    flex-direction: column;
+  }
+  .bought-list .decision-name {
+    padding-inline: 0;
+  }
+  .bought-list li > .muted {
+    margin-top: -4px;
+  }
+}
 /* A long product name wraps: kept on one line it made the whole page wider than a phone,
    which moved the details and the floating buttons off the screen. */
 .decision-bar .decision-name {
@@ -3682,32 +3711,9 @@ main.project-page {
   .toolbar .spacer {
     display: none;
   }
-  /* Adding floats as a round + left of the Propario button, where the thumb already is. */
+  /* The round + next to "Find and ask" adds here; the toolbar keeps its room for the filter. */
   .toolbar .menu:has(> .quick-add-btn) {
-    position: fixed;
-    right: calc(max(16px, env(safe-area-inset-right)) + 48px + 12px);
-    bottom: max(16px, env(safe-area-inset-bottom));
-    z-index: 30;
-  }
-  .toolbar .quick-add-btn {
-    width: 48px;
-    height: 48px;
-    padding: 0;
-    border-radius: 999px;
-    box-shadow: var(--shadow);
-  }
-  .toolbar .quick-add-btn .glyph {
-    width: 20px;
-    height: 20px;
-  }
-  /* Its form opens above the buttons, across the screen. */
-  .toolbar .menu-list.quick-add-pop {
-    position: fixed;
-    top: auto;
-    left: var(--gutter);
-    right: var(--gutter);
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px + 8px);
-    width: auto;
+    display: none;
   }
   /* The selection bar stays above the floating buttons. */
   .compare-bar {
@@ -4078,11 +4084,11 @@ textarea.cell-input:focus {
   margin: 0;
   flex-basis: 100%;
 }
-/* Phones: priority and requirement stay in view, narrow, like the products' fixed columns. */
+/* Phones: the requirement stays in view, narrow, like the products' fixed columns; its whole check fits beside it. */
 @media (max-width: 600px) {
   /* The handle comes first; a phone does not move rows (as in the products), so it folds away. */
   table.grid.req-table:not(.fields-table) {
-    min-width: 1060px;
+    min-width: 860px;
   }
   .req-table:not(.fields-table) col:nth-child(1) {
     width: 0 !important;
@@ -4100,24 +4106,40 @@ textarea.cell-input:focus {
   .req-table:not(.fields-table) col:nth-child(3) {
     width: 136px !important;
   }
-  .req-table:not(.fields-table) tbody tr:not(.group) > :nth-child(2),
-  .req-table:not(.fields-table) thead th:nth-child(2) {
-    position: sticky;
-    left: 0;
-    z-index: 2;
-  }
   .req-table:not(.fields-table) tbody tr:not(.group) > :nth-child(3),
   .req-table:not(.fields-table) thead th:nth-child(3) {
     position: sticky;
-    left: 120px;
+    left: 0;
     z-index: 2;
     box-shadow:
       1px 0 0 var(--line),
       6px 0 8px -6px rgb(0 0 0 / 0.12);
   }
-  .req-table:not(.fields-table) thead th:nth-child(2),
   .req-table:not(.fields-table) thead th:nth-child(3) {
     z-index: 4;
+  }
+  .req-table:not(.fields-table) col:nth-child(4) {
+    width: 216px !important;
+  }
+  /* Field and "remove" in the first line, the comparison and its value in the second. */
+  .req-table:not(.fields-table) tr:not(.budget) .rule-cell {
+    flex-wrap: wrap;
+  }
+  .req-table:not(.fields-table) .rule-cell .icon-btn {
+    order: -1;
+    margin-left: auto;
+  }
+  .req-table:not(.fields-table) .rule-cell .cell-select:first-child {
+    order: -2;
+    width: 150px;
+  }
+  .req-table:not(.fields-table) .rule-cell .cell-input {
+    flex: 1 1 56px;
+    width: 56px;
+    min-width: 0;
+  }
+  .req-table:not(.fields-table) .rule-cell .cell-input[type='date'] {
+    flex-basis: 130px;
   }
   /* Fields: the handle folds away too, the name stays in view. */
   table.grid.fields-table {
@@ -4148,9 +4170,14 @@ textarea.cell-input:focus {
   .fields-table thead th:nth-child(2) {
     z-index: 4;
   }
+  /* The cell is as wide as the table: its text stays in view. */
   .req-table tr.group th {
+    overflow: visible;
+  }
+  .req-table tr.group th > span {
+    display: inline-block;
     position: sticky;
-    left: 0;
+    left: 10px;
   }
   .req-table .cell-select {
     padding: 8px 4px;
@@ -7521,6 +7548,42 @@ dialog.model3d-modal {
   display: grid;
   justify-items: end;
   gap: 10px;
+}
+.find-ask-buttons {
+  display: flex;
+  gap: 12px;
+}
+/* A round + that adds a product; its form opens above it, across the screen on a phone. */
+.quick-add-btn.round {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+.quick-add-btn.round .glyph {
+  width: 20px;
+  height: 20px;
+}
+.find-ask .menu-list.quick-add-pop {
+  position: fixed;
+  top: auto;
+  left: auto;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px + 8px);
+}
+@media (max-width: 720px) {
+  .find-ask .menu-list.quick-add-pop {
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+  }
+}
+/* On a narrow desktop window the selection bar would reach under the buttons. */
+@media (max-width: 1100px) {
+  .compare-bar {
+    bottom: 80px;
+  }
 }
 .find-ask-toggle {
   display: inline-flex;

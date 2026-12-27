@@ -111,7 +111,8 @@ switch turns a protection off, development included.
 - _Fill from Brickset_ (`src/domain/lego.ts`) is such a page read too, through the same guards and
   checks, and only when someone asks for it. A second page, the set's parts list, is read when a field
   for its other figures is empty: only counts of known kinds are taken (`src/shared/set-figures.ts`). The addresses are fixed; of the product only the LEGO set
-  number goes into them (digits, with the variant such as `-1`).
+  number goes into them (digits, with the variant such as `-1`). A LEGO choice field that does not offer
+  the value yet gets it as a new choice (one bounded line), shown before it is taken; shop pages never add choices.
 - The title or text an app shares may become a product's name: untrusted, one short line, through the
   same check, shown before a comparison is chosen. An Amazon short link is replaced by the address it
   led to, only when that is a product on one of Amazon's own shops (`behindShortLink`); the

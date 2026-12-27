@@ -46,7 +46,7 @@ export function usePageUpdate(properties: PropertyDef[]) {
       return
     }
     const current = (await db.products.get(product.id)) ?? product
-    const plan = planFacts(current, page.facts, [...properties, ...added], { refreshPrice: true })
+    const plan = planFacts(current, page.facts, [...properties, ...added], { refreshPrice: true, newOptions: !!set })
     const lines = describePlan(current, plan, properties, m, fmt)
     const [after] = withCalculated([{ ...current, ...plan.patch, values: { ...current.values, ...plan.patch.values } }], added)
     for (const prop of added) {
@@ -70,7 +70,7 @@ export function usePageUpdate(properties: PropertyDef[]) {
     })
     if (!ok) return
     if (added.length) await addLegoFields(product.projectId)
-    const filled = await applyProductPage(current, page)
+    const filled = await applyProductPage(current, page, { newOptions: !!set })
     toast((set ? m.lego.filled : m.pageImport.filled)(filledLabels(filled, m)))
   }
 }

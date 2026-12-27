@@ -76,7 +76,7 @@ Both stay as you left them on this device.
 
 ![The products table of a comparison: pictures, prices against the budget, requirements met and not met, fit and verdicts.](images/table-light.png)
 
-**Add a product** with **+ Product** next to the filter field (on a phone the round **+** at the bottom, left of _Find and ask_): type a name, or paste a shop link and press Enter.
+**Add a product** with **+ Product** next to the filter field, or the round **+** at the bottom, left of _Find and ask_ (on a phone the only one): type a name, or paste a shop link and press Enter.
 With a link, Propario reads the page once and fills what it states about the product – picture,
 name, brand, price, dimensions, data sheet. A line such as "Material: oak" also fills your field of
 that name. Dimensions need their order stated ("W x H x D"); a bare "15 x 9 x 4 cm" is kept for you
@@ -91,7 +91,8 @@ yourself.
 - **Load images** in the ⋯ menu fetches the main picture of every product that has a link but no
   picture yet.
 - **Quick filters:** _Favourites_, _New_, _Found by me_, _Only eligible_ (meets all must
-  criteria, on from the start), _Hide excluded_. When a filter hides every product, **Show all**
+  criteria, on from the start), _Hide excluded_ and, once something
+  is bought, _Hide bought_; the last two are kept with the comparison, for everyone; who only views it switches them for themselves. When a filter hides every product, **Show all**
   brings them back.
 - **Details:** the rarer basics (GTIN, part number, type, variant, found by, picture address) wait
   under _More details_ and open by themselves once one is filled.
@@ -150,7 +151,8 @@ automated access, so nothing more). For the rest choose _Fill from Brickset_ whe
 details: Propario reads the set's page at [Brickset](https://brickset.com), a LEGO database, shows
 what it would take and fills only empty fields. The first time it adds the LEGO fields too. The set number
 is the _Manufacturer part no._ under _More details_; type it there when Propario does not know it.
-It also takes a missing picture, name and EAN. Your own fields named like _Set number_ or _RRP_ are
+It also takes a missing picture, name and EAN. When _Theme_ is a choice field that does not offer the set's
+theme yet, the theme becomes a new choice. Your own fields named like _Set number_ or _RRP_ are
 filled too (the list price in euros). _Other figures_ are animals and big figures, counted from the set's
 parts list (“6 owls, 1 spider”); some LEGO only numbers, so they are just “animals” or “creatures”, and
 figures built from bricks are missing: correct the text as you like. The launch date, model size and what has no field go under
@@ -174,7 +176,9 @@ _Wish_ come first, the others are under _More_:
 
 Give a requirement an **automatic check** – the price, the brand or a field, a comparison and a value, such as
 _Width (cm) at most 180_ or _Brand contains LEGO_ – and every product is checked: **green** met, **red** not met,
-**grey** not known yet. Missing data never counts against a product. Without a check, or to
+**grey** not known yet. Missing data never counts against a product, except in the check
+_is filled in_, which is met once the field has a value and not met while it is empty; as a
+_Must_ it leaves the product in the table, so that you can fill it in. Without a check, or to
 overrule it, select the result and set it by hand (met → not met → automatic). The budget is a
 requirement too: at most, and optionally at least.
 
@@ -240,8 +244,8 @@ When you have decided, mark the product as the **Final decision** in its details
 purchase; the comparison's stage follows.
 
 One comparison can hold several purchases, such as a tripod and a small one for the bag, or
-several Lego sets: mark each as **Bought** in its details. The bar above the table lists all of
-them, newest first, and each one's row is marked _Bought_ with a green edge before its name.
+several Lego sets: mark each as **Bought** in its details. The bar above the table names the
+last three and links to all of them, and each one's row is marked _Bought_ with a green edge before its name.
 
 ## What you bought
 

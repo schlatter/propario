@@ -124,6 +124,7 @@ export const de: Messages = {
     contains: 'enthält',
     isTrue: 'ist Ja',
     isFalse: 'ist Nein',
+    filled: 'ist ausgefüllt',
   },
   check: {
     pass: 'Erfüllt',
@@ -311,6 +312,8 @@ export const de: Messages = {
     addPlaceholder: 'Name oder Shop-Link',
     filterPlaceholder: 'Produkte filtern …',
     hideExcluded: 'Ausgeschlossene ausblenden',
+    allBought: 'Alles Gekaufte',
+    hideBought: 'Gekaufte ausblenden',
     onlyEligible: 'Nur infrage kommende',
     columns: 'Spalten',
     compare: 'Vergleichen',
@@ -755,6 +758,7 @@ export const de: Messages = {
     apply: (added, updated, reqs = 0) =>
       `${added} hinzufügen, ${updated} aktualisieren${reqs ? `, ${reqs} ${reqs === 1 ? 'Anforderung' : 'Anforderungen'}` : ''}`,
     requirements: (n) => `Anforderungen (${n})`,
+    byHand: 'wird von Hand geprüft',
     another: 'Andere Tabelle',
     nothing: 'Nichts zu ändern – die Tabelle stimmt mit dem Vergleich überein.',
     reading: 'Bilder und Details kommen von den Shopseiten.',
@@ -811,6 +815,7 @@ export const de: Messages = {
     keep: 'Unverändert lassen',
     nothing: 'die Shopseite hat nichts Neues.',
     newField: 'neues Feld',
+    newOption: 'neuer Auswahlwert',
     furtherPicture: 'Ein weiteres Bild – die Maßzeichnung, falls die Seite eine hat',
     extras: (n) => `${n} weitere ${n === 1 ? 'Datenblattzeile' : 'Datenblattzeilen'} unter „Importierte Extras“`,
     duplicateTitle: (name) => `„${name}“ ist schon in diesem Vergleich`,

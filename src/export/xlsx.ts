@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx'
 import type { ProjectBundle } from '../db/repo'
 import type { PropertyDef } from '../db/types'
 import { withCalculated } from '../domain/formula'
-import { evaluate, OP_SYMBOL } from '../domain/requirements'
+import { evaluate, opText } from '../domain/requirements'
 import type { Messages } from '../i18n/en'
 import { exclusionText } from '../domain/display'
 
@@ -15,8 +15,9 @@ export function ruleText(b: ProjectBundle, m: Messages, reqIndex: number): strin
   const prop = c.target.kind === 'property' ? b.properties.find((p) => p.id === (c.target as { propertyId: string }).propertyId) : null
   const name = c.target.kind !== 'property' ? m.field[c.target.kind] : prop ? (prop.unit ? `${prop.name} (${prop.unit})` : prop.name) : '?'
   if (c.op === 'isTrue' || c.op === 'isFalse') return `${name} = ${c.op === 'isTrue' ? m.common.yes : m.common.no}`
+  if (c.op === 'filled') return `${name} ${m.op.filled}`
   if (c.op === 'contains') return `${name} ${m.op.contains} ${c.value ?? ''}`
-  return `${name} ${OP_SYMBOL[c.op]} ${written(c.value, decimalOf(m.locale))}`
+  return `${name} ${opText(c.op, m)} ${written(c.value, decimalOf(m.locale))}`
 }
 
 function propHeader(p: PropertyDef) {

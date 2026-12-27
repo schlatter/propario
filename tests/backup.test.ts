@@ -150,6 +150,7 @@ describe('backup', () => {
       budget: 600,
       notes: 'Unser alter Schrank',
       status: 'purchased',
+      tableView: { ...project.tableView, hideBought: true },
       priceReference: product.id,
       rankings: { [newId()]: { seeds: [product.id], results: [] } },
     })
@@ -165,6 +166,8 @@ describe('backup', () => {
       decisionProductId: null,
       priceReference: '',
     })
+    // The first purchase there does not vanish from the table by itself.
+    expect(b.project.tableView.hideBought).toBe(false)
     expect(b.project.rankings).toEqual({})
     expect(b.products).toEqual([])
     expect(b.properties.map((p) => p.name)).toEqual(['Tiefe'])

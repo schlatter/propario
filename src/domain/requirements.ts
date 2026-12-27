@@ -1,4 +1,5 @@
 import type { Condition, Priority, Product, Project, PropertyDef, Requirement } from '../db/types'
+import type { Messages } from '../i18n/en'
 import { eitherNumber, parseBoolean, parseNumber } from './values'
 
 export type CheckResult = 'pass' | 'fail' | 'unknown'
@@ -9,8 +10,11 @@ export const BLOCKING: Priority[] = ['must', 'exclusion']
 /** Priorities that can be checked at all (info rows are notes only). */
 export const CHECKABLE: Priority[] = ['must', 'important', 'wish', 'bonus', 'exclusion', 'avoid']
 
+/** "Is yes", "is no" and "is filled in" say everything by themselves; the others compare with a value. */
+export const needsValue = (op: Condition['op']) => op !== 'isTrue' && op !== 'isFalse' && op !== 'filled'
+
 /** A rule still being written ("≤" without a value) checks nothing yet. */
-export const isComplete = (c: Condition) => c.op === 'isTrue' || c.op === 'isFalse' || (c.value !== undefined && String(c.value).trim() !== '')
+export const isComplete = (c: Condition) => !needsValue(c.op) || (c.value !== undefined && String(c.value).trim() !== '')
 
 function conditionHolds(c: Condition, product: Product, props: Map<string, PropertyDef>): boolean | null {
   if (!isComplete(c)) return null
@@ -21,6 +25,10 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
     if (!props.has(c.target.propertyId)) return null
     raw = product.values[c.target.propertyId]
   }
+  // The one check that is about missing data: here an empty field is an answer.
+  // A price known only as a note ("830 – 900 €") is filled in too.
+  if (c.op === 'filled' && c.target.kind === 'price') raw ??= product.priceNote
+  if (c.op === 'filled') return raw !== null && raw !== undefined && String(raw).trim() !== ''
   if (raw === null || raw === undefined || raw === '') return null
 
   switch (c.op) {
@@ -76,8 +84,8 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
 }
 
 /**
- * Checks one requirement for one product. Missing data is always `unknown`,
- * never a failure. For exclusion/avoid requirements the condition describes the
+ * Checks one requirement for one product. Missing data is `unknown`, never a failure,
+ * unless the check asks for just that ("is filled in"). For exclusion/avoid requirements the condition describes the
  * unwanted property, so a matching condition means `fail`.
  */
 export function evaluate(req: Requirement, product: Product, props: Map<string, PropertyDef>): CheckResult {
@@ -101,7 +109,7 @@ export interface Summary {
   pass: number
   fail: number
   unknown: number
-  /** A must or exclusion requirement is violated. */
+  /** A must or exclusion requirement is violated; a must that only waits for a field to be filled in is not. */
   blocked: boolean
   /** All must/exclusion requirements are known to pass. */
   qualified: boolean
@@ -120,7 +128,9 @@ export function summarize(reqs: Requirement[], product: Product, props: Map<stri
     const res = evaluate(r, product, props)
     s[res]++
     if (BLOCKING.includes(r.priority)) {
-      if (res === 'fail') s.blocked = true
+      // Still to fill in is no reason to rule a product out: hidden as not eligible, nobody could fill it in.
+      const toFill = r.priority === 'must' && r.condition?.op === 'filled' && !product.checks[r.id]
+      if (res === 'fail' && !toFill) s.blocked = true
       if (res !== 'pass') s.qualified = false
     }
     const w = WEIGHT[r.priority]
@@ -136,7 +146,7 @@ export function summarize(reqs: Requirement[], product: Product, props: Map<stri
   return s
 }
 
-export const OP_SYMBOL: Record<Condition['op'], string> = {
+const OP_SYMBOL: Record<Exclude<Condition['op'], 'filled'>, string> = {
   lte: '≤',
   lt: '<',
   gte: '≥',
@@ -147,6 +157,9 @@ export const OP_SYMBOL: Record<Condition['op'], string> = {
   isTrue: '✓',
   isFalse: '✗',
 }
+
+/** A comparison in short: its symbol, or its words where no symbol says it. */
+export const opText = (op: Condition['op'], m: Messages) => (op === 'filled' ? m.op.filled : OP_SYMBOL[op])
 
 /** The table column a requirement's rule looks at: `prop:<id>` or `price`; null without a rule or for the brand, which is part of the name. */
 export function columnOf(r: Requirement): string | null {

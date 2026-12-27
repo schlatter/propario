@@ -7,7 +7,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { deleteProduct, reorder, setProductValue, updateProduct, updateProject } from '../../db/repo'
 import { STATUSES, type Product, type PropertyDef, type Requirement, type Status, type TableView } from '../../db/types'
 import { compareKeys, displayName, exclusionText, formatValue, isNew, productName, sortKey } from '../../domain/display'
-import { cellCheck, OP_SYMBOL, requirementsByColumn, WEIGHT } from '../../domain/requirements'
+import { cellCheck, opText, requirementsByColumn, WEIGHT } from '../../domain/requirements'
 import { priceHint, type PriceHint } from '../../domain/offers'
 import { compileQuery } from '../../domain/query'
 import { queryFields } from '../../domain/query-fields'
@@ -78,6 +78,8 @@ export function ProductTable({
   onOrder,
   onFields,
   starting = false,
+  ownView,
+  onOwnView,
 }: {
   data: ProjectData
   selection: Set<string>
@@ -91,11 +93,19 @@ export function ProductTable({
   onFields?: () => void
   /** The start card is open and has its own field for candidates: no second one floats over it. */
   starting?: boolean
+  /** What a viewer changed about the table, for themselves; it lasts while the comparison is open. */
+  ownView?: Partial<TableView>
+  onOwnView?: (view: Partial<TableView>) => void
 }) {
   const { m, fmt } = useI18n()
   const navigate = useNavigate()
   const { project, products, properties } = data
-  const view = project.tableView
+  /** How the table looks is kept with the comparison by those who may change it; a viewer changes it only for themselves. */
+  const view = canEdit ? project.tableView : { ...project.tableView, ...ownView }
+  const saveView = async (patch: Partial<TableView>) => {
+    if (canEdit) await updateProject(project.id, { tableView: { ...view, ...patch } })
+    else onOwnView?.({ ...ownView, ...patch })
+  }
   const [filter, setFilter] = useState('')
   // Filters live in the address, so a filtered view can be reloaded and shared:
   // `chips` are the quick toggles, `q` the advanced query (src/domain/query.ts).
@@ -133,8 +143,14 @@ export function ProductTable({
   /** How many filters narrow the table now (shown on the folded filter button). */
   /** "Only eligible" is on by default; it counts as a filter only while it hides a product. */
   const eligibleHides = products.some((p) => data.summaries.get(p.id)?.blocked || p.candidate === 'excluded')
+  const hideBought = view.hideBought ?? false
+  const someBought = products.some((p) => p.purchase.status === 'purchased')
   const activeFilters =
-    [...chips].filter((c) => c !== 'eligible' || eligibleHides).length + (view.hideExcluded ? 1 : 0) + (query.trim() ? 1 : 0) + Object.keys(reqFilter).length
+    [...chips].filter((c) => c !== 'eligible' || eligibleHides).length +
+    (view.hideExcluded ? 1 : 0) +
+    (hideBought && someBought ? 1 : 0) +
+    (query.trim() ? 1 : 0) +
+    Object.keys(reqFilter).length
   /** Every filter off, so whatever was hidden shows again. */
   const showAll = () => {
     setFilter('')
@@ -148,8 +164,7 @@ export function ProductTable({
       },
       { replace: true },
     )
-    // Hiding excluded products is stored with the comparison: only someone who may change it does.
-    if (view.hideExcluded && canEdit) saveView({ hideExcluded: false })
+    if (view.hideExcluded || hideBought) void saveView({ hideExcluded: false, hideBought: false })
   }
   const byColumn = useMemo(() => requirementsByColumn(data.rules), [data.rules])
   const tableRef = useRef<HTMLTableElement>(null)
@@ -205,8 +220,6 @@ export function ProductTable({
     setSelection(new Set())
     toast(m.bulk.deleted(n))
   }
-
-  const saveView = (patch: Partial<TableView>) => updateProject(project.id, { tableView: { ...view, ...patch } })
 
   /** Each product's place from the duels (joint when several duelled); empty before any duel. */
   const placeOf = useMemo(() => places(project.rankings, products), [project.rankings, products])
@@ -542,6 +555,7 @@ export function ProductTable({
   const q = filter.trim().toLowerCase()
   let rows = products.filter((p) => {
     if (view.hideExcluded && p.candidate === 'excluded') return false
+    if (hideBought && p.purchase.status === 'purchased') return false
     if (onlyEligible && (data.summaries.get(p.id)?.blocked || p.candidate === 'excluded')) return false
     if (chips.has('fav') && !isFavorite(p, meId)) return false
     if (chips.has('new') && !isNew(p.createdAt)) return false
@@ -604,7 +618,7 @@ export function ProductTable({
 
   /** "≤ 40" for the header of a column with requirement rules. */
   const ruleLabel = (reqs: Requirement[]) =>
-    reqs.map((r) => `${OP_SYMBOL[r.condition!.op]}${r.condition!.value !== undefined ? ` ${written(r.condition!.value, fmt.decimal)}` : ''}`).join(' · ')
+    reqs.map((r) => `${opText(r.condition!.op, m)}${r.condition!.value !== undefined ? ` ${written(r.condition!.value, fmt.decimal)}` : ''}`).join(' · ')
   const cycleFilter = (col: string) =>
     setReqFilter((f) => {
       const next = { ...f }
@@ -715,6 +729,11 @@ export function ProductTable({
           <button type="button" className="chip toggle" aria-pressed={view.hideExcluded} onClick={() => saveView({ hideExcluded: !view.hideExcluded })}>
             {m.project.hideExcluded}
           </button>
+          {someBought && (
+            <button type="button" className="chip toggle" aria-pressed={hideBought} onClick={() => saveView({ hideBought: !hideBought })}>
+              {m.project.hideBought}
+            </button>
+          )}
           <button
             type="button"
             className="chip toggle advanced"

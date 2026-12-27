@@ -70,6 +70,25 @@ export interface PlannedRule {
   value: number | string
 }
 
+/**
+ * The requirements whose rule cannot be checked automatically when they are added, by index: it
+ * was not understood, or its field is neither in the comparison nor added along the way. For the preview, with
+ * the same decisions as adding them (src/db/repo.ts `addRequirementsWithRules`), in the same order.
+ */
+export function rulesByHand(
+  drafts: { label: string; condition: DraftCondition | null; rule?: string }[],
+  properties: Pick<PropertyDef, 'id' | 'name' | 'unit' | 'type'>[],
+): Set<number> {
+  const there = [...properties] as PropertyDef[]
+  const byHand = new Set<number>()
+  drafts.forEach((d, i) => {
+    const rule = planRule(d.label, d.condition, there)
+    if ((d.condition || d.rule) && !rule) byHand.add(i)
+    if (rule?.target.kind === 'newField') there.push({ id: `new-${i}`, name: rule.target.name, unit: rule.target.unit, type: 'number' } as PropertyDef)
+  })
+  return byHand
+}
+
 const PRICE = /^(preis|price|budget|kosten|cost|gesamtpreis|max preis)$/
 
 /**

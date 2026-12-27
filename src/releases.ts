@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.40.0',
+    notes: {
+      en: [
+        'Requirements can check whether a field is filled in, such as the set number.',
+        '“Hide bought” is a new quick filter, and the bar of bought products stays short.',
+        'The round + to add a product is on the desktop too, bottom right.',
+        '“Fill from Brickset” fills theme and subtheme even if your choice field does not offer them yet.',
+      ],
+      de: [
+        'Anforderungen können prüfen, ob ein Feld ausgefüllt ist, z. B. die Setnummer.',
+        '„Gekaufte ausblenden“ ist ein neuer Schnellfilter, und die Leiste mit Gekauftem bleibt kurz.',
+        'Das runde + für ein neues Produkt gibt es jetzt auch am Desktop, unten rechts.',
+        '„Von Brickset ergänzen“ füllt Themenwelt und Unterthema auch, wenn dein Auswahlfeld sie nicht kennt.',
+      ],
+    },
+  },
+  {
     version: '0.39.0',
     notes: {
       en: [

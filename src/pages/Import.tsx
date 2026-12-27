@@ -7,7 +7,7 @@ import { ImageError, loadImages, missingImages, type ImageErrorCode } from '../i
 import { insertBundle, uniqueProjectName } from '../db/repo'
 import { parseBackup, restoreMerge } from '../db/backup'
 import { PRIORITIES, PROPERTY_TYPES, type Priority, type PropertyType } from '../db/types'
-import { OP_SYMBOL } from '../domain/requirements'
+import { opText } from '../domain/requirements'
 import {
   analyzeGrids,
   buildBundles,
@@ -609,7 +609,7 @@ function SheetEditor({
                     <td className="small" style={{ whiteSpace: 'nowrap' }}>
                       {r.condition && (
                         <span className="pill pass">
-                          {r.condition.propertyName ?? m.field.price} {OP_SYMBOL[r.condition.op]}{' '}
+                          {r.condition.propertyName ?? m.field.price} {opText(r.condition.op, m)}{' '}
                           {r.condition.propertyName === null && typeof r.condition.value === 'number'
                             ? fmt.money(r.condition.value)
                             : written(r.condition.value, fmt.decimal)}

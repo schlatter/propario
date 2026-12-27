@@ -112,6 +112,8 @@ export interface DraftRequirement {
   description: string
   priority: Priority
   condition: DraftCondition | null
+  /** The rule as the table words it, also when no check could be made of it. */
+  rule?: string
 }
 
 export type SheetKind = 'products' | 'requirements' | 'skip'
@@ -611,6 +613,7 @@ function readRequirementRows(grid: Grid, draft: SheetDraft): DraftRequirement[] 
       description: get('description'),
       priority: priorityFor(get('priority')) ?? 'important',
       condition: rule ? parseRuleText(rule) : null,
+      ...(rule ? { rule } : {}),
     })
   }
   return out
@@ -618,6 +621,12 @@ function readRequirementRows(grid: Grid, draft: SheetDraft): DraftRequirement[] 
 
 /** Parses rules as written by the app's own Excel export: "Tiefe (cm) ≤ 40" or "Preis ≤ 500". */
 export function parseRuleText(rule: string): DraftCondition | null {
+  // First, as the ending is unmistakable and the field's name may hold any of the other signs.
+  const filled = rule.match(/^(.+)\s(?:ist ausgefüllt|is filled in|ist nicht leer|is not empty)$/i)
+  if (filled) {
+    const name = filled[1].trim()
+    return { propertyName: /^(preis|price)$/i.test(name) ? null : name, op: 'filled', value: '' }
+  }
   const has = rule.match(/^(.+?)\s(?:enthält|contains)\s(.+)$/i)
   if (has && !/[≤≥<>=≠]/.test(rule)) return { propertyName: has[1].trim(), op: 'contains', value: has[2].trim() }
   const m = rule.match(/^(.*?)(≤|<=|<|≥|>=|>|=|≠|!=)\s*(.+)$/)

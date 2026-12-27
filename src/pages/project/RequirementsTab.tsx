@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addProperty, addRequirement, deleteRequirement, reorder, updateProduct, updateProject, updateRequirement } from '../../db/repo'
 import { PRIORITIES, type Condition, type ConditionOp, type Priority, type Requirement } from '../../db/types'
 import { productName } from '../../domain/display'
-import { evaluate } from '../../domain/requirements'
+import { evaluate, needsValue } from '../../domain/requirements'
 import { fieldFromRequirement } from '../../import/normalize'
 import { parseNumber, parsePrice, written } from '../../domain/values'
 import { useI18n } from '../../i18n'
@@ -18,9 +18,11 @@ import { useRowDrag, type RowDrag } from '../../ui/useRowDrag'
 /** Target option that creates the field a requirement asks about. */
 const NEW_FIELD = '__new-field'
 
-const NUMERIC_OPS: ConditionOp[] = ['lte', 'lt', 'gte', 'gt', 'eq', 'neq']
-const TEXT_OPS: ConditionOp[] = ['contains', 'eq', 'neq']
-const BOOL_OPS: ConditionOp[] = ['isTrue', 'isFalse']
+const NUMERIC_OPS: ConditionOp[] = ['lte', 'lt', 'gte', 'gt', 'eq', 'neq', 'filled']
+const TEXT_OPS: ConditionOp[] = ['contains', 'eq', 'neq', 'filled']
+/** A link is there or not; comparing addresses helps nobody. */
+const LINK_OPS: ConditionOp[] = ['filled']
+const BOOL_OPS: ConditionOp[] = ['isTrue', 'isFalse', 'filled']
 
 export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; canEdit: boolean; onOpen: (id: string) => void }) {
   const { m } = useI18n()
@@ -148,7 +150,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
           <tbody ref={drag.body}>
             <tr className="group">
               <th colSpan={7} scope="colgroup">
-                {m.budget.title}
+                <span>{m.budget.title}</span>
               </th>
             </tr>
             <BudgetRow
@@ -175,7 +177,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
             {[...groups.entries()].map(([cat, list]) => [
               <tr className="group" key={`g-${cat}`}>
                 <th colSpan={7} scope="colgroup">
-                  {cat || m.requirements.general}
+                  <span>{cat || m.requirements.general}</span>
                 </th>
               </tr>,
               ...list.map((r) => <RequirementRow key={r.id} req={r} data={data} drag={drag} />),
@@ -301,7 +303,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
   const confirm = useConfirm()
   const set = (patch: Partial<Requirement>) => updateRequirement(req, patch)
   const c = req.condition
-  const ruleProps = data.properties.filter((p) => p.type !== 'url')
+  const ruleProps = data.properties
   const targetKey = c ? (c.target.kind === 'property' ? c.target.propertyId : c.target.kind) : ''
   const prop = c?.target.kind === 'property' ? data.propMap.get(c.target.propertyId) : undefined
   const ops = !c
@@ -310,14 +312,24 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
       ? NUMERIC_OPS
       : prop?.type === 'boolean'
         ? BOOL_OPS
-        : TEXT_OPS
+        : prop?.type === 'url'
+          ? LINK_OPS
+          : TEXT_OPS
   const named = (what: string) => `${what}: ${req.label}`
 
   const setTarget = (key: string) => {
     if (!key) return set({ condition: null })
     const target: Condition['target'] = key === 'price' || key === 'brand' ? { kind: key } : { kind: 'property', propertyId: key }
     const p = data.propMap.get(key)
-    const op: ConditionOp = p?.type === 'boolean' ? 'isTrue' : key === 'brand' || p?.type === 'text' || p?.type === 'select' ? 'contains' : 'lte'
+    // Every kind of field can be filled in: that check stays when only the field changes.
+    const op: ConditionOp =
+      c?.op === 'filled' || p?.type === 'url'
+        ? 'filled'
+        : p?.type === 'boolean'
+          ? 'isTrue'
+          : key === 'brand' || p?.type === 'text' || p?.type === 'select'
+            ? 'contains'
+            : 'lte'
     // A number is no brand and no date: the value stays only between checks of the same kind.
     const kind = (t: Condition['target']) => {
       const type = t.kind === 'property' ? data.propMap.get(t.propertyId)?.type : t.kind === 'price' ? 'number' : 'text'
@@ -331,7 +343,12 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
   const hasWanted = data.properties.some((p) => p.name.toLowerCase() === wanted.name.toLowerCase())
   const createField = async () => {
     const field = await addProperty(req.projectId, { name: wanted.name, type: 'number', unit: wanted.unit })
-    await set({ condition: { target: { kind: 'property', propertyId: field.id }, op: wanted.op ?? 'lte', value: wanted.value ?? '' } })
+    await set({
+      condition: {
+        target: { kind: 'property', propertyId: field.id },
+        ...(c?.op === 'filled' ? { op: c.op, value: '' } : { op: wanted.op ?? 'lte', value: wanted.value ?? '' }),
+      },
+    })
   }
 
   return (
@@ -369,7 +386,11 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
             <select
               className="cell-select"
               value={c.op}
-              onChange={(e) => set({ condition: { ...c, op: e.target.value as ConditionOp } })}
+              onChange={(e) => {
+                const op = e.target.value as ConditionOp
+                // "Is filled in" has no value: a leftover number would come back with the next choice.
+                return set({ condition: { ...c, op, value: op === 'filled' ? '' : c.value } })
+              }}
               aria-label={named(m.field.rule)}
             >
               {ops.map((o) => (
@@ -378,7 +399,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
                 </option>
               ))}
             </select>
-            {c.op !== 'isTrue' && c.op !== 'isFalse' && (
+            {needsValue(c.op) && (
               <CommitInput
                 className={`cell-input${ops === TEXT_OPS ? ' text' : ' num'}`}
                 placeholder={ops === TEXT_OPS ? m.requirements.ruleValue : undefined}
@@ -392,7 +413,9 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
                 }}
               />
             )}
-            {(c.target.kind === 'price' ? '€' : prop?.unit) && <span className="muted">{c.target.kind === 'price' ? '€' : prop?.unit}</span>}
+            {needsValue(c.op) && (c.target.kind === 'price' ? '€' : prop?.unit) && (
+              <span className="muted">{c.target.kind === 'price' ? '€' : prop?.unit}</span>
+            )}
             <button
               className="icon-btn sm"
               onClick={() => set({ condition: null })}

@@ -98,7 +98,7 @@ export function describePlan(p: Product, plan: FactPlan, properties: PropertyDef
   }
   for (const [id, v] of Object.entries(plan.patch.values ?? {})) {
     const prop = properties.find((x) => x.id === id)
-    if (prop) lines.push(`${prop.name}: ${formatValue(prop, v, m, fmt)}`)
+    if (prop) lines.push(`${prop.name}: ${formatValue(prop, v, m, fmt)}${plan.options[id] ? ` (${m.pageUpdate.newOption})` : ''}`)
   }
   for (const c of plan.create) lines.push(`${m.pageImport[c.dimension]}: ${fmt.number(c.value)} ${DIMENSION_UNIT[c.dimension]} (${m.pageUpdate.newField})`)
   const extras = Object.keys(plan.patch.extra ?? {}).filter((k) => !(k in (p.extra ?? {}))).length

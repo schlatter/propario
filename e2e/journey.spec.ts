@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { deflateSync } from 'node:zlib'
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
 
 /**
  * One story, told in order, through the real UI with real WebAuthn ceremonies (Chromium's
@@ -450,6 +450,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
         '| --- | --- | --- | --- |',
         '| Must | Carries at least 2 kg | Load capacity (kg) >= 2 | camera and lens |',
         '| Important | Short when packed | Packed length (cm) <= 35 | |',
+        '| Wish | Colour known | Colour is filled in | |',
         '',
         '| Link | Brand | Model | Price | Load capacity (kg) | Packed length (cm) |',
         '| --- | --- | --- | --- | --- | --- |',
@@ -459,10 +460,12 @@ test('Ada keeps a comparison with a product and its picture', async () => {
         'Which lens do you use most?',
       ].join('\n'),
     )
-  await expect(ai.getByText('Its answer has 2 products and 2 requirements in tables.')).toBeVisible()
+  await expect(ai.getByText('Its answer has 2 products and 3 requirements in tables.')).toBeVisible()
   await ai.getByRole('button', { name: 'Take its table' }).click()
-  await expect(page.getByRole('heading', { name: 'Requirements (2)' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Requirements (3)' })).toBeVisible()
   await expect(page.getByText('Load capacity (kg) ≥ 2')).toBeVisible()
+  // A rule about a field nobody has is not promised as an automatic check.
+  await expect(page.getByText('Colour is filled in – checked by hand')).toHaveCount(1)
   await accessible(page, 'preview with requirements')
   // Taking it reads each new product's page once, as for a pasted link.
   const pages: string[] = []
@@ -470,10 +473,10 @@ test('Ada keeps a comparison with a product and its picture', async () => {
     if (r.url().includes('/api/product-image?')) pages.push(decodeURIComponent(r.url()))
   }
   page.on('request', onPage)
-  await page.getByRole('button', { name: 'Add 2, update 0, 2 requirements' }).click()
+  await page.getByRole('button', { name: 'Add 2, update 0, 3 requirements' }).click()
   await expect.poll(() => pages.filter((u) => /grip-3|octo-2/.test(u)).length).toBe(2)
   page.off('request', onPage)
-  await expect(page.getByRole('tab', { name: /Requirements/ })).toContainText('2')
+  await expect(page.getByRole('tab', { name: /Requirements/ })).toContainText('3')
   await expect(page.getByRole('tab', { name: /Products/ })).toContainText('2')
   await expect(page.getByRole('tab', { name: /Fields/ })).toContainText('2')
   await page.getByRole('tab', { name: /Requirements/ }).click()
@@ -732,7 +735,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   // The same link again – in another spelling – makes no second entry; the existing one opens.
   const countRows = () => page.locator('table.grid tbody tr').count()
   const addLink = async (url: string) => {
-    await page.getByRole('button', { name: 'Add product' }).click()
+    await page.getByRole('button', { name: 'Add product' }).first().click()
     await page.getByPlaceholder(/shop link/).fill(url)
     await page.keyboard.press('Enter')
     await expect(page.locator('dialog.drawer')).toBeVisible()
@@ -860,7 +863,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
 
 test('Ada moves rows and decides by swiping', async () => {
   const { page } = ada
-  await page.getByRole('button', { name: 'Add product' }).click()
+  await page.getByRole('button', { name: 'Add product' }).first().click()
   await page.getByPlaceholder(/shop link/).fill('Borre')
   await page.keyboard.press('Enter')
   const names = () => page.locator('table.grid tbody .name-model').allTextContents()
@@ -935,7 +938,7 @@ test('Ada moves rows and decides by swiping', async () => {
   expect(Math.abs(add.y - ask.y)).toBeLessThan(2)
   expect(add.x + add.width).toBeLessThan(ask.x)
   expect(add.width).toBeGreaterThanOrEqual(44)
-  await page.getByRole('button', { name: 'Add product' }).click()
+  await page.getByRole('button', { name: 'Add product' }).first().click()
   await expect(page.getByPlaceholder(/shop link/)).toBeInViewport()
   expect((await page.locator('.quick-add-pop').boundingBox())!.y + 1).toBeLessThan(add.y)
   await page.keyboard.press('Escape')
@@ -1120,7 +1123,7 @@ test('Ada moves rows and decides by swiping', async () => {
   const decision = page.locator('.decision-bar .decision-name')
   await decision.evaluate((b) => (b.textContent = 'Vitrine mit drei Schubladen und zwei Glastüren aus massivem Kiefernholz'))
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  await expect(page.getByRole('button', { name: 'Add product' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Add product' }).first()).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Find and ask' })).toBeInViewport()
   await decision.click()
   await expect(page.locator('dialog.drawer')).toBeVisible()
@@ -1152,7 +1155,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await page.getByRole('button', { name: 'Price: —' }).click()
   await page.keyboard.type('300')
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Add product' }).click()
+  await page.getByRole('button', { name: 'Add product' }).first().click()
   await page.getByPlaceholder(/shop link/).fill('Cleo')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
@@ -1505,6 +1508,13 @@ test('several products bought in one comparison, one retired, all in the list of
   await expect(page.locator('table.grid tbody tr.is-bought .bought-tag').first()).toHaveText('Bought')
   await expect(page.locator('table.grid tbody tr:not(.is-bought)')).toContainText('Evo')
   await accessible(page, 'several bought')
+  // Bought ones can leave the table; the filter stays with the comparison.
+  await page.getByRole('button', { name: 'Hide bought' }).click()
+  await expect(page.locator('table.grid tbody tr')).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator('table.grid tbody tr')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Hide bought' }).click()
+  await expect(page.locator('table.grid tbody tr')).toHaveCount(3)
   // The start page names the newest and how many more.
   await page.goto('/')
   const card = page.locator('.card-pick').filter({ hasText: '1 more bought' })
@@ -1594,6 +1604,24 @@ test('several products bought in one comparison, one retired, all in the list of
   await expect(drawer).toBeVisible()
   await drawer.getByRole('button', { name: 'Close', exact: true }).click()
 
+  // With more than three the bar names the newest three and leads to all of them.
+  const sets = ['Brand,Model,Price,Purchase date', ...[1, 2, 3, 4, 5].map((n) => `Klotz,Set ${n},10,2026-10-0${n}`)].join('\n')
+  await page.goto('/import')
+  await page.locator('input[type=file]').setInputFiles({ name: 'Brick sets.csv', mimeType: 'text/csv', buffer: Buffer.from(sets) })
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('link', { name: /^Brick sets: 5 products/ }).click()
+  await expect(bought).toHaveCount(3)
+  await expect(bought.first()).toContainText('Set 5')
+  await accessible(page, 'many bought')
+  await page.getByRole('link', { name: 'All bought' }).click()
+  await expect(page.locator('table.bought-table tbody tr')).toHaveCount(5)
+  // The comparison's name stays in the browser, also when the page is loaded again.
+  expect(new URL(page.url()).search).toBe('')
+  await page.reload()
+  await expect(page.locator('table.bought-table tbody tr')).toHaveCount(5)
+  await go(page, 'Bought')
+  await expect(page.getByRole('searchbox')).toHaveValue('')
+
   // What you have, as a reference in the next comparison – a copy that is not bought twice.
   await page.goto('/import')
   await page.locator('input[type=file]').setInputFiles({ name: 'Travel.csv', mimeType: 'text/csv', buffer: Buffer.from('Brand,Model\nNordhaus,Mini\n') })
@@ -1668,7 +1696,7 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   const read: string[] = []
   let known = true
   let partsRead = false
-  await page.route('**/api/product-image?**', (route) => {
+  const answer = (route: Route) => {
     const target = new URL(route.request().url()).searchParams.get('url')!
     read.push(target)
     if (!target.startsWith('https://brickset.com/')) return route.fulfill({ status: 422, json: { error: 'blocked' } })
@@ -1683,9 +1711,10 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
       headers: { 'X-Product-Facts': Buffer.from(JSON.stringify(facts)).toString('base64url') },
       body: png(240, 160),
     })
-  })
+  }
+  await page.route('**/api/product-image?**', answer)
   const drawer = page.locator('dialog.drawer')
-  await page.getByRole('button', { name: 'Add product' }).click()
+  await page.getByRole('button', { name: 'Add product' }).first().click()
   await page.getByPlaceholder(/shop link/).fill('https://www.lego.com/de-de/product/old-harbour-mill-99123')
   await page.keyboard.press('Enter')
   await expect(drawer.getByLabel('Manufacturer part no.')).toHaveValue('99123')
@@ -1772,6 +1801,13 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   await page.getByLabel('Field: Original LEGO').selectOption({ label: 'Brand' })
   await page.getByLabel('Value: Original LEGO').fill('lego')
   await page.getByLabel('Value: Original LEGO').press('Enter')
+  // Or only whether a field has a value: nothing to type.
+  await page.getByPlaceholder('e.g. Maximum depth').fill('Price known')
+  await page.getByRole('button', { name: 'Add requirement' }).click()
+  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByLabel('Field: Price known').selectOption({ label: 'Price' })
+  await page.getByLabel('Rule: Price known').selectOption({ label: 'is filled in' })
+  await expect(page.getByLabel('Value: Price known')).toHaveCount(0)
 
   await page.getByRole('tab', { name: /Products/ }).click()
   await page.getByRole('button', { name: 'Old Harbour Mill', exact: true }).click()
@@ -1781,6 +1817,7 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   await drawer.getByLabel('Price', { exact: true }).press('Enter')
   await expect(perPiece).toContainText('10 ct')
   await expect(drawer.getByRole('button', { name: /^Original LEGO: Met/i })).toBeVisible()
+  await expect(drawer.getByRole('button', { name: /^Price known: Met/i })).toBeVisible()
   // An entered value wins; cleared, the calculation is back.
   const enter = async (v: string) => {
     await perPiece.getByRole('button').click()
@@ -1793,7 +1830,27 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   await enter('')
   await expect(perPiece).toContainText('= 10 ct')
   await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+
+  // A choice field takes a subtheme it does not offer yet as a new choice, said before.
   await page.getByRole('tab', { name: /Fields/ }).click()
+  const subtheme = page.getByRole('row', { name: /Subtheme/ })
+  await subtheme.locator('select').first().selectOption('select')
+  const choices = subtheme.getByLabel(/^Choices/)
+  await choices.fill('Mills')
+  await choices.press('Enter')
+  known = true
+  facts.specs.push({ name: 'Subtheme', value: 'Harbour', table: true })
+  await page.route('**/api/product-image?**', answer)
+  await page.getByRole('tab', { name: /Products/ }).click()
+  await page.getByRole('button', { name: 'Old Harbour Mill', exact: true }).click()
+  await fill()
+  await expect(ask).toContainText('Subtheme: Harbour (new choice)')
+  await ask.getByRole('button', { name: 'Take it' }).click()
+  await expect(drawer.locator('.fact').filter({ hasText: 'Subtheme' })).toContainText('Harbour')
+  await page.unroute('**/api/product-image?**')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('tab', { name: /Fields/ }).click()
+  await expect(choices).toHaveValue('Mills; Harbour')
 
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
@@ -1902,6 +1959,14 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   const thumb = g.locator('.thumb img').first()
   await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await expect(g.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
+  // A viewer has no button that adds, and hides excluded products only for herself.
+  await expect(g.getByRole('button', { name: 'Add product' })).toHaveCount(0)
+  const hide = g.getByRole('button', { name: 'Hide excluded' })
+  if (!(await hide.isVisible())) await g.locator('.filter-toggle').click()
+  const was = await hide.getAttribute('aria-pressed')
+  await hide.click()
+  await expect(hide).toHaveAttribute('aria-pressed', was === 'true' ? 'false' : 'true')
+  await expect(g.getByText(/read only|could not be saved/i)).toHaveCount(0)
   // Viewing includes judging for oneself: Grace swipes, and her verdict is kept by the server.
   await g.locator('.topbar-actions').getByRole('link', { name: 'Swipe' }).click()
   await expect(g.locator('.swipe-count')).toHaveText(/^0\//)

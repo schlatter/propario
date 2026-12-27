@@ -3,13 +3,14 @@ import { makeProduct, makeProperty, makeRequirement } from '../src/db/factories'
 import { calculate, isCalculated, startFormula, withCalculated } from '../src/domain/formula'
 import { makeLegoFields } from '../src/domain/lego'
 import { planFacts } from '../src/domain/page-import'
-import { evaluate } from '../src/domain/requirements'
+import { evaluate, summarize } from '../src/domain/requirements'
 import { asMoved } from '../src/domain/move'
 import { checkFields } from '../src/shared/records'
 import { remapBundle } from '../src/db/repo'
 import { makeProject } from '../src/db/factories'
 import { bundleToWorkbook } from '../src/export/xlsx'
 import { parseRuleText } from '../src/import/excel'
+import type { ConditionTarget, Priority } from '../src/db/types'
 import { planRule } from '../src/domain/start'
 import { planMerge } from '../src/import/merge'
 import { textToGrids } from '../src/import/table-text'
@@ -190,5 +191,55 @@ describe('a check of the brand', () => {
     expect(back).toEqual({ propertyName: 'Brand', op: 'contains', value: 'LEGO' })
     expect(planRule('Original', back, [])).toEqual({ target: { kind: 'brand' }, op: 'contains', value: 'LEGO' })
     expect(planRule('Original', parseRuleText('Hersteller / Marke enthält LEGO'), [])?.target).toEqual({ kind: 'brand' })
+  })
+})
+
+describe('a check that something is filled in', () => {
+  const field = makeProperty('p', { name: 'Set number', type: 'text' })
+  const props = new Map([[field.id, field]])
+  const rule = (target: ConditionTarget, priority: Priority = 'must') => makeRequirement('p', { priority, condition: { target, op: 'filled', value: '' } })
+  const own = { kind: 'property', propertyId: field.id } as const
+  const check = (v: string | number | boolean | null, r = rule(own)) => evaluate(r, makeProduct('p', { values: { [field.id]: v } }), props)
+  it('is met by any value, also 0 and no, and not met while empty', () => {
+    for (const v of ['76430', 0, false]) expect(check(v)).toBe('pass')
+    for (const v of ['', '  ', null]) expect(check(v)).toBe('fail')
+    expect(evaluate(rule(own), makeProduct('p', {}), props)).toBe('fail')
+  })
+  it('works for the price and the brand, the other way round for an exclusion, and by hand', () => {
+    const p = makeProduct('p', { price: 0, brand: ' ' })
+    expect(evaluate(rule({ kind: 'price' }), p, props)).toBe('pass')
+    expect(evaluate(rule({ kind: 'price' }), makeProduct('p', {}), props)).toBe('fail')
+    expect(evaluate(rule({ kind: 'brand' }), p, props)).toBe('fail')
+    expect(check('', rule(own, 'exclusion'))).toBe('pass')
+    expect(check('x', rule(own, 'exclusion'))).toBe('fail')
+    const r = rule(own)
+    expect(evaluate(r, makeProduct('p', { checks: { [r.id]: 'pass' } }), props)).toBe('pass')
+  })
+  it('counts a price known only as a note', () => {
+    expect(evaluate(rule({ kind: 'price' }), makeProduct('p', { priceNote: '830 – 900 €' }), props)).toBe('pass')
+  })
+  it('leaves a product with an empty must field in the running, unless someone says it fails', () => {
+    const r = rule(own)
+    const s = summarize([r], makeProduct('p', {}), props)
+    expect([s.fail, s.blocked, s.qualified]).toEqual([1, false, false])
+    expect(summarize([r], makeProduct('p', { checks: { [r.id]: 'fail' } }), props).blocked).toBe(true)
+    expect(summarize([rule(own, 'exclusion')], makeProduct('p', { values: { [field.id]: 'x' } }), props).blocked).toBe(true)
+  })
+  it('keeps field names that hold other signs or words of a rule', () => {
+    for (const name of ['Box contains charger', 'Load > 5 kg'])
+      expect(parseRuleText(`${name} is filled in`)).toEqual({ propertyName: name, op: 'filled', value: '' })
+  })
+  it('says nothing about a field that is gone', () => {
+    expect(evaluate(rule(own), makeProduct('p', {}), new Map())).toBe('unknown')
+  })
+  it('comes back from an export, in both languages', () => {
+    for (const m of [en, de]) {
+      for (const target of [own, { kind: 'price' }, { kind: 'brand' }] as ConditionTarget[]) {
+        const wb = bundleToWorkbook({ project: makeProject(), properties: [field], products: [], requirements: [rule(target)] }, m)
+        const text = XLSX.utils.sheet_to_json<string[]>(wb.Sheets[wb.SheetNames[1]], { header: 1 })[1][4]
+        const back = planRule('x', parseRuleText(text), [field])
+        expect(back).toEqual({ target: target.kind === 'property' ? { kind: 'field', id: field.id } : target, op: 'filled', value: '' })
+      }
+    }
   })
 })

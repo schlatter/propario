@@ -6,6 +6,23 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.40.0 — 2026-12-27
+
+- **Requirements can check whether a field is filled in,** for every kind of field, the price and the
+  brand: _Set number is filled in_ is met once there is a value and not met while it is empty.
+- **Quick filter _Hide bought_** for comparisons that keep growing, such as a LEGO collection. It is kept
+  with the comparison.
+- **The bar of what was bought stays short:** it names the last three and links to all of them.
+- **The round + to add a product is on the desktop too,** bottom right next to _Find and ask_, however
+  long the table is.
+- **Fixed: _Fill from Brickset_ fills a theme or subtheme that is a choice field.** A theme the field did
+  not offer was left out without a word; it is now added as a new choice, shown before it is taken.
+- **Fixed: on a phone a requirement and its whole automatic check are visible together.**
+- **Fixed: the preview of a pasted table says when a rule cannot be checked automatically,** for example
+  because the comparison has no such field.
+- **Fixed: people who only view a comparison can filter, sort and arrange its table** for themselves;
+  the server refused it before.
+
 ## 0.39.0 — 2026-12-27
 
 - **Fields that calculate themselves:** a number field can be worked out from the price and other number

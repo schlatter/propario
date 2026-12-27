@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react'
 import { addRequirement } from '../../db/repo'
 import type { ConditionTarget } from '../../db/types'
-import { OP_SYMBOL } from '../../domain/requirements'
+import { opText } from '../../domain/requirements'
 import { leanText, rowName, taste, wishFrom, type Lean, type TasteRow } from '../../domain/taste'
 import { formatValue } from '../../domain/display'
 import { useI18n } from '../../i18n'
@@ -31,8 +31,8 @@ export function TasteSection({ data, canEdit }: { data: ProjectData; canEdit: bo
   if (!t.rows.length) return null
   const several = t.people.length > 1
   const name = (id: string) => (id === me.id ? m.taste.you : (users.get(id) ?? '?'))
-  /** Fields a requirement already checks: their lean is not offered as a wish again. */
-  const checked = new Set(data.rules.flatMap((r) => (r.condition ? [targetKey(r.condition.target)] : [])))
+  /** Fields whose value a requirement already checks: their lean is not offered as a wish again. */
+  const checked = new Set(data.rules.flatMap((r) => (r.condition && r.condition.op !== 'filled' ? [targetKey(r.condition.target)] : [])))
 
   const addWish = async (row: TasteRow) => {
     const w = row.together && wishFrom(row.together, row.prop)
@@ -44,7 +44,7 @@ export function TasteSection({ data, canEdit }: { data: ProjectData; canEdit: bo
         ? `${field}: ${shown(w.op === 'isTrue')}`
         : w.op === 'eq'
           ? `${field}: ${shown(w.value!)}`
-          : `${field} ${OP_SYMBOL[w.op]} ${shown(w.value!)}`
+          : `${field} ${opText(w.op, m)} ${shown(w.value!)}`
     setAdding(row.key)
     try {
       await addRequirement(data.project.id, { label, priority: 'wish', condition: { target: row.target, op: w.op, value: w.value } })

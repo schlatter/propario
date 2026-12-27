@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { db } from '../db/db'
 import { downloadBlob, fileStamp, safeFileName } from '../db/backup'
 import type { Product, Project } from '../db/types'
@@ -30,7 +30,10 @@ const FORMATS: ExportFormat[] = ['xlsx', 'ods', 'csv']
  */
 export function BoughtPage() {
   const { m } = useI18n()
+  // A comparison's bar links here with its own name as the search, after the # so that no server sees it.
+  const { hash } = useLocation()
   const [query, setQuery] = useState('')
+  useEffect(() => setQuery(new URLSearchParams(hash.slice(1)).get('q') ?? ''), [hash])
   const [retired, setRetired] = useState(false)
   const data = useLiveQuery(async () => {
     const [products, projects] = await Promise.all([db.products.filter((p) => p.purchase.status !== 'none').toArray(), db.projects.toArray()])

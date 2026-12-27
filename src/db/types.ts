@@ -35,7 +35,7 @@ export type PurchaseStatus = 'none' | 'ordered' | 'purchased'
 export type Priority = 'must' | 'important' | 'wish' | 'bonus' | 'exclusion' | 'avoid' | 'info'
 export const PRIORITIES: Priority[] = ['must', 'important', 'wish', 'bonus', 'exclusion', 'avoid', 'info']
 
-export const CONDITION_OPS = ['lte', 'lt', 'gte', 'gt', 'eq', 'neq', 'contains', 'isTrue', 'isFalse'] as const
+export const CONDITION_OPS = ['lte', 'lt', 'gte', 'gt', 'eq', 'neq', 'contains', 'isTrue', 'isFalse', 'filled'] as const
 export type ConditionOp = (typeof CONDITION_OPS)[number]
 
 /** Target of a requirement condition: a custom property id or a built-in field. */
@@ -54,6 +54,8 @@ export interface TableView {
   columnOrder?: string[]
   sort?: { column: string; dir: 'asc' | 'desc' }
   hideExcluded: boolean
+  /** Absent in records from before 0.40. */
+  hideBought?: boolean
 }
 
 export interface Project {

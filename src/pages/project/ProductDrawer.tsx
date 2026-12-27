@@ -4,7 +4,7 @@ import { EXCLUSION_CATEGORIES, STATUSES, type ExclusionCategory, type Product, t
 import { displayName } from '../../domain/display'
 import { setNumber } from '../../domain/lego'
 import { lookupLinks } from '../../domain/lookup'
-import { evaluate, isComplete, OP_SYMBOL } from '../../domain/requirements'
+import { evaluate, isComplete, opText } from '../../domain/requirements'
 import { daysSince, hostOf, normalizeUrl, parsePrice, safeHref, STALE_DAYS, todayIso, written } from '../../domain/values'
 import { isValidGtin, normalizeGtin } from '../../shared/product-facts.ts'
 import { useSettings } from '../../hooks'
@@ -506,7 +506,7 @@ function DrawerContent({
                       {r.condition && isComplete(r.condition) && (
                         <span className="muted small">
                           {' '}
-                          · {r.condition.target.kind === 'property' ? prop?.name : m.field[r.condition.target.kind]} {OP_SYMBOL[r.condition.op]}{' '}
+                          · {r.condition.target.kind === 'property' ? prop?.name : m.field[r.condition.target.kind]} {opText(r.condition.op, m)}{' '}
                           {written(r.condition.value, fmt.decimal) ?? ''}
                         </span>
                       )}

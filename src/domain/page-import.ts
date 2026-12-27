@@ -165,9 +165,14 @@ export interface FactPlan {
   patch: Partial<Product>
   /** Fields to create, each with the value for this product. */
   create: { dimension: Dimension; value: number }[]
+  /** Choices to add to choice fields (by field id), for values they do not offer yet. */
+  options: Record<string, string>
   /** What was taken, for telling the person: product field keys and field names. */
   filled: string[]
 }
+
+/** LEGO fields whose values are names worth a new choice; a count or a price in ranges is not. */
+const NAMED_CHOICES = new Set(['theme', 'subtheme', 'released', 'ages'])
 
 const empty = (v: PropertyValue | undefined) => v === undefined || v === null || v === ''
 
@@ -189,8 +194,10 @@ function withoutBrand(name: string, brand: string): string {
 /**
  * `refreshPrice`: on an explicit update the shop's current price replaces an older one – prices
  * change, and keeping them current is what updating is for. Everything else stays as entered.
+ * `newOptions`: the facts are a set database's, so a theme a LEGO choice field does not offer yet
+ * becomes a new choice instead of being left out. Never for a shop page: its words would pile up there.
  */
-export function planFacts(p: Product, facts: ProductFacts, properties: PropertyDef[], opts: { refreshPrice?: boolean } = {}): FactPlan {
+export function planFacts(p: Product, facts: ProductFacts, properties: PropertyDef[], opts: { refreshPrice?: boolean; newOptions?: boolean } = {}): FactPlan {
   const patch: Partial<Product> = {}
   const filled: string[] = []
   const take = <K extends keyof Product>(key: K, value: Product[K] | undefined) => {
@@ -246,6 +253,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   const contradicted = new Set([...stated].filter(([, vs]) => vs.some((v) => Math.abs(v - vs[0]) > Math.max(0.5, vs[0] * 0.02))).map(([d]) => d))
 
   const values: Record<string, PropertyValue> = {}
+  const options: Record<string, string> = {}
   /** Still to fill; a calculated field fills itself. */
   const waits = (prop: PropertyDef) => !prop.formula && empty(p.values?.[prop.id])
   const done = new Set<string>() // meanings already served, first line wins
@@ -271,7 +279,12 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
     if (DIMENSIONS.includes(key as Dimension) && !((quantity(s, decimal)?.n ?? 0) > 0)) continue
     const prop = properties.find((x) => meaningOf(x.name) === key)
     if (prop) {
-      const v = waits(prop) ? valueFor(lego ? { ...prop, unit: legoUnit(key, prop.unit, s.unit) } : prop, s, decimal) : null
+      let v = waits(prop) ? valueFor(lego ? { ...prop, unit: legoUnit(key, prop.unit, s.unit) } : prop, s, decimal) : null
+      if (v === null && waits(prop) && prop.type === 'select' && opts.newOptions && lego && NAMED_CHOICES.has(key)) {
+        // A ";" would split the choice in two when the field's list is next edited.
+        v = s.value.includes(';') ? null : s.value.trim() || null
+        if (v !== null) options[prop.id] = v
+      }
       // A size or weight that cannot be read leaves the field to a later line ("1,2 Zentner", then
       // "1.2 kg"); differing ones were dropped above. For anything else the first line decides.
       if (v === null && waits(prop) && DIMENSIONS.includes(key as Dimension)) continue
@@ -312,8 +325,11 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   }
   if (Object.keys(values).length) patch.values = values
   if (Object.keys(extra).length) patch.extra = { ...(p.extra ?? {}), ...extra }
-  return { patch, create: [...created].map(([dimension, value]) => ({ dimension, value })), filled }
+  return { patch, create: [...created].map(([dimension, value]) => ({ dimension, value })), options, filled }
 }
+
+/** A choice whatever its case and spacing. */
+const plain = (choice: string) => choice.toLowerCase().replace(/\s+/g, ' ').trim()
 
 /** A spec's value for a field, or null when it does not fit without guessing. */
 function valueFor(prop: PropertyDef, s: Spec, decimal: Decimal): PropertyValue {
@@ -324,7 +340,7 @@ function valueFor(prop: PropertyDef, s: Spec, decimal: Decimal): PropertyValue {
     if (!q.unit) return null
     return convert(q.n, q.unit, prop.unit)
   }
-  if (prop.type === 'select') return prop.options.find((o) => o.toLowerCase() === s.value.toLowerCase()) ?? null
+  if (prop.type === 'select') return prop.options.find((o) => plain(o) === plain(s.value)) ?? null
   const c = coerceValue(prop.type, s.unit ? `${s.value} ${s.unit}` : s.value, s.exact ? '.' : decimal)
   return c.ok ? c.value : null
 }

@@ -75,7 +75,8 @@ Rules:
 - **Amber is rare.** At most a few amber marks per screen; amber text uses `--accent-text`,
   text on amber uses `--accent-ink`.
 - **Green, red and grey mean met, not met, unknown.** Green also marks what was bought, with its word. Red also marks a thumb down: both speak
-  against a product. Missing data is grey, never red. A thumb up is petrol, neutral grey; a
+  against a product. Missing data is grey, never red, unless a requirement asks
+  for the field to be filled in. A thumb up is petrol, neutral grey; a
   favourite is a petrol star.
 - **Contrast:** text at least 4.5 : 1, icons and lines that carry meaning at least 3 : 1, in
   both themes. Check new colour pairs before using them.
@@ -128,7 +129,8 @@ Every page has the same frame; a new page fills it instead of inventing its own.
   with the rest (export included). Nothing above the title, no intro paragraph below it.
 - Then the toolbar in one row: search, filter, sort, view. Then the data.
 - Bottom right, floating, the AI button where one's own AI can help with this page's data
-  (`find-ask`). It is optional: the page works without it.
+  (`find-ask`). It is optional: the page works without it. Left of it, in a comparison's table, a
+  round plus button adds a product: the one action repeated there, because long tables scroll its own away.
 - Many things of one kind are a **table**: one row each, dense, so a phone shows a dozen. Cards
   only where the picture decides, and then compact, two side by side on a phone. Where both make
   sense, a view switch next to the sort, cards first.
