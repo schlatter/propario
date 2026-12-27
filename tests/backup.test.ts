@@ -328,15 +328,26 @@ describe('working together', () => {
 
 /** Pictures of this server: `gone` answer 404, `broken` 500, `page` a sign-in page; `full` and `cutShort` are uploads. */
 function pictureServer(
-  state: { gone?: string[]; broken?: string[]; page?: string[]; empty?: string[]; full?: boolean; cutShort?: boolean; answer?: object } = {},
+  state: {
+    gone?: string[]
+    broken?: string[]
+    page?: string[]
+    empty?: string[]
+    proxy?: string[]
+    full?: boolean
+    busy?: number
+    cutShort?: boolean
+    answer?: object
+  } = {},
 ) {
   vi.stubGlobal('fetch', async (url: string, init?: { method?: string }) => {
     if (init?.method === 'POST')
-      return state.full
-        ? Response.json({ error: 'too-many-requests' }, { status: 429 })
+      return state.full || (state.busy ?? 0) > 0
+        ? Response.json({ error: 'x' }, { status: state.full ? 507 : (state.busy!--, 429) })
         : Response.json(state.answer ?? (state.cutShort ? {} : { path: `/api/images/${newId()}` }))
     if (state.page?.includes(url)) return new Response('<title>Sign in</title>', { headers: { 'content-type': 'text/html' } })
     if (state.empty?.includes(url)) return new Response(new Uint8Array(), { headers: { 'content-type': 'image/jpeg' } })
+    if (state.proxy?.includes(url)) return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } })
     if (state.gone?.includes(url)) return Response.json({ error: 'not-found' }, { status: 404 })
     if (state.broken?.includes(url)) return Response.json({ error: 'internal' }, { status: 500 })
     return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { 'content-type': 'image/jpeg' } })
@@ -440,6 +451,9 @@ describe('a restore loses nothing', () => {
     const state = pictureServer()
     const { products, lost } = await rehostImages([{ ...product, image: path(), images: Array.from({ length: 9 }, path) }], product.projectId)
     expect([products[0].images!.length, lost]).toEqual([8, 1])
+    state.busy = 3
+    expect((await rehostImages([{ ...product, image: path(), images: [path()] }], product.projectId, 1)).lost).toBe(0)
+    expect(state.busy).toBe(0)
     state.cutShort = true
     expect((await rehostImages([{ ...product, image: path(), images: [] }], product.projectId)).lost).toBe(1)
     state.answer = { path: [path()] }
@@ -458,6 +472,12 @@ describe('a restore loses nothing', () => {
     expect((await db.products.get(product.id))!.image).toBe(image)
   })
 
+  it('an empty file replaces nothing', async () => {
+    const file = { ...(await two()), projects: [], products: [], properties: [], requirements: [] }
+    expect(await restoreReplace(file)).toMatchObject({ added: [], oldKept: true })
+    expect((await onServer()).names).toEqual(['Lampe', 'Sideboard'])
+  })
+
   it('adds all of a file or none of it', async () => {
     const file = await two()
     file.products[1].comments = 'a'.repeat(60_000)
@@ -467,12 +487,12 @@ describe('a restore loses nothing', () => {
 
   it('never saves an error answer as a picture, and counts the ones that could not be read', async () => {
     const { product } = await seed()
-    const [good, gone, broken, page, empty] = Array.from({ length: 5 }, () => `/api/images/${newId()}`)
-    pictureServer({ gone: [gone], broken: [broken], page: [page], empty: [empty] })
-    await updateProduct(product, { image: good, images: [gone, broken, page, empty] })
+    const [good, gone, broken, page, empty, proxy] = Array.from({ length: 6 }, () => `/api/images/${newId()}`)
+    pictureServer({ gone: [gone], broken: [broken], page: [page], empty: [empty], proxy: [proxy] })
+    await updateProduct(product, { image: good, images: [gone, broken, page, empty, proxy] })
     const [saved] = (await exportAll()).products
     expect(saved.image).toMatch(/^data:image\/jpeg;base64,/)
-    expect(saved.images).toEqual([broken, page, empty])
-    expect(unreadPictures([saved])).toBe(3)
+    expect(saved.images).toEqual([broken, page, empty, proxy])
+    expect(unreadPictures([saved])).toBe(4)
   })
 })

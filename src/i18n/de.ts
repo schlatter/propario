@@ -1234,7 +1234,7 @@ export const de: Messages = {
     failed: 'Es wurde nichts wiederhergestellt. Deine Vergleiche sind unverändert.',
     failedLeftover: 'Fehlgeschlagen. Deine Vergleiche sind unverändert; eine unvollständige Kopie kannst du löschen.',
     lostPictures: (n: number) => `Bilder, die nicht wiederhergestellt werden konnten: ${n}.`,
-    oldKept: 'Bisherige Vergleiche sind eventuell noch da; prüfe sie und lösche sie dann selbst.',
+    oldKept: 'Bisherige Vergleiche sind eventuell noch da, samt allem, was den neuen fehlt; prüfe sie, bevor du sie löschst.',
     unreadPictures: (n: number) => `Die Datei ist unvollständig. Bilder, die nicht gelesen werden konnten: ${n}. Bitte versuche es noch einmal.`,
     working: 'Wird bearbeitet …',
     legacyTitle: 'Vergleiche aus diesem Browser',

@@ -6,7 +6,7 @@
 import { factsFromUrl } from './domain/url-facts'
 import { DEMO_PICTURE, isDemo } from './demo'
 import { DEMO_ONLY } from './site'
-import { api } from './api'
+import { api, ApiError } from './api'
 import { takeFacts, updateProduct } from './db/repo'
 import type { Corner, Crop, Drawing, PictureView, Product, ShapePart } from './db/types'
 import { bricksetPartsUrl, readableFacts } from './domain/lego'
@@ -569,12 +569,22 @@ export async function dataUrlToBlob(url: string): Promise<Blob> {
  * other comparisons (duplicates) are uploaded; anything unreadable is dropped, never the product,
  * and counted in `lost`.
  */
-export async function rehostImages(products: Product[], projectId: string): Promise<{ products: Product[]; lost: number }> {
+export async function rehostImages(products: Product[], projectId: string, wait = 30_000): Promise<{ products: Product[]; lost: number }> {
   let lost = 0
+  // The server takes a number of pictures per ten minutes: a large backup waits for its turn.
+  const upload = async (blob: Blob): Promise<string> => {
+    for (let tries = 25; ; tries--)
+      try {
+        return await uploadImage(projectId, blob)
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 429) || !tries) throw e
+        await new Promise((resolve) => setTimeout(resolve, wait))
+      }
+  }
   const rehost = async (src: string | undefined): Promise<string> => {
     try {
-      if (src?.startsWith('data:image/')) return await uploadImage(projectId, await shrinkImage(await dataUrlToBlob(src), FURTHER_MAX_SIDE))
-      if (src && IMAGE_PATH.test(src)) return await uploadImage(projectId, await pictureAt(src))
+      if (src?.startsWith('data:image/')) return await upload(await shrinkImage(await dataUrlToBlob(src), FURTHER_MAX_SIDE))
+      if (src && IMAGE_PATH.test(src)) return await upload(await pictureAt(src))
     } catch {
       /* dropped, never the product */
     }
@@ -608,8 +618,12 @@ export async function rehostImages(products: Product[], projectId: string): Prom
 
 /** A picture of this server; an error answer is never taken for one. */
 async function pictureAt(path: string): Promise<Blob> {
-  const res = await fetch(path)
-  if (!res.ok) throw new ImageError(res.status === 404 ? 'not-found' : 'failed')
+  const res = await fetch(path, { signal: AbortSignal.timeout(60_000) })
+  if (!res.ok) {
+    // Only this server knows that it has no such picture; a proxy says 404 while the server restarts, too.
+    const { error } = (await res.json().catch(() => ({}))) as { error?: string }
+    throw new ImageError(res.status === 404 && error === 'not-found' ? 'not-found' : 'failed')
+  }
   const blob = await res.blob()
   if (!blob.size || !/^image\/(webp|jpeg|png)$/.test(blob.type)) throw new ImageError('failed') // such as a proxy's sign-in page
   return blob

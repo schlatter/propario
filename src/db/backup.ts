@@ -118,8 +118,9 @@ async function addAll(file: BackupFile, nameFor: (name: string) => string | Prom
   } catch (e) {
     let leftover = false
     for (const id of tried)
-      await deleteProject(id).catch((x: { status?: number }) => {
-        if (x.status !== 404) leftover = true // 404: it is not there, as it should be
+      await deleteProject(id).catch((x: { status?: number; code?: string }) => {
+        // 'http-404' is not from our server but, for example, from a proxy (src/api.ts).
+        if (x.status !== 404 || x.code === 'http-404') leftover = true // 404: it is not there, as it should be
       })
     throw new RestoreError(e, leftover)
   }
@@ -135,7 +136,9 @@ export async function restoreReplace(file: BackupFile): Promise<Restored & { old
   const old = Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))
   const restored = await addAll(file, (name) => name)
   const known = new Set(file.projects.map((p) => p.id))
-  const complete = !restored.lostPictures && [...file.products, ...file.properties, ...file.requirements].every((r) => known.has(r.projectId))
+  // An empty file replaces nothing.
+  const complete =
+    restored.added.length > 0 && !restored.lostPictures && [...file.products, ...file.properties, ...file.requirements].every((r) => known.has(r.projectId))
   const gone =
     complete &&
     (await deleteProjects(old).then(
