@@ -46,6 +46,7 @@ denylist=private/denylist.txt
 terms=
 if [ -e "$denylist" ]; then # present but unreadable: grep fails and so does the check
 	terms=$(grep -v -E '^\s*(#|$)' "$denylist") || [ $? -eq 1 ] # 1: only comments
+	terms=$(sed 's/[[:space:]]*$//' <<<"$terms") # a Windows line ending or a space would never match
 fi
 
 # grep that fails closed: 0 = match, 1 = no match, anything else stops the script. Never call it

@@ -32,7 +32,8 @@ What Propario wants to be, and how it looks and speaks: [docs/brand.md](docs/bra
 ## How we work
 
 The [board](https://github.com/users/schlatter/projects/1) shows what is planned, in progress and
-done. Every change has an issue there, small ones too; only a typo or a release goes without.
+done. Every change has an issue there; only a typo or a release goes without. A suspected
+vulnerability never becomes an issue: [report it privately](SECURITY.md).
 
 | Column      | Means                                      | How an issue gets there                     |
 | ----------- | ------------------------------------------ | ------------------------------------------- |
@@ -45,8 +46,8 @@ done. Every change has an issue there, small ones too; only a typo or a release 
 
 - **Joining in:** start with a [good first issue](https://github.com/schlatter/propario/contribute):
   small, with where to look and when it is done. `help wanted` is larger. Comment on the issue and
-  it is yours; if nothing happens for two weeks, it is free again. Small fixes may come straight
-  as a pull request.
+  it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
+  come straight as a pull request; the maintainer adds the issue.
 - **An idea of your own:** open an issue first and describe the problem. That saves you work if it
   does not fit. `design first` means: drafts or a decision come before the code.
 - **What does not fit:** accounts with e-mail or password, tracking, third-party scripts, a switch

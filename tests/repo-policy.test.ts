@@ -95,6 +95,13 @@ describe('a text for GitHub (--text)', () => {
     expect(run.stderr).not.toMatch(/quill\b/i)
   })
 
+  it('finds a term whose line in the denylist ends in a space or a Windows line ending', () => {
+    writeFileSync(join(repo, 'private', 'denylist.txt'), 'Quill\r\nTeststr. \r\n')
+    expect(text('Asked by Quill.\n').ok).toBe(false)
+    expect(text('Near the Teststr. 5\n').ok).toBe(false)
+    expect(text('Fine.\n').ok).toBe(true)
+  })
+
   it('fails when nothing would be checked: no file, no text, no denylist', () => {
     expect(policy('--text').ok).toBe(false)
     expect(policy('--text', 'missing.md').ok).toBe(false)

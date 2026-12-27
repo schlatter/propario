@@ -68,7 +68,8 @@ by it.
 
 ## Work starts from an issue
 
-"How we work" in `CONTRIBUTING.md` explains the board. For work the person ordered, agents keep it:
+"How we work" in `CONTRIBUTING.md` explains the board. For work the maintainer ordered, agents keep
+it (without rights here, comment on the issue instead of steps 1 and 2):
 
 1. Search open and closed issues. If there is none, open one with _Problem_, _What we want_ and
    _Done when_; one issue per change.

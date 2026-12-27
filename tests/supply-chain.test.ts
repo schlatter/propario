@@ -35,7 +35,10 @@ describe('supply chain', () => {
     const ci = read('.github/workflows/ci.yml')
     expect(ci).toMatch(/npm audit --omit=dev --audit-level=high/)
     expect(ci).toMatch(/npm audit signatures/)
-    expect(ci).toMatch(/dependency-review-action@[\s\S]*fail-on-severity: high\s+fail-on-scopes: runtime, development/)
+    // Exactly these lines: no other condition, no warn-only.
+    expect(ci).toMatch(
+      /dependency-review-action@.*\n +if: github\.event_name == 'pull_request'\n +with:\n +fail-on-severity: high\n +fail-on-scopes: runtime, development\n +- /,
+    )
     expect(ci).toMatch(/gitleaks\/gitleaks-action@/)
     expect(ci).toMatch(/scripts\/check-repo-policy.sh --tree/)
     // CI runs code from pull requests: it may only read.

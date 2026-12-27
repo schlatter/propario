@@ -6,9 +6,8 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
 const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8')
-const script = read('.github/workflows/issue.yml')
-  .split(/^ +run: \|\n/m)[1]
-  .replace(/^ {10}/gm, '')
+const workflow = read('.github/workflows/issue.yml')
+const script = workflow.split(/^ +run: \|\n/m)[1].replace(/^ {10}/gm, '')
 const passes = (body: string) => spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, BODY: body } }).status === 0
 
 it.each(['Why.\r\n\r\nFixes #12\r\n', 'closes: #3', 'Part of #12, the screens follow.', 'No issue: release 0.41.0'])('accepts %j', (body) => {
@@ -21,6 +20,12 @@ it.each(['', 'Better now.', 'Fixes #', 'See #12', 'No issue:', 'No issue: \r\n',
     expect(passes(body)).toBe(false)
   },
 )
+
+it('skips only forks and Dependabot', () => {
+  expect(workflow.match(/^ +if: .*$/gm)).toEqual([
+    "    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'",
+  ])
+})
 
 it('refuses the template as it comes', () => {
   expect(passes(read('.github/pull_request_template.md'))).toBe(false)
