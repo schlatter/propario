@@ -1,31 +1,63 @@
-## What and why
-
-<!-- One or two sentences. -->
-
 Fixes #
 
-<!-- The issue's number. Only one step of it: "Part of #12". None, such as a typo or a release: "No issue: <reason>". -->
-<!-- Maintainer, when it touches a file in .github/CODEOWNERS: "Security review: <verdict, what was found>". -->
+<!-- The issue's number. Only one step of it: "Part of #12". None, such as a typo or a release: "No issue: <reason>".
+What a label already shows, such as "bug", needs no words. -->
 
-## Tried and reviewed
+| Who notices | Risk | Touches |
+| ----------- | ---- | ------- |
+|             |      |         |
 
-How I tried it:
-AI used:
-Independent review:
+<!-- For example: | Everybody who restores a backup | **High:** data can be lost | Saved data, a screen | -->
+
+### Problem
+
+<!-- What went wrong or was missing? One or two sentences. -->
+
+### Solution
+
+<!-- What is different now, in one or two sentences anybody understands. -->
+
+**How it works:**
+
+<!-- For somebody who is about to read the code: the approach and why this one, the main files or
+functions, and changes to stored data, the API or dependencies. Three to six lines or points. -->
+
+<details>
+<summary><b>Before and after</b></summary>
+
+| Before | After |
+| ------ | ----- |
+|        |       |
+
+</details>
+
+<!-- A screen changed? Drag a picture into each cell, at phone width, from the demo or with invented data.
+None changed: delete this fold and write "No visible change: <reason>". -->
+
+### Tried and reviewed
+
+- **How I tried it:**
+- **AI used:**
+- **Independent review:**
 
 <!-- Answer on the same line; a check asks for it.
 How I tried it: where (phone, browser, server) and what you saw.
-AI used: "none", or which tool, for what.
-Independent review, when AI helped: who or which AI that did not write the change, what it found, what you did about it. -->
+AI used: "none", or the tool and its model with the version, such as "Claude Code, Opus 5.6".
+Independent review, when AI helped: who or which AI that did not write the change, what it found, what you did about it.
+Maintainer, when it touches a file in .github/CODEOWNERS, one more: "- **Security review:** <verdict, what was found>". -->
 
-<!-- A screen changed? Drag in a picture from before and one from after, at phone width, from the
-demo or with invented data. Nothing to see: "No visible change: <reason>". -->
+> [!NOTE]
+> **Known limits:**
 
-## Checklist
+<!-- What it does not do, or what you left as it is, and why. Nothing: delete the box. -->
 
-- [ ] `npm run verify` passes (format, types, unit tests, end-to-end story)
-- [ ] Changes to who may see or change what have a test in `server/access.test.ts`
-- [ ] New texts exist in `src/i18n/en.ts` and `src/i18n/de.ts`
-- [ ] Looked at in a browser at 390 px and desktop width, light and dark
-- [ ] No personal data, real workbooks, databases or secrets in the diff
-- [ ] A line under _Unreleased_ in `CHANGELOG.md` if users notice the change
+### Before you send it
+
+<!-- Tick what is true and delete what does not apply. -->
+
+- [ ] A new test fails without this change
+- [ ] Saves or loads data: I tried what happens when it stops halfway or offline
+- [ ] Changes a screen: I looked at it on phone and desktop, light and dark, English and German
+- [ ] Changes who may see or change what: `server/access.test.ts` covers it
+- [ ] The guide and `CHANGELOG.md` (_Unreleased_) say what people will notice
+- [ ] It holds no personal data: no real names, workbooks or private pictures

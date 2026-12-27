@@ -40,9 +40,13 @@ jobs:
           fi
           if ! grep -qiE '^[^[:alpha:]]*AI used:[[:space:]]*(no|none)[[:space:]]*([[:punct:]]|$)' <<<"$text"; then
             if ! answers 'AI used'; then
-              echo '::error::Edit the description, on one line: "AI used: none" or "AI used: <which tool, for what>".'
+              echo '::error::Edit the description, on one line: "AI used: none" or "AI used: <tool, and model with its version>".'
               failed=1
-            elif ! answers '(Independent|Security) review'; then
+            elif ! grep -qiE '^[^[:alpha:]]*AI used:.*[0-9]' <<<"$text"; then
+              echo '::error::Name the model with its version, such as "AI used: Claude Code, Opus 5.6".'
+              failed=1
+            fi
+            if ! answers '(Independent|Security) review'; then
               echo '::error::Edit the description. Unless it says "AI used: none", add on one line: "Independent review: <who or which AI that did not write the change, what it found, what you did about it>".'
               failed=1
             fi

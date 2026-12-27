@@ -18,13 +18,13 @@ const [script, pictures] = workflow
 const passes = (body: string) => spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, BODY: body } }).status === 0
 
 const tried = 'How I tried it: iPhone 15, Safari; the label is readable.'
-const ai = 'AI used: Claude Code, wrote the change.'
+const ai = 'AI used: Claude Code, Opus 5.6, wrote the change.'
 
 it.each([
   `${tried}\nAI used: none`,
   `${tried}\r\nAI used: None.\r\n`,
   `${tried}\n${ai}\nIndependent review: Codex in a new session; one finding, fixed.`,
-  `- **How I tried it:** Firefox\n- **AI used:** Copilot, the test\n- **Independent review:** Ada; nothing found.`,
+  `- **How I tried it:** Firefox\n- **AI used:** Copilot with GPT-6.2, the test\n- **Independent review:** Ada; nothing found.`,
   `${tried}\n${ai}\nSecurity review: can be merged, nothing found.`,
   `${tried}\n${ai}\nSecurity review: not needed, version only`,
   `${tried}\nAI used: "none"`,
@@ -44,6 +44,9 @@ it.each([
   'AI used: none',
   `${tried}\nAI used:`,
   `${tried}\nAI used: <which tool, for what>`,
+  `${tried}\nAI used: Claude Code, wrote the change\nIndependent review: Ada; 2 findings, fixed.`,
+  `${tried}\nAI used: ChatGPT\nIndependent review: Ada; nothing found.`,
+  `${tried}\n2. AI used: Copilot\nIndependent review: Ada; nothing found.`,
   `How I tried it:\nAI used: none`,
   `How I tried it: n/a\nAI used: none`,
   `${tried}\n${ai}`,
@@ -127,8 +130,11 @@ it('refuses the template as it comes, and asks for the same lines', () => {
   const template = read('.github/pull_request_template.md')
   expect(passes(template)).toBe(false)
   const filled = template
-    .replace(/^How I tried it:.*$/m, tried)
-    .replace(/^AI used:.*$/m, ai)
-    .replace(/^Independent review:.*$/m, 'Independent review: Ada; nothing found.')
+    .replace('**How I tried it:**', '**How I tried it:** iPhone 15, Safari; the label is readable.')
+    .replace('**AI used:**', '**AI used:** Claude Code, Opus 5.6')
+    .replace('**Independent review:**', '**Independent review:** Ada; nothing found.')
   expect(passes(filled)).toBe(true)
+  const picture = '<img width="390" src="https://github.com/user-attachments/assets/1-2" />'
+  expect(shows(filled)).toBe(false)
+  expect(shows(filled.replace(/^\| +\| +\|$/m, `| ${picture} | ${picture} |`))).toBe(true)
 })

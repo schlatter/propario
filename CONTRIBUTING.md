@@ -59,17 +59,20 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 - **What does not fit:** accounts with e-mail or password, tracking, third-party scripts, a switch
   that turns a protection off, disguised requests or ways around a bot wall, a feature that only
   works with AI, a new dependency nobody asked for.
-- **AI is welcome, used well.** Propario is built with it too. Say which tool did what, try the
-  change yourself and be able to explain it without the AI. A change AI helped with gets one
-  independent review before you ask for ours: by a person, or by an AI in a new session that did not
-  write it and gets only the issue and the diff. An AI of another make finds other things, but you
-  do not need a second one. Check what it finds, and fix or answer it. Once, on the finished change,
-  is enough; when more than spelling or layout changed since, let it look at that part
-  again.
-- **The pull request answers three lines:** `How I tried it`, `AI used` and, when AI helped,
-  `Independent review`. A check (`.github/workflows/review.yml`) asks everybody but Dependabot for
-  them. It cannot tell whether they are true, so the maintainer looks: when the answers do not fit
-  the change, or nobody can explain it, the maintainer asks once and then closes the pull request.
+- **AI is welcome, used well.** Propario is built with it too. Say which tool and model you used,
+  what the change does, and how you tried it yourself. A change AI helped with gets one independent
+  review before you ask for ours: by a person, or by an AI in a new session that did not write it
+  and gets only the issue and the diff. An AI of another make finds other things, but you do not
+  need a second one. Check what it finds, and fix or answer it. Once, on the finished change, is
+  enough; when more than spelling or layout changed since, let it look at that part again.
+- **The pull request shows what matters first:** who notices, the risk and what it touches, then the
+  problem and the solution, for people first and then how it works. A label such as `bug` is not
+  repeated in the text; the maintainer sets it.
+- **It answers three lines:** `How I tried it`, `AI used` with the model and its version, such as
+  "Claude Code, Opus 5.6", and, when AI helped, `Independent review`. A check
+  (`.github/workflows/review.yml`) asks everybody but Dependabot for them. It cannot tell whether
+  they are true, so the maintainer looks: when the answers do not fit the change, or a question
+  about it stays open, the maintainer asks once and then closes the pull request.
 - **A changed screen is shown:** when you change a `.tsx` or `.css` file, drag a picture from before
   and one from after into the description, or write `No visible change: <reason>`. The same check asks
   for it. Use the demo or invented data. `node .claude/skills/verify/look.mjs <folder> [steps.mjs]`

@@ -5,11 +5,29 @@ body:
   - type: textarea
     id: problem
     attributes:
-      label: Which problem does it solve?
+      label: Problem
       description: Describe the situation first; the solution can follow. Propario stays small on purpose (see CONTRIBUTING.md).
     validations:
       required: true
-  - type: textarea
-    id: idea
+  - type: input
+    id: who
     attributes:
-      label: What would you suggest?
+      label: Who notices, and how bad is it?
+      placeholder: People who compare on a phone. It costs time.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What people can do afterwards. Then, if you know, how it could work - the files or data it touches, and what else you thought of.
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the open and closed issues
+          required: true
+        - label: 'It holds no personal data: no real names, links to your comparisons, exports or private pictures'
+          required: true
+        - label: I would like to build it myself

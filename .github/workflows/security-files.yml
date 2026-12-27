@@ -59,7 +59,7 @@ jobs:
             exit 1
           fi
           text=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?(-->|\z)//gs')
-          if ! grep -qiE '^Security review: *[^<[:space:]]' <<<"$text"; then
+          if ! grep -qiE '^[[:space:]*-]*Security review:[*[:space:]]*[^<*[:space:]]' <<<"$text"; then
             echo '::error::Add the result of the separate review to the description: "Security review: <verdict, what was found>".'
             exit 1
           fi

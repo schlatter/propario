@@ -76,12 +76,15 @@ describe('security files', () => {
 
   it('asks the maintainer for the result of the review', () => {
     expect(check(['server/store.ts'], { body: reviewed }).ok).toBe(true)
+    expect(check(['server/store.ts'], { body: '- **Security review:** keeps the baseline' }).ok).toBe(true)
     for (const body of [
       '',
       'Why.',
       'Security review:',
       'Security review: \r\n',
       'Security review: <verdict>',
+      '- **Security review:**',
+      '- **Security review:** <verdict>',
       '<!-- Security review: fine -->',
       'No Security review: later',
     ])
