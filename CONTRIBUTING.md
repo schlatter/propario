@@ -157,8 +157,8 @@ npm run test:visual:update  # keeps new pictures for the looks test (after npm r
 npm run build:site   # the website: the start page and the demo, for /propario/ (src/site.ts)
 ```
 
-The end-to-end server takes a port of its own per checkout (4200–4999), so worktrees can test at
-the same time. If two get the same one (`EADDRINUSE`), choose another: `E2E_PORT=5100 npm run test:e2e`.
+The end-to-end server takes a port of its own per checkout (4200–4999, the website's test 1000
+above it), so worktrees can test at the same time. If two get the same one (`EADDRINUSE`), choose another: `E2E_PORT=5100 npm run test:e2e`.
 
 The website is the app itself, built without a server: the start page (`src/pages/Overview.tsx`)
 with the demo instead of the sign-in. `.github/workflows/pages.yml` publishes `dist-site/` on every
