@@ -6,11 +6,13 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
-- **Fixed: in the 3D picture dialog the side-view label is no longer cut off** on narrow screens,
-  and on touch screens every button in the dialog is at least 44 px high.
+## 0.40.1 — 2026-12-28
+
 - **Security: what people write into a shared comparison is checked more strictly.** Once a
   comparison is shared, new votes, stars and rankings come only from the person themselves. Entries
   a page cannot show are refused, and ones stored earlier no longer break it.
+- **Fixed: in the 3D picture dialog the side-view label is no longer cut off** on narrow screens,
+  and on touch screens every button in the dialog is at least 44 px high.
 - **Fixed: _Replace my comparisons_ loses nothing when it fails.** The old comparisons are deleted only
   once everything in the file is there, pictures included; before, they went first. A file that cannot
   be added completely is taken back, as far as the connection allows.
