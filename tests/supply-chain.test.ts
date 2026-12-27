@@ -63,7 +63,8 @@ describe('supply chain', () => {
     expect(trusted.sort()).toEqual(['issue', 'review', 'security-files'].map((name) => `.github/workflows/${name}.yml`))
     for (const file of trusted) {
       const flow = read(file).replace(/^ *#.*\n/gm, '') // without comments
-      expect(flow, file).toMatch(/^permissions: \{\}$/m)
+      // Only from main: with pull_request as well, the pull request's own version would answer too.
+      expect(flow, file).toMatch(/^on:\n  pull_request_target:.*\n    types: \[opened, edited, synchronize, reopened\]\n\npermissions: \{\}$/m)
       const rights = flow.split(/^ +permissions:.*\n/m).slice(1)
       for (const block of rights) expect(block.split(/^ +(?:steps|env|runs-on):/m)[0], file).toMatch(/^( +(contents|pull-requests): read( #.*)?\n)+$/)
       expect(flow.match(/permissions:/g)?.length, file).toBe(rights.length + 1)

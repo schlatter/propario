@@ -168,11 +168,12 @@ runtime image contains only the server's one dependency.
   Dependabot's updates, with their own rules above, only the maintainer changes them, after a
   separate security review. A check on every pull request refuses others and asks for the review's
   result (`.github/workflows/security-files.yml`); it cannot tell how good the review was. This and
-  the two other checks of a pull request's description always run in the version on `main` too, with
-  nothing from the pull request. A pull request could still add a result of the same name, so the
-  maintainer looks at `.github/` before every merge. GitHub blocks the event they use
-  (`pull_request_target`) in public repositories; a policy in the settings allows it for these three,
-  and `tests/supply-chain.test.ts` refuses it everywhere else.
+  the two other checks of a pull request's description always run in the version on `main`, with
+  nothing from the pull request; a passing result of the same name does not undo their no. All other
+  checks run in the pull request's version, so the maintainer looks at `.github/` before every merge.
+  GitHub blocks the event the three use (`pull_request_target`) in public repositories; a policy in
+  the settings allows them this event and no other, and `tests/supply-chain.test.ts` refuses it
+  everywhere else.
 - Each released image carries a signed provenance attestation (Sigstore, via GitHub): which
   workflow built it, from which commit. `gh attestation verify` checks it
   ([docs/self-hosting.md](docs/self-hosting.md)).
