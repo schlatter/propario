@@ -74,39 +74,40 @@ describe('security files', () => {
     expect(check(['server/store.ts'], { body: reviewed, head: 'grace/propario' }).ok).toBe(false)
   })
 
-  it('asks the maintainer for the result of the review', () => {
-    expect(check(['server/store.ts'], { body: reviewed }).ok).toBe(true)
-    for (const body of [
-      '- **Security review:** keeps the baseline',
-      '**Security review**: fine',
-      'Security review: not needed, version only',
-      'Security review: nothing found',
-    ])
-      expect(check(['server/store.ts'], { body }).ok, body).toBe(true)
-    for (const body of [
-      '',
-      'Why.',
-      'Security review:',
-      'Security review: \r\n',
-      'Security review: <verdict>',
-      '- **Security review:**',
-      '- **Security review:** <verdict>',
-      '- **Security review:** _<verdict>_',
-      '- **Security review:** "<verdict, what was found>"',
-      '- **Security review:** none',
-      '- **Security review:** not yet',
-      'Security review: n/a',
-      'Security review: pending',
-      'Security review: not done',
-      'Security review: TODO',
-      'Security review: -',
-      'Security review: `<verdict>`',
-      'Security review: &lt;verdict>',
-      '<!-- Security review: fine -->',
-      'No Security review: later',
-    ])
-      expect(check(['server/store.ts'], { body }).ok, body).toBe(false)
-    expect(check(['server/store.ts'], { body: read('.github/pull_request_template.md') }).ok).toBe(false)
+  it.each([
+    reviewed,
+    '- **Security review:** keeps the baseline',
+    '**Security review**: fine',
+    'Security review: not needed, version only',
+    'Security review: nothing found',
+  ])('takes %j as the result of the review', (body) => {
+    expect(check(['server/store.ts'], { body }).ok).toBe(true)
+  })
+
+  it.each([
+    '',
+    'Why.',
+    'Security review:',
+    'Security review: \r\n',
+    'Security review: <verdict>',
+    '- **Security review:**',
+    '- **Security review:** <verdict>',
+    '- **Security review:** _<verdict>_',
+    '- **Security review:** "<verdict, what was found>"',
+    '- **Security review:** none',
+    '- **Security review:** not yet',
+    'Security review: n/a',
+    'Security review: pending',
+    'Security review: not done',
+    'Security review: TODO',
+    'Security review: -',
+    'Security review: `<verdict>`',
+    'Security review: &lt;verdict>',
+    '<!-- Security review: fine -->',
+    'No Security review: later',
+    read('.github/pull_request_template.md'),
+  ])('does not take %j as the result of the review', (body) => {
+    expect(check(['server/store.ts'], { body }).ok).toBe(false)
   })
 
   it('fails when it cannot compare: no list, no files, more files than GitHub names', () => {
