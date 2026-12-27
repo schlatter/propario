@@ -37,18 +37,17 @@ jobs:
       - run: npm ci
       # No --with-deps: the runner image has Chromium's libraries, and apt mirrors can stall for minutes.
       - run: npx playwright install --only-shell chromium
-        id: ready
         timeout-minutes: 3
       # The parts of `npm run verify`, one by one: each runs although one before it failed, so one run
       # shows everything that is wrong. The job still fails. tests/supply-chain.test.ts compares them.
       - run: npm run format:check
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() }}
       - run: npm run typecheck
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() }}
       - run: npm test
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() }}
       - run: npm run test:e2e
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() }}
       # What the page looked like, and for the looks test the expected, the new and the difference
       # picture. The tests know invented people only.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -59,10 +58,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - run: npm audit --omit=dev --audit-level=high
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() }}
       # Every package from the npm registry carries the registry's valid signature.
       - run: npm audit signatures
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() }}
 
   secrets:
     name: Secret scan (gitleaks)

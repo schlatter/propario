@@ -50,10 +50,11 @@ describe('supply chain', () => {
   it('runs every part of npm run verify in CI, each also when one before it failed, and none only as a warning', () => {
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
     const ci = read('.github/workflows/ci.yml')
-    const always = "        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n"
+    const always = '        if: ${{ !cancelled() }}\n'
     const steps = [...ci.matchAll(/^      - run: (npm (?:run [\w:]+|test))\n(.*\n)/gm)]
     expect(steps.map((s) => s[1]).join(' && ')).toBe(scripts.verify)
     for (const [, name, next] of steps) expect(next, name).toBe(always)
+    for (const audit of ['npm audit --omit=dev --audit-level=high', 'npm audit signatures']) expect(ci).toContain(`      - run: ${audit}\n${always}`)
     expect(ci).not.toMatch(/continue-on-error|\|\| true/)
   })
 
