@@ -1,0 +1,23 @@
+name: Task
+description: A piece of work that is clear enough to build.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or wrong, and who notices? No personal data – this is public.
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What we want
+      description: What people can do afterwards. For a newcomer also the effort and where to look.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Two to four points anyone can check.
+      placeholder: '- [ ] …'
+    validations:
+      required: true

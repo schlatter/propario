@@ -159,7 +159,8 @@ runtime image contains only the server's one dependency.
   wait for a person.
 - Every commit is scanned by gitleaks and a repository policy (no databases, workbooks, exports,
   personal terms); CI repeats the scan and the path rules on every tracked file, checks the npm
-  registry's signature on every package, and runs the full test suite. CodeQL findings of high
+  registry's signature on every package, and runs the full test suite. A pull request that adds a
+  package with a known weakness of high severity fails, development tools included. CodeQL findings of high
   severity or above block a merge.
 - Each released image carries a signed provenance attestation (Sigstore, via GitHub): which
   workflow built it, from which commit. `gh attestation verify` checks it
