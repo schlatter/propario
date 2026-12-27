@@ -47,7 +47,8 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 - **Joining in:** start with a [good first issue](https://github.com/schlatter/propario/contribute):
   small, with where to look and when it is done. `help wanted` is larger. Comment on the issue and
   it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
-  come straight as a pull request; the maintainer adds the issue, and until then one check is red.
+  come straight as a pull request; the maintainer adds the issue, and until then a check blocks the
+  merge.
 - **Security files** are the maintainer's: the paths in [.github/CODEOWNERS](.github/CODEOWNERS),
   among them the server, sync, the dependencies and the workflows, and every file in the root except
   the texts. A pull request from somebody else that touches one fails its check. If your change needs
