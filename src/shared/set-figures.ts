@@ -35,8 +35,11 @@ export function figuresIn(html: string): Spec[] {
     if (cells.length < 7) continue
     const text = (i: number) =>
       cells[i]
-        .slice(cells[i].indexOf('>') + 1, 2000)
-        .replace(/<[^<>]*>/g, '')
+        .slice(0, 2000)
+        // What stands between the tags.
+        .split('<')
+        .map((piece) => piece.slice(piece.indexOf('>') + 1))
+        .join('')
         .replace(/&#39;/g, "'")
         .trim()
     if (!/^Animals (&|&amp;) Nature$/.test(text(4)) || !/^\d{1,2}$/.test(text(2))) continue
