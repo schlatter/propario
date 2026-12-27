@@ -218,8 +218,9 @@ export function isTyped(prop: PropertyDef, v: PropertyValue): boolean {
   if (v === null) return true
   switch (prop.type) {
     case 'number':
-    case 'rating':
       return typeof v === 'number'
+    case 'rating':
+      return typeof v === 'number' && v >= 0 && v <= 5
     case 'boolean':
       return typeof v === 'boolean'
     case 'date':

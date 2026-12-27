@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { coerceValue, parseBoolean, parseDate, parseNumber, parseLeadingNumber, parsePrice, safeHref } from '../src/domain/values'
+import { coerceValue, isTyped, parseBoolean, parseDate, parseNumber, parseLeadingNumber, parsePrice, safeHref } from '../src/domain/values'
 import { makeFormatters } from '../src/i18n'
+import { splitUnit } from '../src/import/normalize'
+import { makeProperty } from '../src/db/factories'
 
 describe('parseNumber', () => {
   it.each([
@@ -90,5 +92,28 @@ describe('prices in German and English', () => {
     // What a field shows is read back as the same price.
     expect(parsePrice(fmt.amount(n))).toBe(n)
     expect(parsePrice(fmt.money(n))).toBe(n)
+  })
+})
+
+describe('what is stored but cannot be right never breaks a page', () => {
+  it('shows an invalid date as it is', () => {
+    const fmt = makeFormatters('en-GB')
+    for (const show of [fmt.relative, fmt.date, fmt.dateTime]) expect(show('x')).toBe('x')
+    expect(fmt.relative(new Date().toISOString())).toMatch(/now|second/)
+  })
+
+  it('takes only 0 to 5 as stars; anything else is shown as text', () => {
+    const rating = makeProperty('p', { type: 'rating' })
+    for (const n of [0, 3, 5]) expect(isTyped(rating, n), String(n)).toBe(true)
+    for (const n of [-1, 6, 1e9, NaN]) expect(isTyped(rating, n), String(n)).toBe(false)
+  })
+
+  it('reads a name and its unit, and a very long name at once', () => {
+    expect(splitUnit('Breite (cm)')).toEqual({ name: 'Breite', unit: 'cm' })
+    for (const long of ['a' + ' '.repeat(50_000) + 'b', '('.repeat(50_000)]) {
+      const start = performance.now()
+      for (let i = 0; i < 20; i++) expect(splitUnit(long)).toEqual({ name: long, unit: '' })
+      expect(performance.now() - start).toBeLessThan(1000) // before: about a second for one
+    }
   })
 })

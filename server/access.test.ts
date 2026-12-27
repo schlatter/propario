@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type DB } from './db.ts'
-import { useKey } from './crypto.ts'
+import { open, seal, useKey } from './crypto.ts'
 import { accessibleProjects, applyChanges, collectGarbage, listMembers, projectRole, readImage, requireOwner, saveImage, setMember, sync } from './store.ts'
 import { createInvite, createUser, deleteUser, inviteValid } from './users.ts'
 import { joinShared } from './webauthn.ts'
@@ -169,6 +169,80 @@ describe('shared on purpose', () => {
     expect(() =>
       applyChanges(db, mallory, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { votes: { [mallory]: 'like' } } }]),
     ).toThrow('not found')
+  })
+
+  it('a new record in a shared comparison brings no votes, stars or rankings in the name of others', () => {
+    const { project, product } = seedProject(ada)
+    const judged = () => ({
+      ...makeProduct(project.id, { model: 'Copy' }),
+      votes: { [ada]: 'dislike' as const, [grace]: 'like' as const },
+      favorites: { [ada]: true, [grace]: true },
+    })
+    const add = (who: string) => {
+      const record = judged()
+      applyChanges(db, who, [{ op: 'create', kind: 'products', record }])
+      return sync(db, ada, 0).records.find((r) => r.data.id === record.id)!.data
+    }
+    // Restored or duplicated: nobody else is in it yet, so everything is kept.
+    expect(add(ada)).toMatchObject({ votes: { [ada]: 'dislike', [grace]: 'like' }, favorites: { [ada]: true, [grace]: true } })
+    setMember(db, ada, project.id, grace, 'editor')
+    expect(add(grace)).toMatchObject({ votes: { [grace]: 'like' }, favorites: { [grace]: true } })
+    expect((add(grace) as { votes: object }).votes).toEqual({ [grace]: 'like' })
+    expect((add(ada) as { votes: object }).votes).toEqual({ [ada]: 'dislike' })
+    // Nor by deleting a product and adding it again under the same id.
+    applyChanges(db, grace, [
+      { op: 'delete', kind: 'products', id: product.id, projectId: project.id },
+      { op: 'create', kind: 'products', record: { ...judged(), id: product.id } },
+    ])
+    expect((sync(db, ada, 0).records.find((r) => r.data.id === product.id)!.data as { votes: object }).votes).toEqual({ [grace]: 'like' })
+  })
+
+  it('refuses what would break the pages of the others, in new records and in changes', () => {
+    const { project, product } = seedProject(ada)
+    setMember(db, ada, project.id, grace, 'editor')
+    const field = newId()
+    const patch = (kind: 'projects' | 'products', fields: Record<string, unknown>) =>
+      applyChanges(db, grace, [{ op: 'patch', kind, id: kind === 'projects' ? project.id : product.id, projectId: project.id, patch: fields }])
+    for (const [kind, fields] of [
+      ['projects', { updatedAt: 'x' }],
+      ['projects', { createdAt: '' }],
+      ['products', { updatedAt: 'yesterday' }],
+      ['products', { values: { [field]: { toString: 1 } } }],
+      ['products', { values: { [field]: ['a'] } }],
+      ['products', { extra: { Colour: { a: 1 } } }],
+      ['products', { checks: { [field]: 'maybe' } }],
+      ['products', { ratings: [null] }],
+      ['products', { ratings: [{ person: { a: 1 }, stars: 3, note: '' }] }],
+    ] as const) {
+      expect(() => patch(kind, fields), JSON.stringify(fields)).toThrow(/must be/)
+      if (kind === 'products')
+        expect(() => applyChanges(db, grace, [{ op: 'create', kind, record: { ...makeProduct(project.id), ...fields } as never }])).toThrow(/must be/)
+    }
+    // What the app itself sends stays welcome: every kind of value, and null to remove one.
+    for (const value of ['text', '', 0, -1.5, true, false, null]) patch('products', { values: { [field]: value } })
+    patch('products', {
+      ratings: [
+        { person: 'Ada', stars: null, note: 'note only' },
+        { person: 'Grace', stars: 4 },
+      ],
+      updatedAt: new Date().toISOString(),
+    })
+  })
+
+  it('a record cannot grow past its limit change by change, and one that is too large may shrink', () => {
+    const { project, product } = seedProject(ada)
+    const patch = (values: Record<string, unknown>) =>
+      applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { values } }])
+    const block = () => Object.fromEntries(Array.from({ length: 8 }, () => [newId(), 'a'.repeat(49_000)]))
+    const first = block()
+    patch(first)
+    expect(() => patch(block())).toThrow('record too large')
+    // As stored before this rule: still editable as long as it gets smaller.
+    const row = db.prepare('SELECT data FROM records WHERE id = ?').get(product.id) as { data: string }
+    const large = { ...JSON.parse(open(`record:products:${product.id}`, row.data)), pros: 'a'.repeat(300_000) }
+    db.prepare('UPDATE records SET data = ? WHERE id = ?').run(seal(`record:products:${product.id}`, JSON.stringify(large)), product.id)
+    expect(() => patch({ [newId()]: 'one more' })).toThrow('record too large')
+    patch({ [Object.keys(first)[0]]: null })
   })
 
   it("a deleted account takes its verdicts, stars and rankings out of others' comparisons", () => {

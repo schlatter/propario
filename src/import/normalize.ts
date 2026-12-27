@@ -19,12 +19,16 @@ export function isUnit(s: string): boolean {
   return UNIT_RE.test(s.trim())
 }
 
+const MAX_NAME = 300
+
 /**
  * Splits a header into name and unit: "Breite (cm)" → ["Breite", "cm"],
  * "Gewicht kg" → ["Gewicht", "kg"], "Preis (€)" → ["Preis", "€"].
  */
 export function splitUnit(header: string): { name: string; unit: string } {
   const h = header.trim()
+  // Longer is no name with a unit, and matching it would take the longer the more it repeats.
+  if (h.length > MAX_NAME) return { name: h, unit: '' }
   let m = h.match(/^(.*?)\s*\(([^)]+)\)\s*$/)
   if (m && isUnit(m[2])) return { name: m[1].trim(), unit: m[2].trim() }
   m = h.match(/^(.*\S)\s+(\S+)$/)

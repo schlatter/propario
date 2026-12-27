@@ -83,6 +83,9 @@ const URL_FIELDS = new Set(['url', 'imageUrl'])
 const MAX_STRING = 50_000
 const MAX_JSON = 512 * 1024
 
+/** Whether a stored record would be too large; asked again after each change is merged in. */
+export const tooLarge = (record: object) => JSON.stringify(record).length > MAX_JSON
+
 /** Further pictures per product, besides the main one. */
 export const MAX_PICTURES = 8
 
@@ -135,6 +138,19 @@ function checkStrings(v: unknown, depth = 0): boolean {
   return typeof v !== 'function'
 }
 
+const isPlain = (v: unknown) => v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))
+const isMap = (value: unknown, entry: (v: unknown) => boolean) => Object.values(value as object).every(entry)
+
+/** A rating as the pages show it; older records may lack the note. */
+function isRating(v: unknown): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const { person, stars, note } = v as Record<string, unknown>
+  return (
+    [person, note].every((s) => s === undefined || typeof s === 'string') &&
+    (stars === undefined || stars === null || (typeof stars === 'number' && Number.isFinite(stars)))
+  )
+}
+
 /**
  * Checks fields against the shape of a fresh record: only known fields, each with the same JSON
  * type as its default, ids are UUIDs, links are http(s), images point to this server.
@@ -149,6 +165,11 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
     if (actual !== expected && !(key in NULLABLE && actual === 'null')) return `field ${key} must be ${expected}`
     if (actual === 'number' && !Number.isFinite(value)) return `field ${key} must be a finite number`
     if ((key === 'id' || key === 'projectId') && !UUID.test(String(value))) return `field ${key} must be a UUID`
+    if ((key === 'createdAt' || key === 'updatedAt') && Number.isNaN(Date.parse(String(value)))) return `field ${key} must be a date`
+    if (key === 'values' && !isMap(value, isPlain)) return 'values must be text, numbers, yes/no or nothing'
+    if (key === 'extra' && !isMap(value, (v) => typeof v === 'string')) return 'extra must be text'
+    if (key === 'checks' && !isMap(value, (v) => v === 'pass' || v === 'fail')) return 'checks must be pass or fail'
+    if (key === 'ratings' && !(value as unknown[]).every(isRating)) return 'ratings must be a person, a number of stars and a note'
     if (URL_FIELDS.has(key) && value !== '' && !/^https?:\/\//i.test(String(value))) return `field ${key} must be an http(s) link`
     if (key === 'image' && value !== '' && !IMAGE_PATH.test(String(value))) return 'field image must point to this server'
     if (key === 'images' && ((value as unknown[]).length > MAX_PICTURES || !(value as unknown[]).every((v) => typeof v === 'string' && IMAGE_PATH.test(v))))
@@ -191,7 +212,7 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
       return 'views: front, side or back, each a picture from this server with an optional crop'
     if (!checkStrings(value)) return `field ${key} is too large or too deep`
   }
-  if (JSON.stringify(fields).length > MAX_JSON) return 'record too large'
+  if (tooLarge(fields)) return 'record too large'
   return null
 }
 
@@ -369,7 +390,7 @@ export function checkChange(c: unknown): string | null {
  */
 export function sanitize<T extends AnyRecord>(kind: Kind, record: T): T {
   const r = { ...record } as Record<string, unknown>
-  const extra = { ...((r.extra as Record<string, string>) ?? {}) }
+  const extra = Object.fromEntries(Object.entries((r.extra as object) ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]))
   for (const key of URL_FIELDS) {
     if (typeof r[key] === 'string' && r[key] !== '' && !/^https?:\/\//i.test(r[key] as string)) {
       if (kind === 'products') extra[key] = r[key] as string

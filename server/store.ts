@@ -1,7 +1,7 @@
 import { tx, type DB } from './db.ts'
 import { hasKey, open, openBytes, seal, sealBytes } from './crypto.ts'
 import { newId, nowIso } from '../src/shared/ids.ts'
-import { applyPatch, checkChange, IMAGE_PATH, KINDS, PERSONAL, type AnyRecord, type Change, type Kind } from '../src/shared/records.ts'
+import { applyPatch, checkChange, IMAGE_PATH, KINDS, PERSONAL, tooLarge, type AnyRecord, type Change, type Kind } from '../src/shared/records.ts'
 
 /**
  * Comparisons and everything in them. Private by default, shared on purpose:
@@ -113,6 +113,18 @@ function touchProject(db: DB, projectId: string, seq: number, at: string): void 
   if (current) writeRecord(db, 'projects', { ...current.record, updatedAt: at } as AnyRecord, projectId, seq)
 }
 
+const shared = (db: DB, projectId: string) => !!db.prepare('SELECT 1 FROM members WHERE project_id = ? LIMIT 1').get(projectId)
+
+/**
+ * A new record in a shared comparison (a duplicated product) brings no votes, stars or rankings in
+ * the name of others. Only a comparison nobody else is in yet takes them: a restored or duplicated one.
+ */
+function onlyOwnEntries(record: AnyRecord, userId: string): AnyRecord {
+  const r = { ...record } as Record<string, unknown>
+  for (const key of PERSONAL) if (r[key]) r[key] = Object.fromEntries(Object.entries(r[key] as object).filter(([k]) => k === userId))
+  return r as unknown as AnyRecord
+}
+
 /**
  * Applies a batch of changes from one user, all or nothing. Returns the change number.
  * Throws AccessError (unknown or foreign project, read-only role) or a plain Error (invalid input).
@@ -138,7 +150,7 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
           requireRole(db, r.projectId!, userId, 'edit')
           const existing = db.prepare('SELECT project_id FROM records WHERE kind = ? AND id = ?').get(c.kind, r.id) as { project_id: string } | undefined
           if (existing) throw new AccessError('record exists', 409)
-          writeRecord(db, c.kind, r, r.projectId!, seq)
+          writeRecord(db, c.kind, shared(db, r.projectId!) ? onlyOwnEntries(r, userId) : r, r.projectId!, seq)
           touched.add(r.projectId!)
         }
       } else if (c.op === 'patch') {
@@ -156,7 +168,10 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
         if (!current || current.projectId !== c.projectId) throw new AccessError('not found')
         // A viewer's change carries the server's time, not one they name.
         const fields = canEdit(role) ? c.patch : { ...c.patch, updatedAt: at }
-        writeRecord(db, c.kind, applyPatch(current.record, fields), c.projectId, seq)
+        const next = applyPatch(current.record, fields)
+        // Each change is small enough, their sum may not be. One that is too large already may shrink.
+        if (tooLarge(next) && JSON.stringify(next).length > JSON.stringify(current.record).length) throw new Error('record too large')
+        writeRecord(db, c.kind, next, c.projectId, seq)
         if (c.kind !== 'projects') touched.add(c.projectId)
       } else {
         if (c.kind === 'projects') {
