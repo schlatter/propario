@@ -1667,10 +1667,16 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   }
   const read: string[] = []
   let known = true
+  let partsRead = false
   await page.route('**/api/product-image?**', (route) => {
     const target = new URL(route.request().url()).searchParams.get('url')!
     read.push(target)
     if (!target.startsWith('https://brickset.com/')) return route.fulfill({ status: 422, json: { error: 'blocked' } })
+    if (target === 'https://brickset.com/inventories/99123-1')
+      return route.fulfill({
+        status: 422,
+        json: partsRead ? { error: 'no-image', facts: { specs: [{ name: 'owl', value: '6' }] } } : { error: 'blocked' },
+      })
     if (!known) return route.fulfill({ status: 404, json: { error: 'not-found' } })
     return route.fulfill({
       contentType: 'image/png',
@@ -1699,6 +1705,7 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   }
   await fill()
   await expect(ask).toContainText('Pieces: 2,345 (new field)')
+  await expect(ask).toContainText('Other figures: could not be read (new field)')
   await expect(ask).toContainText('Subtheme: not stated (new field)')
   await accessible(page, 'take a set from Brickset')
   await ask.getByRole('button', { name: 'Keep as it is' }).click()
@@ -1708,6 +1715,14 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   await expect(page.getByText(/^Taken from Brickset: /)).toBeVisible()
   await expect(drawer.locator('.fact').filter({ hasText: 'Minifigures' })).toContainText('7')
   await expect(drawer.locator('.fact').filter({ hasText: 'Theme' }).first()).toContainText('Inventa')
+  // The parts list refused: said so, and asking again later fills the field.
+  await fill()
+  await expect(page.getByText('Brickset is not answering for set 99123 right now.')).toBeVisible()
+  partsRead = true
+  await fill()
+  await expect(ask).toContainText('Other figures: 6 owls')
+  await ask.getByRole('button', { name: 'Take it' }).click()
+  await expect(drawer.locator('.fact').filter({ hasText: 'Other figures' })).toContainText('6 owls')
   // The name the link gave stays, and so does the link.
   await expect(drawer.getByLabel('Model', { exact: true })).toHaveValue('Old Harbour Mill')
   await expect(drawer.getByLabel('Product link', { exact: true })).toHaveValue('https://www.lego.com/de-de/product/old-harbour-mill-99123')

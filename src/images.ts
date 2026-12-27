@@ -9,11 +9,11 @@ import { DEMO_ONLY } from './site'
 import { api } from './api'
 import { takeFacts, updateProduct } from './db/repo'
 import type { Corner, Crop, Drawing, PictureView, Product, ShapePart } from './db/types'
-import { readableFacts } from './domain/lego'
+import { bricksetPartsUrl, readableFacts } from './domain/lego'
 import { behindShortLink, hasLink } from './domain/links'
 import { hostOf, safeHref } from './domain/values'
 import type { SharedNames } from './domain/shared-page'
-import { cleanFacts, type ProductFacts } from './shared/product-facts.ts'
+import { cleanFacts, type ProductFacts, type Spec } from './shared/product-facts.ts'
 import {
   furtherCandidates,
   looksLikeDrawing,
@@ -458,6 +458,19 @@ export async function readProductPage(url: string, signal?: AbortSignal): Promis
   } catch (e) {
     if (e instanceof ImageError && e.facts) return { facts: e.facts }
     throw e
+  }
+}
+
+/** The figures in a LEGO set's parts list at Brickset that are no minifigures; null when it cannot be read. */
+export async function readSetFigures(set: string): Promise<Spec[] | null> {
+  if (DEMO_ONLY || isDemo()) return null
+  try {
+    const res = await fetch(`/api/product-image?url=${encodeURIComponent(bricksetPartsUrl(set))}`)
+    const body = (await res.json()) as { error?: string; facts?: unknown }
+    // The page was read; that it has no picture is its normal answer.
+    return body.error === 'no-image' && body.facts ? (cleanFacts(body.facts).specs ?? []) : null
+  } catch {
+    return null
   }
 }
 

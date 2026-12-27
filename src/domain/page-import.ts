@@ -15,7 +15,7 @@
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
 import { norm, splitUnit } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
-import { isLego, isLegoCount, legoField } from './lego.ts'
+import { isLego, legoField, legoUnit, setNumber } from './lego.ts'
 import { coerceValue, parseNumber, type Decimal } from './values.ts'
 
 export type Dimension = 'width' | 'height' | 'depth' | 'weight'
@@ -217,7 +217,8 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   take('description', facts.description)
 
   // Only a LEGO set's "Teile" and "Anzahl Teile" are the same; elsewhere they may be two fields.
-  const lego = isLego({ brand: p.brand || facts.brand || '', model: p.model || facts.name || '', url: p.url })
+  const named = { brand: p.brand || facts.brand || '', model: p.model || facts.name || '', url: p.url }
+  const lego = isLego(named)
   const meaningOf = (name: string) => (lego && legoField(name)) || meaning(name)
 
   // Data sheet: combined dimensions split up, colour as a line too (a comparison may have a field for it).
@@ -248,6 +249,18 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
   const done = new Set<string>() // meanings already served, first line wins
   const created = new Map<Dimension, number>()
   const extra: Record<string, string> = {}
+  // A LEGO set's number, known from the link or the name, goes into a field of its own; the page's
+  // line ("Set-Nr.") counts only when it is not known. A part number alone may be the shop's own.
+  const number = setNumber({ ...named, mpn: '' })
+  const numberField = number && properties.find((x) => legoField(x.name) === 'set-number')
+  if (numberField) {
+    done.add('set-number')
+    const v = empty(p.values?.[numberField.id]) ? valueFor(numberField, { name: numberField.name, value: number, exact: true }, decimal) : null
+    if (v !== null) {
+      values[numberField.id] = v
+      filled.push(numberField.name)
+    }
+  }
   for (const s of specs) {
     const key = meaningOf(s.name)
     if (done.has(key)) continue
@@ -256,7 +269,7 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
     if (DIMENSIONS.includes(key as Dimension) && !((quantity(s, decimal)?.n ?? 0) > 0)) continue
     const prop = properties.find((x) => meaningOf(x.name) === key)
     if (prop) {
-      const v = empty(p.values?.[prop.id]) ? valueFor(lego && isLegoCount(key) ? { ...prop, unit: '' } : prop, s, decimal) : null
+      const v = empty(p.values?.[prop.id]) ? valueFor(lego ? { ...prop, unit: legoUnit(key, prop.unit, s.unit) } : prop, s, decimal) : null
       // A size or weight that cannot be read leaves the field to a later line ("1,2 Zentner", then
       // "1.2 kg"); differing ones were dropped above. For anything else the first line decides.
       if (v === null && empty(p.values?.[prop.id]) && DIMENSIONS.includes(key as Dimension)) continue
@@ -276,6 +289,8 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
       }
       continue
     }
+    // The set number is the part number already.
+    if (key === 'set-number' && s.value === facts.mpn) continue
     const keep = !s.table || !NOT_PRODUCT.test(s.name)
     if (keep && key !== 'color' && !(s.name in (p.extra ?? {})) && Object.keys(extra).length < 30) {
       done.add(key)

@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { extractProductFacts } from '../server/product-image'
 import { makeProduct, makeProperty } from '../src/db/factories'
 import { isLego, LEGO_FIELDS, missingLegoFields, readableFacts, setNumber, setNumberInUrl } from '../src/domain/lego'
+import { formatValue } from '../src/domain/display'
 import { lookupLinks } from '../src/domain/lookup'
 import { meaning, planFacts } from '../src/domain/page-import'
 import { factsFromUrl } from '../src/domain/url-facts'
 import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
+import { makeFormatters } from '../src/i18n'
 
 /** A page built like Brickset's, about an invented set. */
 const row = (name: string, value: string) => `<dt>${name}</dt>\n<dd>${value}</dd>`
@@ -45,6 +47,9 @@ describe('a LEGO set’s number', () => {
   it('is not guessed', () => {
     // LEGO's own article number, two candidates, no number, another site's address.
     expect(setNumber(makeProduct('p', { brand: 'LEGO', mpn: '6426503' }))).toBe('')
+    // A shop's own number beside the one in the name; a variant of the same set is no contradiction.
+    for (const mpn of ['482913', '2024']) expect(setNumber(makeProduct('p', { brand: 'LEGO', model: 'Mill 99123', mpn })), mpn).toBe('')
+    expect(setNumber(makeProduct('p', { brand: 'LEGO', model: 'Mill 71999', mpn: '71999-3' }))).toBe('71999-3')
     for (const model of ['Tower 10001 Teile', 'World Map (11695 Teile)', 'Tower, 10001-teilig', 'Tower 10001 Pieces', 'Mill 99123 or 99124'])
       expect(setNumber(makeProduct('p', { brand: 'LEGO', model })), model).toBe('')
     expect(setNumber(makeProduct('p', { brand: 'LEGO', model: 'Harbour Mill 2024' }))).toBe('')
@@ -87,12 +92,12 @@ describe('the LEGO fields', () => {
     const props = LEGO_FIELDS.map((f) => makeProperty('p', { name: m.lego.field[f.key], type: f.type }))
     expect(missingLegoFields(props)).toEqual([])
     const plan = planFacts(makeProduct('p'), readableFacts(URL, extractProductFacts(PAGE))!, props)
-    expect(props.map((p) => plan.patch.values?.[p.id])).toEqual([2345, 7, 'Inventa', 'Mills', '2024', '18+'])
+    expect(props.map((p) => plan.patch.values?.[p.id])).toEqual([2345, 7, undefined, 'Inventa', 'Mills', '2024', '18+'])
     expect(plan.patch).toMatchObject({ brand: 'LEGO', model: 'Harbour Mill', mpn: '99123', gtin: '4006381333931' })
     // The list price is no offer, the packed weight not the set's, an unknown end date nothing to keep.
     expect(plan.patch.price).toBeUndefined()
     expect(plan.create).toEqual([])
-    expect(plan.patch.extra).toEqual({ RRP: '£189.99, $219.99, €209.99' })
+    expect(plan.patch.extra).toEqual({ RRP: '209.99 €' })
   })
 
   it('take a barcode only with a valid check digit', () => {
@@ -126,6 +131,74 @@ describe('the LEGO fields', () => {
   it('take a count whatever the field’s unit', () => {
     const own = makeProperty('p', { name: 'Teile', type: 'number', unit: 'Stück' })
     expect(planFacts(makeProduct('p'), readableFacts(URL, extractProductFacts(PAGE))!, [own]).patch.values).toEqual({ [own.id]: 2345 })
+    // An import keeps a unit it does not know in the name.
+    const named = makeProperty('p', { name: 'Teileanzahl (Stk.)', type: 'number' })
+    expect(planFacts(makeProduct('p'), readableFacts(URL, extractProductFacts(PAGE))!, [named]).patch.values).toEqual({ [named.id]: 2345 })
+  })
+
+  it('fill a comparison’s own fields for set number and list price', () => {
+    const facts = readableFacts(URL, extractProductFacts(PAGE))!
+    const p = makeProduct('p', { brand: 'LEGO', model: 'Harbour Mill 99123', mpn: '6470525' })
+    for (const type of ['number', 'text'] as const) {
+      const number = makeProperty('p', { name: 'Setnummer', type })
+      expect(planFacts(p, facts, [number]).patch.values).toEqual({ [number.id]: type === 'number' ? 99123 : '99123' })
+      // Known from the name alone, whatever the page says; an entered one stays.
+      expect(planFacts(p, { price: 5 }, [number]).patch.values).toEqual({ [number.id]: type === 'number' ? 99123 : '99123' })
+      expect(planFacts({ ...p, values: { [number.id]: 'x' } }, facts, [number]).patch).not.toHaveProperty('values')
+    }
+    for (const field of [
+      { name: 'UVP', unit: '€' },
+      { name: 'UVP (€)', unit: '' },
+      { name: 'UVP', unit: '' },
+      { name: 'RRP', unit: 'EUR' },
+    ]) {
+      const rrp = makeProperty('p', { ...field, type: 'number' })
+      const { patch } = planFacts(p, facts, [rrp])
+      expect(patch.values, field.name + field.unit).toEqual({ [rrp.id]: 209.99 })
+      expect(patch.price).toBeUndefined()
+    }
+    const dollars = makeProperty('p', { name: 'RRP', unit: '$', type: 'number' })
+    expect(planFacts(p, facts, [dollars]).patch).not.toHaveProperty('values')
+    // The known number goes before what a page calls so.
+    for (const value of ['99123-1', '6470525', '3', 'LEGO 99123']) {
+      const own = makeProperty('p', { name: 'Setnummer', type: 'text' })
+      expect(planFacts(p, { specs: [{ name: 'Set-Nr.', value }] }, [own]).patch.values, value).toEqual({ [own.id]: '99123' })
+    }
+    // A part number alone may be the shop's own: the page's line, or nothing. Brickset's number is the set's.
+    const own = makeProperty('p', { name: 'Setnummer', type: 'number' })
+    const unnamed = makeProduct('p', { brand: 'LEGO', model: 'Mühle' })
+    expect(planFacts(unnamed, { mpn: '447123' }, [own]).patch).not.toHaveProperty('values')
+    expect(planFacts({ ...unnamed, mpn: '447123' }, { price: 5 }, [own]).patch).not.toHaveProperty('values')
+    expect(planFacts(unnamed, { mpn: '447123', specs: [{ name: 'Setnummer', value: '99123' }] }, [own]).patch.values).toEqual({ [own.id]: 99123 })
+    expect(planFacts(unnamed, facts, [own]).patch.values).toEqual({ [own.id]: 99123 })
+    // The words of a parts list, read as a product page, are no facts.
+    expect(readableFacts('https://brickset.com/inventories/99123-1', { specs: [{ name: 'owl', value: '6' }] })).toEqual({})
+    // A shop's own list price is read as before.
+    for (const [unit, line] of [
+      ['EUR', { value: '39,99 EUR' }],
+      ['EUR', { value: '39,99', unit: 'EUR' }],
+      ['', { value: '39,99' }],
+      ['€', { value: '39,99', unit: '€' }],
+    ] as const) {
+      const uvp = makeProperty('p', { name: 'UVP', unit, type: 'number' })
+      expect(planFacts(p, { specs: [{ name: 'UVP', ...line }] }, [uvp]).patch.values, unit + line.value).toEqual({ [uvp.id]: 39.99 })
+    }
+    expect(readableFacts(URL, extractProductFacts(PAGE.replace('€209.99', '€209,99')))!.specs).not.toContainEqual(expect.objectContaining({ unit: '€' }))
+    // Another line called "Number" is not the set's number; without a euro price nothing is converted.
+    const number = makeProperty('p', { name: 'Setnummer', type: 'number' })
+    expect(planFacts(p, { specs: [{ name: 'Number', value: '5' }] }, [number]).patch.values).toEqual({ [number.id]: 99123 })
+    const noEuros = readableFacts(URL, extractProductFacts(PAGE.replace(', €209.99', '')))!
+    expect(planFacts(p, noEuros, [makeProperty('p', { name: 'UVP', unit: '€', type: 'number' })]).patch).not.toHaveProperty('values')
+  })
+
+  it('show a year and a set number without a thousands separator, other numbers with one', () => {
+    const shown = (name: string, v: number, unit = '') => formatValue(makeProperty('p', { name, unit, type: 'number' }), v, de, makeFormatters('de-DE'))
+    for (const name of ['Erscheinungsjahr', 'Baujahr', 'Jahr', 'Year released', 'Model year', 'Year', 'Release-Jahr'])
+      expect(shown(name, 2024), name).toBe('2024')
+    expect(shown('Setnummer', 76430)).toBe('76430')
+    expect(shown('Teile', 2024)).toBe('2.024')
+    for (const name of ['Stromkosten pro Jahr', 'Per year', 'kWh/year', 'Cost/year', 'Vorjahr', 'Halbjahr']) expect(shown(name, 2024), name).toBe('2.024')
+    expect(shown('Jahr', 2024, 'km')).toBe('2.024 km')
   })
 })
 

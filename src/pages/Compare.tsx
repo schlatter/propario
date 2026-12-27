@@ -332,7 +332,7 @@ export function ComparePage() {
         label,
         (p) => (typeof p.values[prop.id] === 'number' ? (p.values[prop.id] as number) : null),
         prop.type === 'rating' ? 'higher' : directionOf(prop, data!.rules),
-        (n) => `${fmt.number(n)}${unit}`,
+        (n) => (prop.type === 'number' ? formatValue(prop, n, m, fmt) : `${fmt.number(n)}${unit}`),
         (p) => formatValue(prop, p.values[prop.id], m, fmt),
       )
     }

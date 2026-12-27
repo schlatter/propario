@@ -4,6 +4,8 @@ import type { Messages } from '../i18n/en'
 import { hostOf, isTyped } from './values'
 import type { FactPlan } from './page-import'
 import { DIMENSION_UNIT } from './page-import'
+import { legoField } from './lego'
+import { norm } from '../import/normalize'
 
 export function productName(p: Pick<Product, 'brand' | 'model'>, fallback: string): string {
   const brand = p.brand.trim()
@@ -18,11 +20,21 @@ export function avgStars(p: Product): number | null {
   return s.length ? s.reduce((a, b) => a + b, 0) / s.length : null
 }
 
+const YEAR =
+  /^((erscheinungs|release|bau|modell|herstellungs|produktions|veröffentlichungs|kauf) ?)?jahr( der \p{L}+)?$|^((release|model|production|construction|purchase) )?year( released| of (release|construction|production|manufacture|purchase))?$/u
+/** A year or a set number is a name made of digits: "2024", never "2.024". Judged by the field's name, a year by its value too. */
+function isPlainNumber(prop: PropertyDef, v: number): boolean {
+  if (prop.unit || !Number.isInteger(v)) return false
+  if (legoField(prop.name) === 'set-number') return true
+  return v >= 1000 && v <= 2999 && YEAR.test(norm(prop.name))
+}
+
 export function formatValue(prop: PropertyDef, v: PropertyValue | undefined, m: Messages, fmt: Formatters): string {
   if (v === null || v === undefined || v === '') return ''
   if (!isTyped(prop, v)) return String(v)
   switch (prop.type) {
     case 'number':
+      if (isPlainNumber(prop, v as number)) return String(v)
       return `${fmt.number(v as number)}${prop.unit ? ` ${prop.unit}` : ''}`
     case 'boolean':
       return v ? m.common.yes : m.common.no

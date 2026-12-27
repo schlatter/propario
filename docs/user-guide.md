@@ -135,13 +135,16 @@ number (with a unit), yes/no, date, choice, rating or link – and can say wheth
 larger is better**. In _Side by side_ the best value then shows green and the worst red.
 _Quick add_ offers common fields such as width, height, depth and weight.
 
-**LEGO sets:** when a comparison has a LEGO product, _Quick add_ also offers pieces, minifigures,
+**LEGO sets:** when a comparison has a LEGO product, _Quick add_ also offers pieces, minifigures, other figures,
 theme, subtheme, release year and recommended age. A link to lego.com gives the set's name and number (LEGO refuses
 automated access, so nothing more). For the rest choose _Fill from Brickset_ where the picture is missing or in the ⋮ of the set's
 details: Propario reads the set's page at [Brickset](https://brickset.com), a LEGO database, shows
 what it would take and fills only empty fields. The first time it adds the LEGO fields too. The set number
 is the _Manufacturer part no._ under _More details_; type it there when Propario does not know it.
-It also takes a missing picture, name and EAN; list price, launch date and model size go under
+It also takes a missing picture, name and EAN. Your own fields named like _Set number_ or _RRP_ are
+filled too (the list price in euros). _Other figures_ are animals and big figures, counted from the set's
+parts list (“6 owls, 1 spider”); some LEGO only numbers, so they are just “animals” or “creatures”, and
+figures built from bricks are missing: correct the text as you like. The launch date, model size and what has no field go under
 _Imported extras_. Brickset learns only the set number, from your server. The links to LEGO,
 BrickLink and Brickset open in your own browser and carry only the set number.
 

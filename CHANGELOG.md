@@ -6,6 +6,15 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.38.2 — 2026-12-27
+
+- **LEGO sets have a field for other figures:** _Fill from Brickset_ counts animals and big figures from
+  the set's parts list ("6 owls, 1 spider"), apart from the minifigures. A comparison that has LEGO fields
+  already gets it in the _Fields_ tab.
+- **Fixed: _Fill from Brickset_ also fills your own fields** for set number, list price (RRP, in euros)
+  and a piece count called "Teileanzahl (Stk.)" or the like.
+- **Fixed: a year is shown as 2024, not as 2,024,** and a set number without a separator too.
+
 ## 0.38.1 — 2026-12-27
 
 - **LEGO sets get what they are compared by:** a link to lego.com gives name and set number, although

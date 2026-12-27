@@ -19,6 +19,7 @@ import net from 'node:net'
 import zlib from 'node:zlib'
 import { extractImageCandidates, extractProductFacts } from '../src/shared/page-facts.ts'
 import type { ProductFacts } from '../src/shared/product-facts.ts'
+import { figuresIn, isPartsList } from '../src/shared/set-figures.ts'
 
 export { apolloFeatures, extractImageCandidates, extractProductFacts, proseDimensions, stripSiteName, tableSpecs } from '../src/shared/page-facts.ts'
 
@@ -345,6 +346,8 @@ export async function fetchProductImage(
   if (!page.type.includes('html')) throw new ImageFetchError('no-image', 422)
 
   const html = decodeHtml(page.body, page.type)
+  // A LEGO set's parts list is read for its figures only; it has no picture of the set.
+  if (isPartsList(page.url)) throw Object.assign(refused(new ImageFetchError('no-image', 422)), { facts: { specs: figuresIn(html) } })
   const gallery = extractImageCandidates(html, page.url)
   const facts = { ...extractProductFacts(html), ...(gallery.length > 1 ? { images: gallery.slice(0, 10) } : {}) }
   const candidates = gallery.slice(0, 3)
