@@ -266,14 +266,19 @@ describe('Excel export round trip', () => {
   })
 
   it('writes no text into a .csv that a spreadsheet would run, and reads it back as it was', async () => {
-    const texts = ['=HYPERLINK("http://x.example","Shop")', '+49 30 1234', '-solid', '@home', "'=kept", 'plain']
+    const texts = ['=HYPERLINK("http://x.example","Shop")', '+49 30 1234', '-solid', '@home', "'=kept", 'Regal;=1+1', 'a,=1+1', 'plain']
     const project = makeProject({ name: 'Regal' })
     const products = texts.map((model) => makeProduct(project.id, { model, price: 5 }))
-    const blob = workbookToBlob(bundleToWorkbook({ project, products, properties: [], requirements: [] }, en), 'csv')
-    const csv = await blob.text()
-    expect(csv).toContain(`"'=HYPERLINK(`)
-    expect(csv).not.toMatch(/(^|,)"?[=+\-@]/m)
-    const [grid] = Object.values(await readTableFile(new File([blob], 'Regal.csv')))
-    expect(grid.slice(1).map((row) => row.find((c) => texts.includes(String(c?.v)))?.v)).toEqual(texts)
+    for (const decimal of ['.', ','] as const) {
+      const wb = bundleToWorkbook({ project, products, properties: [], requirements: [] }, en)
+      const blob = workbookToBlob(wb, 'csv', decimal)
+      const csv = await blob.text()
+      expect(csv).toContain(`"'=HYPERLINK(`)
+      expect(csv).not.toMatch(/(^|,|;)"[=+\-@]/m)
+      // Every cell is quoted: German spreadsheets split at ";", all of them at a line end.
+      expect(csv).toContain(decimal === ',' ? '"Regal;=1+1";' : '"Regal;=1+1",')
+      const [grid] = Object.values(await readTableFile(new File([blob], 'Regal.csv')))
+      expect(grid.slice(1).map((row) => row.find((c) => texts.includes(String(c?.v)))?.v)).toEqual(texts)
+    }
   })
 })

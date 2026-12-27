@@ -26,13 +26,11 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then fail "$tag exists
 notes=$(cd "$tmp/main" && scripts/release-notes.sh "$tag")
 
 # A fix for a security report goes public with this release: is its advisory ready too?
-if command -v gh >/dev/null; then
-	for state in triage draft; do
-		gh api "repos/{owner}/{repo}/security-advisories?state=$state&per_page=100" \
-			--jq '.[] | "Unpublished security advisory: \(.ghsa_id) \(.severity // "-") \(.summary)"' 2>/dev/null ||
-			echo "Security advisories ($state) could not be listed; look at them on GitHub."
-	done
-fi
+for state in triage draft; do
+	gh api --paginate "repos/{owner}/{repo}/security-advisories?state=$state&per_page=100" \
+		--jq '.[] | "Unpublished security advisory: \(.ghsa_id) \(.severity // "-") \(.summary)"' 2>/dev/null ||
+		echo "Security advisories ($state) could not be listed; look at them on GitHub."
+done
 
 printf 'Release %s from %s\n\n%s\n\n' "$tag" "$(git log -1 --format='%h %s' "$commit")" "$notes"
 read -r -p "Publish $tag? [y/N] " answer

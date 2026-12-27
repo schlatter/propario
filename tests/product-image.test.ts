@@ -349,6 +349,10 @@ describe('fetchProductImage against a local test shop', () => {
         zip?.pipe(res)
         const drip = setInterval(() => (zip ? (zip.write('<p>'), zip.flush()) : res.write('<p>')), 20)
         res.on('close', () => clearInterval(drip))
+      } else if (req.url === '/cut') {
+        // Breaks off in the middle of a compressed page.
+        res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+        res.write(zlib.gzipSync('<p>'.repeat(5000)).subarray(0, 40), () => res.socket?.end())
       } else if (req.url === '/moved') {
         res.writeHead(301, { location: '/product' })
         res.end()
@@ -388,11 +392,19 @@ describe('fetchProductImage against a local test shop', () => {
     await expect(fetchProductImage(`${base}/two-types`, { allowPrivate: true })).rejects.toMatchObject({ code: 'no-image' })
     expect((await fetchProductImage(`${base}/odd-case.jpg`, { allowPrivate: true })).contentType).toBe('image/jpeg')
   })
+  it('ends at once when a compressed page breaks off', async () => {
+    const started = Date.now()
+    await expect(fetchProductPage(`${base}/cut`, { allowPrivate: true, timeoutMs: 3000 })).rejects.toMatchObject({ code: 'failed' })
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
   it('stops at its time limit although the shop keeps sending, plain or compressed', async () => {
     for (let i = 0; i < 2; i++) {
       const started = Date.now()
       await expect(fetchProductPage(`${base}/endless`, { allowPrivate: true, timeoutMs: 200 })).rejects.toMatchObject({ code: 'timeout' })
       expect(Date.now() - started).toBeLessThan(1500)
+      // The connection to the shop is closed as well.
+      await expect.poll(() => new Promise((resolve) => server.getConnections((_, n) => resolve(n)))).toBe(0)
     }
   })
 

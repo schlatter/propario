@@ -101,12 +101,14 @@ export async function openCache(userId: string, wait = OPEN_WAIT): Promise<AppDB
 /** The demo's own copy: invented data, removed by the demo itself (src/demo.ts). */
 export const DEMO_DB = 'propario-demo'
 const SIGNED_OUT = 'propario-signed-out'
+/** An account's copy (`cacheName`), also the fresh one beside a stuck one. */
+const COPY = /^propario-[0-9a-f-]{36}(-[0-9a-z]+)?$/
 
 /** Nobody is signed in: every cached copy leaves this browser – without waiting for other windows. */
 export async function dropCache(): Promise<void> {
   const names = await Dexie.getDatabaseNames().catch(() => [db.name])
   db.close()
-  for (const name of names) if (name.startsWith('propario-') && name !== DEMO_DB && name !== SIGNED_OUT) void Dexie.delete(name).catch(() => {})
+  for (const name of names) if (COPY.test(name)) void Dexie.delete(name).catch(() => {})
   db = new AppDB(SIGNED_OUT)
 }
 

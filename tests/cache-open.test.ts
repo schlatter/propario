@@ -56,14 +56,15 @@ describe("opening this browser's copy", () => {
 
 describe('when nobody is signed in', () => {
   it('no copy of anybody stays in this browser, only the demo', async () => {
-    for (const name of ['propario-u-before', 'propario-u-before-abc1', DEMO_DB, 'something-else']) {
+    const id = '00000000-0000-4000-8000-0000000000c1'
+    for (const name of [`propario-${id}`, `propario-${id}-abc1`, DEMO_DB, 'propario-other']) {
       const copy = new AppDB(name)
       await copy.open()
       copy.close()
     }
     // Not opened by this start: the session ended while the browser was closed.
     await dropCache()
-    await expect.poll(async () => (await Dexie.getDatabaseNames()).filter((n) => n.includes('u-before'))).toEqual([])
-    expect(await Dexie.getDatabaseNames()).toEqual(expect.arrayContaining([DEMO_DB, 'something-else']))
+    await expect.poll(async () => (await Dexie.getDatabaseNames()).filter((n) => n.includes(id))).toEqual([])
+    expect(await Dexie.getDatabaseNames()).toEqual(expect.arrayContaining([DEMO_DB, 'propario-other']))
   })
 })

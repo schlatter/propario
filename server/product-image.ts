@@ -181,15 +181,18 @@ interface Got {
 
 /** GET with manual redirects; every hop goes through safeLookup. */
 function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, deadline, hops = 0 }: GetOptions): Promise<Got> {
-  return new Promise((resolve, reject) => {
+  let timer: NodeJS.Timeout
+  return new Promise<Got>((resolve, reject) => {
     const u = checkUrl(url, allowPrivate, own)
     const lib = u.protocol === 'https:' ? https : http
     const left = deadline - Date.now()
     if (left <= 0) return reject(new ImageFetchError('timeout', 504))
     // One limit for the whole answer: a page that keeps sending a little is stopped too.
-    const timer = setTimeout(() => {
+    let body: NodeJS.ReadableStream | undefined
+    timer = setTimeout(() => {
       reject(new ImageFetchError('timeout', 504))
       req.destroy()
+      ;(body as unknown as { destroy(): void } | undefined)?.destroy()
     }, left)
     const req = lib.get(
       u,
@@ -223,6 +226,9 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, dead
         const chunks: Buffer[] = []
         let size = 0
         const stream = decompress(res)
+        body = stream
+        // Broken off: a decompressor would wait for the rest for ever.
+        res.on('error', () => reject(new ImageFetchError('failed', 502)))
         stream.on('data', (c: Buffer) => {
           size += c.length
           if (size > maxBytes) {
@@ -237,11 +243,10 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, dead
         stream.on('error', () => reject(new ImageFetchError('failed', 502)))
       },
     )
-    req.on('close', () => clearTimeout(timer))
     req.on('error', (e: NodeJS.ErrnoException) =>
       reject(e instanceof ImageFetchError ? e : new ImageFetchError(e && e.code === 'ENOTFOUND' ? 'not-found' : 'failed', 502)),
     )
-  })
+  }).finally(() => clearTimeout(timer))
 }
 
 function statusError(status: number): ImageFetchError {
@@ -301,6 +306,7 @@ export function decodeHtml(body: Buffer, contentType: string): string {
  */
 export async function fetchProductPage(url: string, opts: FetchOptions = {}): Promise<string> {
   const allowPrivate = !!opts.allowPrivate
+  const deadline = Date.now() + (opts.timeoutMs || TIMEOUT_MS)
   checkUrl(url, allowPrivate)
   const own = opts.origin ? await ownAddresses(opts.origin) : undefined
   const page = await get(url, {
@@ -309,7 +315,7 @@ export async function fetchProductPage(url: string, opts: FetchOptions = {}): Pr
     userAgent: opts.userAgent || 'Mozilla/5.0 (compatible; Propario; product image preview)',
     allowPrivate,
     own,
-    deadline: Date.now() + (opts.timeoutMs || TIMEOUT_MS),
+    deadline,
   })
   if (page.status >= 400) throw statusError(page.status)
   if (!page.type.includes('html')) throw new ImageFetchError('no-image', 422)

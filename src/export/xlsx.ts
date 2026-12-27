@@ -140,7 +140,8 @@ function csvOf(sheet: XLSX.WorkSheet, decimal: Decimal): string {
     if (cell.t === 'n') return [at, { t: 's', v: plainNumber(cell.v as number, decimal) }]
     return [at, cell.t === 's' ? { t: 's', v: guarded(String(cell.v)) } : c]
   })
-  return XLSX.utils.sheet_to_csv(Object.fromEntries(cells))
+  // Quoted throughout, so no character inside a text begins a new cell; German spreadsheets split at ";".
+  return XLSX.utils.sheet_to_csv(Object.fromEntries(cells), { FS: decimal === ',' ? ';' : ',', forceQuotes: true })
 }
 
 /** The workbook as a file; csv holds the first sheet (the products) with a BOM, so spreadsheets read umlauts. */

@@ -91,10 +91,10 @@ export function homeboxCsv(items: { product: Product; project: Project }[], m: M
         // Homebox puts every item in a place; one place for what came from here, to sort later.
         'Propario',
         guarded(clip(label(project), TEXT_MAX)),
-        p.purchase.date,
-        p.purchase.price === null ? '' : String(p.purchase.price),
+        guarded(String(p.purchase.date)),
+        typeof p.purchase.price === 'number' ? String(p.purchase.price) : '',
         guarded(clip(p.purchase.retailer.trim(), TEXT_MAX)),
-        p.purchase.warrantyUntil ?? '',
+        guarded(String(p.purchase.warrantyUntil ?? '')),
         p.purchase.retiredOn ? 'true' : 'false',
         guarded(clip(notes, NOTES_MAX)),
         // A shortened link would lead nowhere: one too long for Homebox stays out.

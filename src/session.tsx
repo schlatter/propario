@@ -1,6 +1,6 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, setSignedOutHandler } from './api'
+import { api, ApiError, setSignedOutHandler } from './api'
 import { AppDB, db, DEMO_DB, dropCache, openCache, useCache } from './db/db'
 import type { Settings } from './db/types'
 import { applyLocal, pull, setLocalRole, startSync, useTransport } from './sync'
@@ -26,7 +26,8 @@ type State =
 interface SessionApi {
   state: State
   refresh: () => Promise<void>
-  signOut: () => Promise<void>
+  /** `ended`: the server has ended the session already, such as with the account. */
+  signOut: (ended?: boolean) => Promise<void>
 }
 
 const SessionContext = createContext<SessionApi | null>(null)
@@ -70,6 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (DEMO_ONLY) return setState({ status: 'signed-out', setupNeeded: false })
     setStep('session')
     const s = await api<{ user: SessionUser | null; setupNeeded: boolean; imageFetch: boolean }>('/api/session')
+    if (s.user === undefined) throw new ApiError(502, 'no-answer') // not from this server, such as a proxy's page
     if (!s.user) {
       await dropCache() // the session ended while this browser was closed
       setState({ status: 'signed-out', setupNeeded: s.setupNeeded })
@@ -79,10 +81,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState({ status: 'signed-in', user: s.user, imageFetch: s.imageFetch })
   }, [])
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (ended = false) => {
     if (isDemo()) return void endDemo()
     // Not reached: still signed in, and the person is told (src/App.tsx) instead of believing otherwise.
-    await api('/api/auth/logout', { method: 'POST' })
+    if (!ended && !(await api<{ ok?: boolean }>('/api/auth/logout', { method: 'POST' })).ok) throw new ApiError(502, 'no-answer')
     await dropCache()
     setState({ status: 'signed-out', setupNeeded: false })
   }, [])

@@ -137,7 +137,7 @@ export function AccountSection() {
             className="btn ghost"
             onClick={async () => {
               await api('/api/me/sign-out-everywhere', { method: 'POST', body: {} })
-              await signOut()
+              await signOut(true)
             }}
           >
             {m.account.signOutEverywhere}
@@ -153,7 +153,7 @@ export function AccountSection() {
           onSubmit={async (e) => {
             e.preventDefault()
             await api('/api/me', { method: 'DELETE', body: { confirm: confirmName } })
-            await signOut()
+            await signOut(true)
           }}
         >
           <Field label={m.account.deleteConfirmLabel(me.name)}>

@@ -33,8 +33,10 @@
 /src/debug.ts @schlatter
 /src/diagnostics.ts @schlatter
 /src/domain/ai-export.ts @schlatter
+/src/domain/csv.ts @schlatter
 /src/domain/shared-page.ts @schlatter
 /src/domain/values.ts @schlatter
+/src/export/ @schlatter
 /src/images.ts @schlatter
 /src/import/excel.ts @schlatter
 /src/import/read-file.ts @schlatter

@@ -65,7 +65,9 @@ describe('release-tag', () => {
       const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` }
       return spawnSync('bash', ['scripts/release-tag.sh'], { cwd: work, input: 'n\n', encoding: 'utf8', env }).stdout
     }
-    expect(withGh('case "$2" in *state=draft*) echo "Unpublished security advisory: GHSA-x high A title" ;; esac')).toMatch(/GHSA-x[^]*Release v0\.18\.0/)
+    expect(withGh('case "$3" in *state=draft*) echo "Unpublished security advisory: GHSA-x high A title" ;; esac')).toMatch(/GHSA-x[^]*Release v0\.18\.0/)
+    // Without the GitHub CLI (127: no such command), too.
+    expect(withGh('exit 127')).toMatch(/\(triage\) could not be listed/)
     expect(withGh('exit 1')).toMatch(/\(draft\) could not be listed/)
   })
 
