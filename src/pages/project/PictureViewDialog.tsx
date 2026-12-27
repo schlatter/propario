@@ -253,7 +253,7 @@ export function PictureViewDialog({
                   (f) =>
                     parts[f] && (
                       <span key={f} className={`pview-frame${f === frame ? '' : ' other'}`} style={frameStyle(parts[f]!)} aria-hidden="true">
-                        <span className="pview-frame-label">{m.pictureView.frames[f]}</span>
+                        <span className={`pview-frame-label${parts[f]!.x > 0.5 ? ' flip' : ''}`}>{m.pictureView.frames[f]}</span>
                       </span>
                     ),
                 )
