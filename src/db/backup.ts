@@ -88,22 +88,63 @@ function bundlesOf(file: BackupFile): ProjectBundle[] {
   }))
 }
 
-/** Removes the comparisons this person owns, then adds the backup's comparisons as new ones. */
-export async function restoreReplace(file: BackupFile) {
-  const roles = await rolesOf()
-  for (const [id, role] of Object.entries(roles)) if (role === 'owner') await deleteProject(id)
-  for (const b of bundlesOf(file)) await insertBundle(remapBundle(b, { name: b.project.name }))
+/** Nothing was restored. `leftover`: a part of it could not be deleted again, such as without a connection. */
+export class RestoreError extends Error {
+  leftover: boolean
+  constructor(cause: unknown, leftover: boolean) {
+    super('restore failed', { cause })
+    this.leftover = leftover
+  }
+}
+
+export interface Restored {
+  added: { id: string; name: string; products: number; requirements: number }[]
+  /** Pictures in the file that could not be stored. */
+  lostPictures: number
+}
+
+/** Adds all of the file's comparisons or, when one fails, none (RestoreError). */
+async function addAll(file: BackupFile, nameFor: (name: string) => string | Promise<string>): Promise<Restored> {
+  const tried: string[] = []
+  const added: Restored['added'] = []
+  let lostPictures = 0
+  try {
+    for (const b of bundlesOf(file)) {
+      const copy = remapBundle(b, { name: await nameFor(b.project.name) })
+      tried.push(copy.project.id)
+      lostPictures += await insertBundle(copy)
+      added.push({ id: copy.project.id, name: copy.project.name, products: copy.products.length, requirements: copy.requirements.length })
+    }
+  } catch (e) {
+    let leftover = false
+    for (const id of tried)
+      await deleteProject(id).catch((x: { status?: number }) => {
+        if (x.status !== 404) leftover = true // 404: it is not there, as it should be
+      })
+    throw new RestoreError(e, leftover)
+  }
+  return { added, lostPictures }
+}
+
+/**
+ * Adds the backup's comparisons, then deletes those this person owned before. The old ones go only
+ * once all of the file is there, every picture included; `oldKept` says that some are still there.
+ */
+export async function restoreReplace(file: BackupFile): Promise<Restored & { oldKept: boolean }> {
+  const old = Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))
+  const restored = await addAll(file, (name) => name)
+  let oldKept = restored.lostPictures > 0 && old.length > 0
+  if (!oldKept)
+    for (const id of old)
+      await deleteProject(id).catch((e: { status?: number }) => {
+        if (e.status !== 404) oldKept = true
+      })
+  return { ...restored, oldKept }
 }
 
 /** Adds the backup's comparisons as new copies next to existing data, pictures included; returns what it added. */
-export async function restoreMerge(file: BackupFile): Promise<{ id: string; name: string; products: number; requirements: number }[]> {
-  const added = []
-  for (const b of bundlesOf(file)) {
-    const copy = remapBundle(b, { name: await uniqueProjectName(b.project.name) })
-    await insertBundle(copy)
-    added.push({ id: copy.project.id, name: copy.project.name, products: copy.products.length, requirements: copy.requirements.length })
-  }
-  return added
+export function restoreMerge(file: BackupFile): Promise<Restored> {
+  return addAll(file, (name) => uniqueProjectName(name))
 }
 
 /** Comparisons kept only in this browser by version 0.1 (before accounts). */

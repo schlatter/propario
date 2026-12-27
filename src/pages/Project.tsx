@@ -191,7 +191,7 @@ export function ProjectPage() {
                 >
                   <Glyph name="edit" /> {m.project.editDetails}
                 </button>
-                <ExportChoice close={close} run={(f) => void exportComparison(project.id, f, m)} />
+                <ExportChoice close={close} run={(f) => exportComparison(project.id, f, m)} />
                 {role !== 'viewer' && (images.missing > 0 || images.progress) && (
                   <button
                     title={m.image.loadAllHint}

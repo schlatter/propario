@@ -8,6 +8,10 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **Fixed: in the 3D picture dialog the side-view label is no longer cut off** on narrow screens,
   and on touch screens every button in the dialog is at least 44 px high.
+- **Fixed: _Replace my comparisons_ loses nothing when it fails.** The old comparisons are deleted only
+  once everything in the file is there, pictures included; before, they went first. Adding a file
+  brings all of its comparisons or none.
+- **Fixed: a backup says when pictures are missing** instead of leaving them out without a word.
 
 ## 0.40.0 — 2026-12-27
 

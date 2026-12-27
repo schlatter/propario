@@ -564,16 +564,19 @@ export async function dataUrlToBlob(url: string): Promise<Blob> {
 
 /**
  * Copies products' images into a comparison: data URLs (backups, version 0.1) and images of
- * other comparisons (duplicates) are uploaded; anything unreadable is dropped, never the product.
+ * other comparisons (duplicates) are uploaded; anything unreadable is dropped, never the product,
+ * and counted in `lost`.
  */
-export async function rehostImages(products: Product[], projectId: string): Promise<Product[]> {
+export async function rehostImages(products: Product[], projectId: string): Promise<{ products: Product[]; lost: number }> {
+  let lost = 0
   const rehost = async (src: string | undefined): Promise<string> => {
     try {
       if (src?.startsWith('data:image/')) return await uploadImage(projectId, await shrinkImage(await dataUrlToBlob(src), FURTHER_MAX_SIDE))
-      if (src && IMAGE_PATH.test(src)) return await uploadImage(projectId, await (await fetch(src)).blob())
+      if (src && IMAGE_PATH.test(src)) return await uploadImage(projectId, await pictureAt(src))
     } catch {
       /* dropped, never the product */
     }
+    if (src) lost++
     return ''
   }
   const out: Product[] = []
@@ -594,23 +597,39 @@ export async function rehostImages(products: Product[], projectId: string): Prom
     const drawing = p.drawing && moved.get(p.drawing.src) ? { ...p.drawing, src: moved.get(p.drawing.src)! } : null
     out.push({ ...p, image, images, views: remapViews(p.views, (src) => moved.get(src) ?? ''), drawing })
   }
-  return out
+  return { products: out, lost }
 }
 
-/** For backups: replaces image paths (main and further pictures) with data URLs so the file is complete on its own. */
+/** A picture of this server; an error answer is never taken for one. */
+async function pictureAt(path: string): Promise<Blob> {
+  const res = await fetch(path)
+  if (!res.ok) throw new ImageError(res.status === 404 ? 'not-found' : 'failed')
+  return res.blob()
+}
+
+/** Pictures that `inlineImages` could not read: they still point to this server. */
+export function unreadPictures(products: Pick<Product, 'image' | 'images'>[]): number {
+  return products.flatMap((p) => [p.image, ...(p.images ?? [])]).filter((src) => IMAGE_PATH.test(src)).length
+}
+
+/**
+ * For backups: replaces image paths (main and further pictures) with data URLs so the file is
+ * complete on its own. One the server no longer has is left out; one that could not be read keeps
+ * its path (`unreadPictures` counts these).
+ */
 export async function inlineImages(products: Product[]): Promise<Product[]> {
   const inline = async (src: string): Promise<string> => {
     if (!IMAGE_PATH.test(src)) return src
     try {
-      const blob = await (await fetch(src)).blob()
+      const blob = await pictureAt(src)
       return await new Promise<string>((resolve, reject) => {
         const r = new FileReader()
         r.onload = () => resolve(String(r.result))
         r.onerror = () => reject(r.error)
         r.readAsDataURL(blob)
       })
-    } catch {
-      return src
+    } catch (e) {
+      return e instanceof ImageError && e.code === 'not-found' ? '' : src
     }
   }
   return Promise.all(
@@ -619,7 +638,7 @@ export async function inlineImages(products: Product[]): Promise<Product[]> {
       const done = new Map<string, string>()
       const once = async (src: string) => done.get(src) ?? done.set(src, await inline(src)).get(src)!
       const image = p.image ? await once(p.image) : p.image
-      const images = p.images?.length ? await Promise.all(p.images.map(once)) : undefined
+      const images = p.images?.length ? (await Promise.all(p.images.map(once))).filter(Boolean) : undefined
       return {
         ...p,
         image,

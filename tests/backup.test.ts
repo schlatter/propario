@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../src/api'
 import { db } from '../src/db/db'
-import { exportAll, exportProject, parseBackup, restoreMerge, restoreReplace } from '../src/db/backup'
+import { exportAll, exportProject, parseBackup, restoreMerge, restoreReplace, RestoreError } from '../src/db/backup'
 import {
   addProduct,
   addProperty,
@@ -16,8 +17,10 @@ import {
   startLike,
   updateProduct,
 } from '../src/db/repo'
+import { unreadPictures } from '../src/images'
 import { newId } from '../src/shared/ids'
-import { setMember } from '../server/store.ts'
+import { useTransport, type SyncResult } from '../src/sync'
+import { applyChanges, setMember, sync } from '../server/store.ts'
 import { testServer } from './helpers/server'
 
 async function seed() {
@@ -109,7 +112,7 @@ describe('backup', () => {
 
     const parsed = parseBackup(JSON.stringify(file))
     if (!parsed.ok) throw new Error('parse failed')
-    const added = await restoreMerge(parsed.file)
+    const { added } = await restoreMerge(parsed.file)
     const copy = (await db.projects.toArray()).find((p) => p.name === 'Küchenschrank (2)')!
     // What the import page lists after taking a Propario file.
     expect(added).toEqual([{ id: copy.id, name: 'Küchenschrank (2)', products: 2, requirements: 1 }])
@@ -319,5 +322,119 @@ describe('working together', () => {
     await grace.refresh()
     expect(await grace.cache.products.get(product.id)).toBeUndefined()
     expect((await grace.cache.projects.get(project.id))?.decisionProductId).toBeNull()
+  })
+})
+
+/** Pictures of this server as the browser sees them; `gone` answer 404, `broken` 500, `full` refuses uploads. */
+function pictureServer(state: { gone?: string[]; broken?: string[]; full?: boolean } = {}) {
+  vi.stubGlobal('fetch', async (url: string, init?: { method?: string }) => {
+    if (init?.method === 'POST')
+      return state.full ? Response.json({ error: 'too-many-requests' }, { status: 429 }) : Response.json({ path: `/api/images/${newId()}` })
+    if (state.gone?.includes(url)) return Response.json({ error: 'not-found' }, { status: 404 })
+    if (state.broken?.includes(url)) return Response.json({ error: 'internal' }, { status: 500 })
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { 'content-type': 'image/jpeg' } })
+  })
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      result = ''
+      onload = () => {}
+      async readAsDataURL(b: Blob) {
+        this.result = `data:${b.type};base64,${Buffer.from(await b.arrayBuffer()).toString('base64')}`
+        this.onload()
+      }
+    },
+  )
+  return state
+}
+
+describe('a restore loses nothing', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const names = async () => (await db.projects.toArray()).map((p) => p.name).sort()
+  /** What the server holds, not only this browser. */
+  const onServer = async () => {
+    await ada.refresh()
+    return { names: await names(), products: await db.products.count() }
+  }
+  async function two() {
+    for (const name of ['Lampe', 'Sideboard']) {
+      const p = await createProject({ name })
+      await addProduct(p.id, { brand: 'Nordhaus', model: name })
+    }
+    return exportAll()
+  }
+  /** Breaks the connection from the given request on; `back()` mends it. */
+  function breaksAt(n: number) {
+    let count = 0
+    let broken = true
+    useTransport({
+      async push(changes) {
+        if (broken && ++count >= n) throw new ApiError(0, 'offline')
+        applyChanges(server.db, ada.id, JSON.parse(JSON.stringify(changes)))
+      },
+      pull: async (since) => sync(server.db, ada.id, since) as SyncResult,
+    })
+    return { back: () => void (broken = false) }
+  }
+
+  it('keeps the old comparisons when the server refuses one entry of the file', async () => {
+    const file = await two()
+    const newer = await createProject({ name: 'Newer than the file' })
+    file.products[1].comments = 'a'.repeat(60_000)
+    await expect(restoreReplace(file)).rejects.toMatchObject({ name: 'Error', leftover: false })
+    expect(await onServer()).toEqual({ names: ['Lampe', newer.name, 'Sideboard'], products: 2 })
+  })
+
+  it('keeps them when the connection breaks, at every step, and says that a part may be left', async () => {
+    const file = await two()
+    for (let step = 1; step <= 4; step++) {
+      const connection = breaksAt(step)
+      const failed = await restoreReplace(file).catch((e: unknown) => e)
+      expect(failed, `step ${step}`).toBeInstanceOf(RestoreError)
+      expect((failed as RestoreError).leftover, `step ${step}`).toBe(true)
+      connection.back()
+      const now = await onServer()
+      for (const name of ['Lampe', 'Sideboard']) expect(now.names, `step ${step}`).toContain(name)
+      expect(now.products, `step ${step}`).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('deletes the old ones once all is there, and says when that failed', async () => {
+    const file = await two()
+    expect(await restoreReplace(file)).toMatchObject({ lostPictures: 0, oldKept: false })
+    expect(await onServer()).toEqual({ names: ['Lampe', 'Sideboard'], products: 2 })
+    breaksAt(5) // two comparisons with their contents, then the first delete
+    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    expect((await onServer()).names).toEqual(['Lampe', 'Lampe', 'Sideboard', 'Sideboard'])
+  })
+
+  it('keeps the old ones when a picture of the file could not be stored', async () => {
+    const state = pictureServer()
+    const { product } = await seed()
+    const image = `/api/images/${newId()}`
+    await updateProduct(product, { image })
+    const file = { ...(await exportAll()), products: await db.products.toArray() }
+    state.full = true
+    expect(await restoreReplace(file)).toMatchObject({ lostPictures: 1, oldKept: true })
+    expect((await onServer()).products).toBe(2)
+    expect((await db.products.get(product.id))!.image).toBe(image)
+  })
+
+  it('adds all of a file or none of it', async () => {
+    const file = await two()
+    file.products[1].comments = 'a'.repeat(60_000)
+    await expect(restoreMerge(file)).rejects.toBeInstanceOf(RestoreError)
+    expect(await onServer()).toEqual({ names: ['Lampe', 'Sideboard'], products: 2 })
+  })
+
+  it('never saves an error answer as a picture, and counts the ones that could not be read', async () => {
+    const { product } = await seed()
+    const [good, gone, broken] = [newId(), newId(), newId()].map((id) => `/api/images/${id}`)
+    pictureServer({ gone: [gone], broken: [broken] })
+    await updateProduct(product, { image: good, images: [gone, broken] })
+    const [saved] = (await exportAll()).products
+    expect(saved.image).toMatch(/^data:image\/jpeg;base64,/)
+    expect(saved.images).toEqual([broken])
+    expect(unreadPictures([saved])).toBe(1)
   })
 })

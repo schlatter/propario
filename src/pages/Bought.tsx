@@ -78,7 +78,7 @@ export function BoughtPage() {
           <Menu label={m.common.more} trigger={<Glyph name="more" />}>
             {(close) => (
               <>
-                <ExportChoice close={close} formats={FORMATS} run={(f) => void exportTable(f)} />
+                <ExportChoice close={close} formats={FORMATS} run={exportTable} />
                 <button
                   title={m.bought.homeboxHint}
                   disabled={!homebox.length}

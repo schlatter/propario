@@ -432,7 +432,7 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
           >
             <Glyph name="archive" /> {archived ? m.common.unarchive : m.common.archive}
           </button>
-          <ExportChoice close={close} run={(f) => void exportComparison(project.id, f, m)} />
+          <ExportChoice close={close} run={(f) => exportComparison(project.id, f, m)} />
           <hr />
           <button
             className="danger"
