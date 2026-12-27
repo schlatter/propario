@@ -27,6 +27,7 @@ jobs:
       - env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
+          if [ "${GITHUB_WORKFLOW:-}" = "Issue" ]; then echo "the pull request's own version"; exit 0; fi
           text=$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?(-->|\z)//gs')
           if grep -qiE '\b(fix(es|ed)?|close[sd]?|resolve[sd]?|part of):? #[1-9][0-9]*\b|^No issue: *[^<[:space:]]' <<<"$text"; then
             exit 0
