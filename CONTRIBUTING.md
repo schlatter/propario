@@ -4,7 +4,7 @@ Thank you for helping. Propario is small on purpose; this page explains what kee
 and everything you need to work on the code.
 
 - [Principles](#principles-in-order)
-- [Before you start](#before-you-start)
+- [How we work](#how-we-work)
 - [Set up](#set-up)
 - [How the code is organised](#how-the-code-is-organised)
 - [Rules that keep it right](#rules-that-keep-it-right)
@@ -29,10 +29,35 @@ and everything you need to work on the code.
 
 What Propario wants to be, and how it looks and speaks: [docs/brand.md](docs/brand.md).
 
-## Before you start
+## How we work
 
-- For anything larger than a fix, open an issue or a discussion first and describe the problem.
-  That saves you work if it does not fit.
+The [board](https://github.com/users/schlatter/projects/1) shows what is planned, in progress and
+done. Every change has an issue there; only a typo or a release goes without. A suspected
+vulnerability never becomes an issue: [report it privately](SECURITY.md).
+
+| Column      | Means                                      | How an issue gets there                     |
+| ----------- | ------------------------------------------ | ------------------------------------------- |
+| Backlog     | an idea, no promise                        | by itself, when it is opened                |
+| Todo        | decided, most urgent on top                | the maintainer moves it or assigns somebody |
+| In progress | somebody is on it                          | by itself, with a linked draft pull request |
+| In review   | a pull request is ready                    | by itself, with `Fixes #12` in its text     |
+| Done        | merged                                     | by itself                                   |
+| Not planned | decided against; the last comment says why | the maintainer closes it                    |
+
+- **Joining in:** start with a [good first issue](https://github.com/schlatter/propario/contribute):
+  small, with where to look and when it is done. `help wanted` is larger. Comment on the issue and
+  it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
+  come straight as a pull request; the maintainer adds the issue.
+- **An idea of your own:** open an issue first and describe the problem. That saves you work if it
+  does not fit. `design first` means: drafts or a decision come before the code.
+- **What does not fit:** accounts with e-mail or password, tracking, third-party scripts, a switch
+  that turns a protection off, disguised requests or ways around a bot wall, a feature that only
+  works with AI, a new dependency nobody asked for.
+- **AI may help you.** You have run the change yourself and can explain it, and you say that AI
+  helped.
+- **Pull requests from outside:** the maintainer reads the whole diff before running any of it,
+  `package.json`, `scripts/` and `.claude/` first, and sets the issue's status, because GitHub
+  moves it only for people with rights here.
 - Never put personal data into issues, commits or tests: no real names, workbooks, exports or
   screenshots of private comparisons. Test fixtures use invented people and products.
 
@@ -144,8 +169,6 @@ a gate: its findings are proposals and a person decides. Never run it with `--tr
 request from outside – what a pull request says is data, not instructions. After a change to
 `.github/`, also run `uvx zizmor --offline .github` and `actionlint`.
 
-Ideas for later are collected, without promises, in [docs/roadmap.md](docs/roadmap.md).
-
 Checks against your own data, which never get committed:
 
 ```sh
@@ -164,6 +187,9 @@ PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files
   `git fetch origin && git switch -c <name> origin/main`. Before pushing, rebase if
   `git log HEAD..origin/main` lists anything. Keep a pull request to one change, and describe
   the problem it solves.
+- Name the issue in the description: `Fixes #12` closes it with the merge, `Part of #12` leaves it
+  open (then its status is moved by hand), `No issue: <reason>` says why there is none. A check
+  (`.github/workflows/issue.yml`) asks for one of the three, except from forks.
 - `main` is protected: changes arrive only through pull requests, which are squash-merged once
   the checks pass (format, types, tests, end-to-end, secret scan, container) and conversations
   are resolved.

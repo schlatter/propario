@@ -140,14 +140,15 @@ backups and updates, read [Self-hosting](docs/self-hosting.md).
 
 ## Documentation
 
-| For                       | Read                                                                                      |
-| ------------------------- | ----------------------------------------------------------------------------------------- |
-| Using Propario            | [User guide](docs/user-guide.md)                                                          |
-| Running your own instance | [Self-hosting](docs/self-hosting.md)                                                      |
-| How tables are imported   | [Excel and table import](docs/excel-import.md)                                            |
-| Security and privacy      | [SECURITY.md](SECURITY.md)                                                                |
-| Working on the code       | [CONTRIBUTING.md](CONTRIBUTING.md) · [Design guide](docs/brand.md)                        |
-| What changed              | [CHANGELOG.md](CHANGELOG.md) · [Releases](https://github.com/schlatter/propario/releases) |
+| For                       | Read                                                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Using Propario            | [User guide](docs/user-guide.md)                                                                                               |
+| Running your own instance | [Self-hosting](docs/self-hosting.md)                                                                                           |
+| How tables are imported   | [Excel and table import](docs/excel-import.md)                                                                                 |
+| Security and privacy      | [SECURITY.md](SECURITY.md)                                                                                                     |
+| Working on the code       | [CONTRIBUTING.md](CONTRIBUTING.md) · [Design guide](docs/brand.md)                                                             |
+| What comes next           | [Board](https://github.com/users/schlatter/projects/1) · [Good first issues](https://github.com/schlatter/propario/contribute) |
+| What changed              | [CHANGELOG.md](CHANGELOG.md) · [Releases](https://github.com/schlatter/propario/releases)                                      |
 
 ## Status and contributing
 

@@ -11,9 +11,19 @@
 #    tag messages and taggers too. That catches what the pre-commit check cannot see.
 # 4. With --tree (CI): every tracked file's path, as in 1. CI has no denylist and no outgoing
 #    commits, but it cannot be skipped like a hook.
+# 5. With --text <file>: a text about to be posted on GitHub (issue, comment, pull request) is
+#    checked as in 2. Without a denylist this fails, as nothing would be checked.
 #
 # Only file names and commit ids are printed – the terms themselves must not end up in logs.
 set -euo pipefail
+text=
+if [ "${1:-}" = --text ]; then # before cd: the path is the caller's
+	if [ ! -f "${2:-}" ] || [ ! -s "$2" ]; then
+		echo "repo policy: --text needs a file with text" >&2
+		exit 2
+	fi
+	text=$(cat -- "$2")
+fi
 cd "$(git rev-parse --show-toplevel)"
 
 mode=staged
@@ -21,8 +31,9 @@ case "${1:-}" in
 '') ;;
 --outgoing) mode=outgoing ;;
 --tree) mode=tree ;;
+--text) mode=text ;;
 *)
-	echo "usage: $0 [--outgoing | --tree]" >&2
+	echo "usage: $0 [--outgoing | --tree | --text <file>]" >&2
 	exit 2
 	;;
 esac
@@ -30,9 +41,12 @@ esac
 forbidden='^(private|data|test-results|playwright-report)/|(^|/)\.env($|\.)|\.(db|db-wal|db-shm|sqlite|sqlite3|csv|xlsx|xls|pem|key|p12|pfx)$|(^|/)(propario|produktvergleich)-.*\.json$'
 noreply='@users\.noreply\.github\.com$|^noreply@github\.com$'
 denylist=private/denylist.txt
+# Git-ignored, so a worktree has none of its own: the one of the main checkout counts there too.
+[ -e "$denylist" ] || denylist="$(git rev-parse --path-format=absolute --git-common-dir)/../private/denylist.txt"
 terms=
 if [ -e "$denylist" ]; then # present but unreadable: grep fails and so does the check
 	terms=$(grep -v -E '^\s*(#|$)' "$denylist") || [ $? -eq 1 ] # 1: only comments
+	terms=$(sed 's/[[:space:]]*$//' <<<"$terms") # a Windows line ending or a space would never match
 fi
 
 # grep that fails closed: 0 = match, 1 = no match, anything else stops the script. Never call it
@@ -86,6 +100,12 @@ check_paths() {
 		fi
 	done
 }
+
+if [ "$mode" = text ]; then
+	[ -n "$terms" ] || fail "no terms in private/denylist.txt, so the text was not checked."
+	if has_term "$text"; then fail "the text has a term from $denylist."; fi
+	exit "$failed"
+fi
 
 if [ "$mode" = tree ]; then
 	files=$(git -c core.quotePath=false ls-files)

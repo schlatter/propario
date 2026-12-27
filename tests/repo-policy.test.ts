@@ -82,6 +82,49 @@ describe('staged changes (pre-commit)', () => {
   })
 })
 
+describe('a text for GitHub (--text)', () => {
+  const text = (content: string) => {
+    writeFileSync(join(repo, 'private', 'issue.md'), content)
+    return policy('--text', 'private/issue.md')
+  }
+
+  it('lets a clean text through and refuses a denylisted term without printing it', () => {
+    expect(text('A quilted cover.\n')).toMatchObject({ ok: true, stderr: '' })
+    const run = text('First line.\nAsked by Quill.\n')
+    expect(run.ok).toBe(false)
+    expect(run.stderr).not.toMatch(/quill\b/i)
+  })
+
+  it('finds a term whose line in the denylist ends in a space or a Windows line ending', () => {
+    writeFileSync(join(repo, 'private', 'denylist.txt'), 'Quill\r\nTeststr. \r\n')
+    expect(text('Asked by Quill.\n').ok).toBe(false)
+    expect(text('Near the Teststr. 5\n').ok).toBe(false)
+    expect(text('Fine.\n').ok).toBe(true)
+  })
+
+  it('fails when nothing would be checked: no file, no text, no denylist', () => {
+    expect(policy('--text').ok).toBe(false)
+    expect(policy('--text', 'missing.md').ok).toBe(false)
+    expect(text('').ok).toBe(false)
+    rmSync(join(repo, 'private', 'denylist.txt'))
+    expect(text('Fine.\n').ok).toBe(false)
+  })
+})
+
+it('a worktree uses the denylist of the main checkout', () => {
+  git('add', 'scripts')
+  execFileSync('git', ['-c', 'user.name=Ada', '-c', 'user.email=1+ada@users.noreply.github.com', 'commit', '-q', '-m', 'Script'], { cwd: repo })
+  git('worktree', 'add', '-q', 'private/tree')
+  const tree = join(repo, 'private', 'tree')
+  const check = (content: string) => {
+    writeFileSync(join(tree, 'notes.md'), content)
+    execFileSync('git', ['add', 'notes.md'], { cwd: tree })
+    return spawnSync('bash', ['scripts/check-repo-policy.sh'], { cwd: tree, encoding: 'utf8' }).status
+  }
+  expect(check('Fine.\n')).toBe(0)
+  expect(check('Bought by Quill.\n')).toBe(1)
+})
+
 describe('every tracked file (CI)', () => {
   it('lets a clean tree through and refuses a database anywhere in it', () => {
     commit('a.md', 'Fine.\n')
