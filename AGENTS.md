@@ -80,7 +80,11 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
 4. Its text answers `How I tried it` (say whether you or the person did), `AI used` and
    `Independent review` with what really happened. Every change except a version-only one gets such a
    review: by the reviewers named below, or for one they do not cover by a fresh read-only agent that
-   gets only the issue and the diff.
+   gets only the issue and the diff. Another AI may do the `logic-reviewer`'s part with that file as
+   its brief, instead of it, not on top. Review once, on the finished change; again only when more
+   than wording changed since, and then only that and what it affects. A strong model at high effort
+   for everything the `security-reviewer` covers and for saving, loading, sync, restore and import; a
+   regular one for the rest. In doubt, the strong one.
 
 - **Issues are public.** Write the text to a file and run `scripts/check-repo-policy.sh --text <file>`
   before posting. Nothing from real comparisons, private notes or other private repositories.
