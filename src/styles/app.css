@@ -7289,9 +7289,32 @@ table.compare.duel {
   padding: 1px 6px;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--brand-ink);
   background: var(--brand);
   border-radius: 0 0 4px 0;
+}
+/* A frame in the right half carries its label on its right edge, so a long word
+   (German "Seitenansicht") stays inside the picture instead of being cut off. */
+.pview-frame-label.flip {
+  left: auto;
+  right: 0;
+  border-radius: 0 0 0 4px;
+}
+/* On touch screens every button in this dialog is a full 44 px target (docs/brand.md);
+   with a mouse it stays as it is. Scoped to the dialog, like .page-step .btn. */
+@media (pointer: coarse) {
+  .pview .seg button,
+  .pview .btn {
+    min-height: 44px;
+  }
+  /* The dot stays 28 px so it does not hide the corner; only the touch area
+     grows, to 44 px (28 px dot, border included, plus 11 px each side). */
+  .pview-handle::before {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
 }
 .pview-frame.other .pview-frame-label {
   color: var(--ink);

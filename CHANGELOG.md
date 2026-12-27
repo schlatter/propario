@@ -6,6 +6,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Fixed: in the 3D picture dialog the side-view label is no longer cut off** on narrow screens,
+  and on touch screens every button in the dialog is at least 44 px high.
+
 ## 0.40.0 — 2026-12-27
 
 - **Requirements can check whether a field is filled in,** for every kind of field, the price and the
