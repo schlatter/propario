@@ -163,6 +163,9 @@ runtime image contains only the server's one dependency.
   package with a known weakness of high severity fails, development tools included. CodeQL
   (`.github/workflows/codeql.yml`) scans every pull request, those from forks too; findings of high
   severity or above block a merge.
+- The files that decide all this are listed in `.github/CODEOWNERS`. Only the maintainer changes
+  them, each time after a separate security review; a check on every pull request asks for both
+  (`.github/workflows/security-files.yml`).
 - Each released image carries a signed provenance attestation (Sigstore, via GitHub): which
   workflow built it, from which commit. `gh attestation verify` checks it
   ([docs/self-hosting.md](docs/self-hosting.md)).

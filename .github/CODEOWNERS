@@ -1,0 +1,45 @@
+# Files that decide how safe Propario is. Only the maintainer changes them, each time after a
+# separate security review: .github/workflows/security-files.yml checks both and reads this list.
+#
+# One path per line, from the root: a folder ends in /, no wildcards. Once a second person may
+# write here, also require the review of code owners in the ruleset for main.
+
+# What runs on its own, and what agents are told
+/.claude/ @schlatter
+/.github/ @schlatter
+/.gitignore @schlatter
+/.pre-commit-config.yaml @schlatter
+/AGENTS.md @schlatter
+/SECURITY.md @schlatter
+/scripts/ @schlatter
+
+# What Propario is built from
+/.dockerignore @schlatter
+/.npmrc @schlatter
+/Dockerfile @schlatter
+/compose.yaml @schlatter
+/index.html @schlatter
+/package-lock.json @schlatter
+/package.json @schlatter
+/vite.config.ts @schlatter
+
+# Accounts, access, encryption, sync, and what comes in from outside
+/server/ @schlatter
+/src/api.ts @schlatter
+/src/db/ @schlatter
+/src/debug.ts @schlatter
+/src/diagnostics.ts @schlatter
+/src/domain/shared-page.ts @schlatter
+/src/images.ts @schlatter
+/src/import/ @schlatter
+/src/page-reader.js @schlatter
+/src/service-worker.js @schlatter
+/src/session.tsx @schlatter
+/src/shared/ @schlatter
+/src/sync.ts @schlatter
+
+# The tests that guard all this
+/tests/issue-check.test.ts @schlatter
+/tests/repo-policy.test.ts @schlatter
+/tests/security-files.test.ts @schlatter
+/tests/supply-chain.test.ts @schlatter

@@ -5,6 +5,7 @@
 Fixes #
 
 <!-- The issue's number. Only one step of it: "Part of #12". None, such as a typo or a release: "No issue: <reason>". -->
+<!-- Maintainer, when it touches a file in .github/CODEOWNERS: "Security review: <verdict, what was found>". -->
 
 ## Checklist
 

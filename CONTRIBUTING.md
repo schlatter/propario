@@ -48,6 +48,11 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
   small, with where to look and when it is done. `help wanted` is larger. Comment on the issue and
   it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
   come straight as a pull request; the maintainer adds the issue.
+- **Security files** are the maintainer's: the paths in [.github/CODEOWNERS](.github/CODEOWNERS),
+  among them the server, sync, the dependencies and the workflows. A pull request from somebody else
+  that touches one fails its check. If your change needs one, say so in the issue and the maintainer
+  does that part. Each change there gets a separate security review, and the pull request names its
+  result.
 - **An idea of your own:** open an issue first and describe the problem. That saves you work if it
   does not fit. `design first` means: drafts or a decision come before the code.
 - **What does not fit:** accounts with e-mail or password, tracking, third-party scripts, a switch

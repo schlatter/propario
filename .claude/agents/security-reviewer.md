@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Security and privacy reviewer for Propario. Reviews a change or a planned design against SECURITY.md and the "Never" rules in AGENTS.md (access checks, encryption at rest, secrets, CSRF, CSP, SSRF, input validation, personal data, the optional AI) and returns verified findings with concrete fixes. Use before a change that touches server/, src/shared/, sync, accounts, sharing, pictures, export or AI is called done. Reads only; never changes files.
+description: Security and privacy reviewer for Propario. Reviews a change or a planned design against SECURITY.md and the "Never" rules in AGENTS.md (access checks, encryption at rest, secrets, CSRF, CSP, SSRF, input validation, personal data, the optional AI) and returns verified findings with concrete fixes. Use before a change that touches a file in .github/CODEOWNERS, server/, src/shared/, sync, accounts, sharing, pictures, export or AI is called done. Reads only; never changes files.
 tools: Read, Glob, Grep, Bash
 model: opus
 ---
@@ -62,7 +62,11 @@ code, docs or configuration.
    change or delete next, and what is the smallest boundary that stops it?
 10. **Repository.** No personal data, real workbooks, databases or secrets in the diff; fixtures
     use invented people (Ada, Grace).
-11. **Docs stay true.** If the change makes `SECURITY.md` wrong or incomplete, that is a finding.
+11. **What builds and guards it.** Workflows: least rights, no text from a pull request inside a
+    script, nothing from a pull request runs with a token that may write. The checks in
+    `.github/`, `scripts/` and `.claude/` still fail closed, `.github/CODEOWNERS` still lists every
+    security-relevant file, and dependencies stay pinned.
+12. **Docs stay true.** If the change makes `SECURITY.md` wrong or incomplete, that is a finding.
 
 ## How you report
 
