@@ -24,6 +24,9 @@ async function demo(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
 }
 
+/** The kept pictures are made on Linux; fonts look different elsewhere, so only Linux compares them. */
+const needsLinux = () => test.skip(process.platform !== 'linux', 'the kept pictures are made on Linux')
+
 /** Light and dark, compared with the kept pictures (small anti-aliasing differences allowed). */
 async function looks(page: Page, name: string) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -33,6 +36,7 @@ async function looks(page: Page, name: string) {
 }
 
 test('comparison and "Find and ask" on a desktop', async ({ browser }) => {
+  needsLinux()
   const page = await browser.newPage({ viewport: desktop, locale: 'en-GB' })
   await demo(page)
   await looks(page, 'desktop-table')
@@ -42,6 +46,7 @@ test('comparison and "Find and ask" on a desktop', async ({ browser }) => {
 })
 
 test('"Find and ask" on a phone', async ({ browser }) => {
+  needsLinux()
   const page = await browser.newPage({ viewport: phone, locale: 'en-GB', hasTouch: true, isMobile: true })
   await demo(page)
   await page.getByRole('button', { name: 'Find and ask' }).click()
