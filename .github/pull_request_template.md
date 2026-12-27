@@ -37,6 +37,7 @@ None changed: delete this fold and write "No visible change: <reason>". -->
 ### Please look at
 
 <!-- Where to start reading, what you are unsure about, and any question or note for the maintainer.
+A suspected vulnerability does not belong here: report it privately (SECURITY.md).
 Nothing special: delete this section. -->
 
 ### Tried and reviewed
