@@ -22,7 +22,7 @@ import {
   type PropertyDef,
   type Requirement,
 } from '../db/types.ts'
-import { nowIso, UUID } from './ids.ts'
+import { UUID } from './ids.ts'
 import { SCALE_RANGE } from './review-scales.ts'
 
 export const KINDS = ['projects', 'products', 'properties', 'requirements'] as const
@@ -149,47 +149,83 @@ const isText = (v: unknown) => typeof v === 'string'
 const isMap = (value: unknown, entry: (v: unknown) => boolean) => isObject(value) && Object.values(value).every(entry)
 const isTexts = (value: unknown) => Array.isArray(value) && value.every(isText)
 const isDate = (v: unknown) => isText(v) && !Number.isNaN(Date.parse(v as string))
-const isStars = (v: unknown) => v === null || (typeof v === 'number' && v >= 0 && v <= 5)
+const isStars = (v: unknown) => v === null || (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 5)
+const isMaybe = (ok: (v: unknown) => boolean) => (v: unknown) => v === undefined || ok(v)
+const isNumberOrNull = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v))
+const isFlag = (v: unknown) => typeof v === 'boolean'
 
 /** A rating as the pages show it; older records may lack the note. */
 function isRating(v: unknown): boolean {
   if (!isObject(v)) return false
   const { person, stars, note } = v
-  return [person, note].every((s) => s === undefined || isText(s)) && (stars === undefined || isStars(stars))
+  return [person, note].every(isMaybe(isText)) && isMaybe(isStars)(stars)
 }
 
-/** The fields of a purchase and of a table's view that pages rely on; each may be missing in older purchases. */
-const PURCHASE: Record<string, (v: unknown) => boolean> = {
+/** What pages rely on inside a purchase and a table's view. */
+type Shape = Record<string, (v: unknown) => boolean>
+const PURCHASE: Shape = {
   status: (v) => ['none', 'ordered', 'purchased'].includes(v as string),
   date: isText,
-  price: (v) => v === null || (typeof v === 'number' && Number.isFinite(v)),
+  price: isNumberOrNull,
   retailer: isText,
   note: isText,
 }
-const isTableView = (v: unknown) =>
-  isObject(v) &&
-  isTexts(v.hiddenColumns) &&
-  isMap(v.columnWidths, (w) => typeof w === 'number') &&
-  (v.columnOrder === undefined || isTexts(v.columnOrder)) &&
-  (v.sort === undefined || (isObject(v.sort) && isText(v.sort.column)))
+const TABLE_VIEW: Shape = {
+  hiddenColumns: isTexts,
+  columnWidths: (v) => isMap(v, (w) => typeof w === 'number'),
+  columnOrder: isMaybe(isTexts),
+  sort: isMaybe((v) => isObject(v) && isText(v.column) && (v.dir === 'asc' || v.dir === 'desc')),
+  hideExcluded: isFlag,
+  hideBought: isMaybe(isFlag),
+}
+const hasShape = (shape: Shape) => (v: unknown) => isObject(v) && Object.entries(shape).every(([key, ok]) => ok(v[key]))
 
-const asText = (v: unknown) => (typeof v === 'string' ? v : (JSON.stringify(v) ?? ''))
+/** Anything as a text that may be stored: nothing somebody wrote is thrown away for having the wrong type. */
+const asText = (v: unknown) => (typeof v === 'string' ? v : v === null || v === undefined ? '' : (JSON.stringify(v) ?? '')).slice(0, MAX_STRING)
 const mapOf = (v: unknown) => (isObject(v) ? v : {})
-const listOf = (v: unknown) => (Array.isArray(v) ? v : [])
+const mapEach = (v: unknown, f: (x: unknown) => unknown) => Object.fromEntries(Object.entries(mapOf(v)).map(([k, x]) => [k, f(x)]))
+
+/** Keeps every part that is right; a wrong one becomes its default, or its text where a text belongs. */
+const fixShape = (shape: Shape, base: unknown) => (v: unknown) => {
+  const out: Record<string, unknown> = { ...(structuredClone(base) as object), ...mapOf(v) }
+  for (const [key, ok] of Object.entries(shape)) {
+    if (ok(out[key])) continue
+    const fallback = (base as Record<string, unknown>)[key]
+    if (fallback === undefined) delete out[key]
+    else out[key] = shape[key] === isText ? asText(out[key]) : structuredClone(fallback)
+  }
+  return out
+}
+
+function fixRating(v: unknown) {
+  if (!isObject(v)) return { person: '', stars: null, note: asText(v) }
+  const { person, stars = null, note } = v
+  // Stars that are none stay readable in the note.
+  return isStars(stars)
+    ? { person: asText(person), stars, note: asText(note) }
+    : { person: asText(person), stars: null, note: asText(`${asText(stars)} ${asText(note)}`.trim()) }
+}
+
+function fixPurchase(v: unknown) {
+  const out = fixShape(PURCHASE, TEMPLATES.products.purchase)(v)
+  // A price that is no number ("450 €") stays readable in the note.
+  if (!isNumberOrNull(mapOf(v).price ?? null)) out.note = asText(`${asText(mapOf(v).price)} ${out.note}`.trim())
+  return out
+}
+
+/** Not "now": what has no valid date is not new. */
+const NO_DATE = new Date(0).toISOString()
+const isDateKey = (key: string) => key === 'createdAt' || key === 'updatedAt'
 
 /**
  * What pages rely on beyond the type of a field: when it is right, what to say when it is not, and
  * how `repair` makes it right without losing what somebody wrote.
  */
 const RELIED_ON: Record<string, { ok: (v: unknown) => boolean; say: string; fix: (v: unknown) => unknown }> = {
-  createdAt: { ok: isDate, say: 'a date', fix: () => nowIso() },
-  updatedAt: { ok: isDate, say: 'a date', fix: () => nowIso() },
-  values: {
-    ok: (v) => isMap(v, isPlain),
-    say: 'text, numbers, yes/no or nothing',
-    fix: (v) => Object.fromEntries(Object.entries(mapOf(v)).map(([k, x]) => [k, isPlain(x) ? x : asText(x)])),
-  },
-  extra: { ok: (v) => isMap(v, isText), say: 'text', fix: (v) => Object.fromEntries(Object.entries(mapOf(v)).map(([k, x]) => [k, asText(x)])) },
+  createdAt: { ok: isDate, say: 'a date', fix: () => NO_DATE },
+  updatedAt: { ok: isDate, say: 'a date', fix: () => NO_DATE },
+  values: { ok: (v) => isMap(v, isPlain), say: 'text, numbers, yes/no or nothing', fix: (v) => mapEach(v, (x) => (isPlain(x) ? x : asText(x))) },
+  extra: { ok: (v) => isMap(v, isText), say: 'text', fix: (v) => mapEach(v, asText) },
   checks: {
     ok: (v) => isMap(v, (x) => x === 'pass' || x === 'fail'),
     say: 'pass or fail',
@@ -197,44 +233,31 @@ const RELIED_ON: Record<string, { ok: (v: unknown) => boolean; say: string; fix:
   },
   ratings: {
     ok: (v) => Array.isArray(v) && v.every(isRating),
-    say: 'a person, 0 to 5 stars and a note',
-    fix: (v) =>
-      listOf(v)
-        .filter(isObject)
-        .map(({ person = '', stars = null, note = '' }) =>
-          // Stars that are none stay readable in the note.
-          isStars(stars)
-            ? { person: asText(person), stars, note: asText(note) }
-            : { person: asText(person), stars: null, note: `${asText(stars)} ${asText(note)}`.trim() },
-        ),
+    say: 'a person, 0 to 5 whole stars and a note',
+    fix: (v) => (Array.isArray(v) ? v.filter((x) => x !== null).map(fixRating) : []),
   },
   status: { ok: (v) => (PROJECT_STATUSES as unknown[]).includes(v), say: 'a known status', fix: () => 'research' },
   priority: { ok: (v) => (PRIORITIES as unknown[]).includes(v), say: 'a known priority', fix: () => 'info' },
   type: { ok: (v) => (PROPERTY_TYPES as unknown[]).includes(v), say: 'a known type', fix: () => 'text' },
-  options: { ok: isTexts, say: 'a list of texts', fix: (v) => listOf(v).map(asText) },
-  purchase: {
-    ok: (v) => isObject(v) && Object.entries(PURCHASE).every(([key, ok]) => v[key] === undefined || ok(v[key])),
-    say: 'a status, a date, a price, a shop and a note',
-    fix: (v) => ({
-      ...(TEMPLATES.products.purchase as object),
-      ...Object.fromEntries(Object.entries(mapOf(v)).filter(([key, x]) => !Object.hasOwn(PURCHASE, key) || PURCHASE[key](x))),
-    }),
-  },
-  tableView: {
-    ok: isTableView,
-    say: 'columns with their widths and order',
-    fix: (v) => {
-      const kept = { ...(TEMPLATES.projects.tableView as object), ...mapOf(v) }
-      return isTableView(kept) ? kept : structuredClone(TEMPLATES.projects.tableView)
-    },
-  },
+  options: { ok: isTexts, say: 'a list of texts', fix: (v) => (Array.isArray(v) ? v.map(asText) : []) },
+  purchase: { ok: hasShape(PURCHASE), say: 'a status, a date, a price, a shop and a note', fix: fixPurchase },
+  tableView: { ok: hasShape(TABLE_VIEW), say: 'columns, their widths and order', fix: fixShape(TABLE_VIEW, TEMPLATES.projects.tableView) },
 }
 
-/** Makes what pages rely on right in a record from an old backup, or stored before a rule existed. A sound record stays the same object. */
-export function repair<T extends object>(record: T): T {
+/**
+ * Completes a record from an old backup or from before a rule existed, and makes right what pages
+ * rely on. A sound record stays the same object.
+ */
+export function repair<T extends object>(kind: Kind, record: T): T {
   const r = record as Record<string, unknown>
-  const wrong = Object.keys(RELIED_ON).filter((key) => r[key] !== undefined && !RELIED_ON[key].ok(r[key]))
-  return wrong.length ? { ...record, ...Object.fromEntries(wrong.map((key) => [key, RELIED_ON[key].fix(r[key])])) } : record
+  const better: Record<string, unknown> = {}
+  for (const [key, standard] of Object.entries(TEMPLATES[kind])) {
+    if (key === 'id' || key === 'projectId') continue
+    const rule = Object.hasOwn(RELIED_ON, key) ? RELIED_ON[key] : undefined
+    if (rule ? !rule.ok(r[key]) : r[key] === undefined)
+      better[key] = rule && (r[key] !== undefined || isDateKey(key)) ? rule.fix(r[key]) : structuredClone(standard)
+  }
+  return Object.keys(better).length ? { ...record, ...better } : record
 }
 
 /**
@@ -294,7 +317,8 @@ export function checkFields(kind: Kind, fields: Record<string, unknown>): string
       return 'views: front, side or back, each a picture from this server with an optional crop'
     if (!checkStrings(value)) return `field ${key} is too large or too deep`
   }
-  if (tooLarge(fields)) return 'record too large'
+  // Votes and rankings are bounded by their own shape, one entry per account.
+  if (tooLarge(sharedPart(fields))) return 'record too large'
   return null
 }
 
@@ -471,7 +495,7 @@ export function checkChange(c: unknown): string | null {
  * only when they are not links at all.
  */
 export function sanitize<T extends AnyRecord>(kind: Kind, record: T): T {
-  const r = { ...repair(record) } as Record<string, unknown>
+  const r = { ...repair(kind, record) } as Record<string, unknown>
   const extra = { ...(r.extra as Record<string, string>) }
   for (const key of URL_FIELDS) {
     if (typeof r[key] === 'string' && r[key] !== '' && !/^https?:\/\//i.test(r[key] as string)) {

@@ -9,7 +9,7 @@ import { hashToken } from './crypto.ts'
 import { makeProduct, makeProject, makeProperty } from '../src/db/factories.ts'
 import { newId } from '../src/shared/ids.ts'
 import type { Change } from '../src/shared/records.ts'
-import type { Product } from '../src/db/types.ts'
+import type { Product, Project } from '../src/db/types.ts'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -233,6 +233,17 @@ describe('shared on purpose', () => {
     patch(grace, { rankings: { [grace]: { seeds: ids, results: duels, past: past.slice(0, 2) } } })
     patch(ada, { notes: 'a'.repeat(40_000), description: 'a'.repeat(40_000) })
     patch(ada, { rankings: { [ada]: { seeds: ids, results: duels, past: past.slice(0, 2) } } })
+    // Nor the owner's copy or backup of it.
+    const record = { ...(sync(db, ada, 0).records.find((r) => r.data.id === project.id)!.data as Project), id: newId() }
+    expect(JSON.stringify(record).length).toBeGreaterThan(600_000)
+    applyChanges(db, ada, [{ op: 'create', kind: 'projects', record }])
+  })
+
+  it('completes a new record that lacks fields, so no page meets a gap', () => {
+    const { project } = seedProject(ada)
+    const { id, createdAt, updatedAt } = makeProduct(project.id)
+    applyChanges(db, ada, [{ op: 'create', kind: 'products', record: { id, projectId: project.id, createdAt, updatedAt } as Product }])
+    expect(sync(db, ada, 0).records.find((r) => r.data.id === id)!.data).toMatchObject({ brand: '', purchase: { status: 'none', note: '' }, ratings: [] })
   })
 
   it('refuses what would break the pages of the others, in new records and in changes', () => {

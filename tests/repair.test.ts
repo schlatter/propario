@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { AppDB } from '../src/db/db'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/db/factories'
 import type { Product } from '../src/db/types'
-import { avgStars, formatValue } from '../src/domain/display'
+import { avgStars, formatValue, isNew } from '../src/domain/display'
 import { parseNumber } from '../src/domain/values'
 import { makeFormatters } from '../src/i18n'
 import { en } from '../src/i18n/en'
@@ -19,8 +19,8 @@ const broken = () =>
     values: { [FIELD]: { toString: 1 }, kept: 5 },
     extra: { Colour: { a: 1 }, Wood: 'oak' },
     checks: { a: 'pass', b: 'maybe' },
-    ratings: [null, { person: 'Ada', stars: -1, note: 'wobbly' }, { person: 'Grace', stars: 4, note: '' }],
-    purchase: { status: 'purchased', date: 5, retailer: 'Shop', note: { a: 1 }, returnUntil: '2027-01-02' },
+    ratings: [null, 'a note', { person: 'Alan', stars: 4.5, note: 'x' }, { person: 'Ada', stars: -1, note: 'wobbly' }, { person: 'Grace', stars: 4, note: '' }],
+    purchase: { status: 'purchased', date: 5, price: '450 €', retailer: 15, note: 'paid cash', returnUntil: '2027-01-02' },
   }) as unknown as Product
 
 describe('records that a rule would refuse today', () => {
@@ -33,10 +33,12 @@ describe('records that a rule would refuse today', () => {
       extra: { Colour: '{"a":1}', Wood: 'oak' },
       checks: { a: 'pass' },
       ratings: [
+        { person: '', stars: null, note: 'a note' },
+        { person: 'Alan', stars: null, note: '4.5 x' },
         { person: 'Ada', stars: null, note: '-1 wobbly' },
         { person: 'Grace', stars: 4, note: '' },
       ],
-      purchase: { status: 'purchased', date: '', retailer: 'Shop', note: '', returnUntil: '2027-01-02' },
+      purchase: { status: 'purchased', date: '5', price: null, retailer: '15', note: '450 € paid cash', returnUntil: '2027-01-02' },
     })
     for (const [kind, record] of [
       ['projects', { ...project, status: '__proto__', tableView: {}, createdAt: '' }],
@@ -49,9 +51,34 @@ describe('records that a rule would refuse today', () => {
     }
   })
 
-  it('leaves a sound record, also an old one with fields missing, exactly as it is', () => {
-    const old = { ...makeProduct(project.id), purchase: { status: 'none' }, ratings: [{ person: 'Ada', stars: 3 }] }
-    for (const r of [project, makeProduct(project.id), makeProperty(project.id), makeRequirement(project.id), old]) expect(repair(r)).toBe(r)
+  it('leaves a sound record as it is, and only adds what an older one lacks', () => {
+    for (const [kind, r] of [
+      ['projects', project],
+      ['products', makeProduct(project.id, { ratings: [{ person: 'Ada', stars: 3 } as never] })],
+      ['properties', makeProperty(project.id)],
+      ['requirements', makeRequirement(project.id)],
+    ] as const)
+      expect(repair(kind, r)).toBe(r)
+    const old = { id: project.id, projectId: project.id, brand: 'Nordhaus', purchase: { status: 'purchased' } }
+    const r = repair('products', old) as unknown as Product
+    expect(r).toMatchObject({ brand: 'Nordhaus', model: '', values: {}, purchase: { status: 'purchased', date: '', price: null, retailer: '', note: '' } })
+    expect(isNew(r.createdAt)).toBe(false)
+  })
+
+  it('a wrong part of a table view does not cost the right ones', () => {
+    const tableView = { hiddenColumns: ['brand'], columnWidths: { model: 200 }, columnOrder: 5, hideExcluded: { toString: 1 }, hideBought: 'x' }
+    expect(checkFields('projects', { tableView })).toMatch(/must be/)
+    expect(repair('projects', { ...project, tableView }).tableView).toEqual({ hiddenColumns: ['brand'], columnWidths: { model: 200 }, hideExcluded: false })
+  })
+
+  it('stays within what may be stored', () => {
+    const long = 'a'.repeat(50_000)
+    const r = sanitize('products', {
+      ...makeProduct(project.id),
+      extra: { a: { b: long } },
+      ratings: [{ person: 'Ada', stars: 9, note: long }],
+    } as unknown as Product)
+    expect(checkFields('products', r as unknown as Record<string, unknown>)).toBeNull()
   })
 
   it('never reach a page: this browser puts them right when it reads its copy', async () => {

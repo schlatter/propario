@@ -1,7 +1,19 @@
 import { tx, type DB } from './db.ts'
 import { hasKey, open, openBytes, seal, sealBytes } from './crypto.ts'
 import { newId, nowIso } from '../src/shared/ids.ts'
-import { applyPatch, checkChange, IMAGE_PATH, KINDS, PERSONAL, sharedPart, tooLarge, type AnyRecord, type Change, type Kind } from '../src/shared/records.ts'
+import {
+  applyPatch,
+  checkChange,
+  IMAGE_PATH,
+  KINDS,
+  PERSONAL,
+  repair,
+  sharedPart,
+  tooLarge,
+  type AnyRecord,
+  type Change,
+  type Kind,
+} from '../src/shared/records.ts'
 
 /**
  * Comparisons and everything in them. Private by default, shared on purpose:
@@ -152,7 +164,7 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
     const touched = new Set<string>()
     for (const c of changes as Change[]) {
       if (c.op === 'create') {
-        const r = c.record as AnyRecord & { projectId?: string }
+        const r = repair(c.kind, c.record) as AnyRecord & { projectId?: string } // complete, whoever sent it
         if (c.kind === 'projects') {
           if (db.prepare('SELECT 1 FROM projects WHERE id = ?').get(r.id)) throw new AccessError('project exists', 409)
           db.prepare('INSERT INTO projects (id, owner_id) VALUES (?, ?)').run(r.id, userId)

@@ -36,7 +36,10 @@ export function BoughtPage() {
   useEffect(() => setQuery(new URLSearchParams(hash.slice(1)).get('q') ?? ''), [hash])
   const [retired, setRetired] = useState(false)
   const data = useLiveQuery(async () => {
-    const [products, projects] = await Promise.all([db.products.filter((p) => p.purchase.status !== 'none').toArray(), db.projects.toArray()])
+    const [products, projects] = await Promise.all([
+      db.products.toArray().then((all) => all.filter((p) => p.purchase.status !== 'none')),
+      db.projects.toArray(),
+    ])
     const byId = new Map(projects.map((p) => [p.id, p]))
     return products.flatMap((product) => {
       const project = byId.get(product.projectId)
