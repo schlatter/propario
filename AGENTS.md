@@ -78,14 +78,16 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
 3. Pull request with `Fixes #<n>`; GitHub does the rest. New ideas found on the way become an issue
    in the backlog, not part of the change.
 4. Its text answers `How I tried it` (say whether you or the person did), `AI used` and
-   `Independent review` with what really happened. Every change except a version-only one gets such a
-   review: by the reviewers named below, or for one they do not cover by a fresh read-only agent that
-   gets only the issue and the diff. Another AI may do the `logic-reviewer`'s part with that file as
-   its brief, instead of it, not on top. Review once, on the finished change; again only when more
-   than wording changed since, and then only that and what it affects. What the `security-reviewer`
-   covers is then reviewed again as a whole, fixes included. A strong model at high effort for that
-   and for saving, loading, sync, restore and import; a regular one for the rest. In doubt, the
-   strong one.
+   `Independent review` with what really happened. Every change except a version-only one gets such a review: by
+   the reviewers named below, or for one they do not cover by a fresh read-only agent that gets only
+   the issue and the diff. An AI that did not write the change may do the `logic-reviewer`'s part
+   instead of it, not on top, with `.claude/agents/logic-reviewer.md`, the intent and the rules as
+   its brief. Review once, on the finished change; again only when more than spelling or layout
+   changed since, and then only that and what it affects. What the `security-reviewer` covers is
+   then reviewed again as a whole, fixes included, until a round confirms nothing of high or medium
+   severity; low findings are fixed or named without another round. After three rounds, stop and ask
+   the person. A strong model at high effort for that and for saving, loading, sync, restore and
+   import; a regular one for the rest. In doubt, the strong one.
 
 - **Issues are public.** Write the text to a file and run `scripts/check-repo-policy.sh --text <file>`
   before posting. Nothing from real comparisons, private notes or other private repositories.
