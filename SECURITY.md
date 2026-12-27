@@ -166,7 +166,12 @@ runtime image contains only the server's one dependency.
 - The files that matter most for security are listed in `.github/CODEOWNERS`. Except for
   Dependabot's updates, with their own rules above, only the maintainer changes them, after a
   separate security review. A check on every pull request refuses others and asks for the review's
-  result (`.github/workflows/security-files.yml`); it cannot tell how good the review was.
+  result (`.github/workflows/security-files.yml`); it cannot tell how good the review was. This and
+  the two other checks of a pull request's description always run in the version on `main` too, with
+  nothing from the pull request. A pull request could still add a result of the same name, so the
+  maintainer looks at `.github/` before every merge. GitHub blocks the event they use
+  (`pull_request_target`) in public repositories; a policy in the settings allows it for these three,
+  and `tests/supply-chain.test.ts` refuses it everywhere else.
 - Each released image carries a signed provenance attestation (Sigstore, via GitHub): which
   workflow built it, from which commit. `gh attestation verify` checks it
   ([docs/self-hosting.md](docs/self-hosting.md)).

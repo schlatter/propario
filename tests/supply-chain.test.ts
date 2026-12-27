@@ -55,6 +55,23 @@ describe('supply chain', () => {
     expect(flow.match(/\w+(-\w+)*: write/g)).toEqual(['security-events: write'])
   })
 
+  it('runs only the three rule checks from main, with nothing from the pull request and no right to write', () => {
+    // Events that run with this repository's rights although somebody else caused them.
+    const trusted = workflows.filter((file) => /pull_request_target|workflow_run|issue_comment/.test(read(file)))
+    // The policy "Rule checks run from main" in the repository's settings names the same three.
+    expect(trusted.sort()).toEqual(['issue', 'review', 'security-files'].map((name) => `.github/workflows/${name}.yml`))
+    for (const file of trusted) {
+      const flow = read(file).replace(/^ *#.*\n/gm, '') // without comments
+      expect(flow, file).toMatch(/^permissions: \{\}$/m)
+      const rights = flow.split(/^ +permissions:.*\n/m).slice(1)
+      for (const block of rights) expect(block.split(/^ +(?:steps|env|runs-on):/m)[0], file).toMatch(/^( +(contents|pull-requests): read( #.*)?\n)+$/)
+      expect(flow.match(/permissions:/g)?.length, file).toBe(rights.length + 1)
+      // No action, so no checkout; nothing fetched or run; a description is data, never part of a script.
+      expect(flow, file).not.toMatch(/uses:|secrets|\b(eval|source|curl|wget|npx|npm|node|git|python3?)\b|\b(ba|z)?sh\b|repo clone|pr checkout/)
+      expect(flow.replace(/^ +[A-Z_]+: \$\{\{ [\w.]+ \}\}$/gm, ''), file).not.toContain('${{')
+    }
+  })
+
   it('lets Dependabot watch dependencies, Actions and the base image, each a week after release', () => {
     const config = read('.github/dependabot.yml')
     const blocks = config.split(/\n(?=  - package-ecosystem:)/).slice(1)

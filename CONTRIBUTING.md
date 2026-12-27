@@ -67,9 +67,11 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
   `Independent review`. A check (`.github/workflows/review.yml`) asks everybody but Dependabot for
   them. It cannot tell whether they are true, so the maintainer looks: when the answers do not fit
   the change, or nobody can explain it, the maintainer asks once and then closes the pull request.
-- **Pull requests from outside:** the maintainer reads the whole diff before running any of it,
-  `package.json`, `scripts/`, `.github/` and `.claude/` first, and sets the issue's status, because
-  GitHub moves it only for people with rights here.
+- **Pull requests from outside:** the checks that read the description and the names of the changed
+  files answer at once, in the version on `main`. The others wait for the maintainer's approval. The
+  maintainer reads the whole diff before running any of it, `package.json`, `scripts/`, `.github/`
+  and `.claude/` first, and sets the issue's status, because GitHub moves it only for people with
+  rights here.
 - Never put personal data into issues, commits or tests: no real names, workbooks, exports or
   screenshots of private comparisons. Test fixtures use invented people and products.
 
