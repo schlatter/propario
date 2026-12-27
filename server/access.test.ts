@@ -9,6 +9,7 @@ import { hashToken } from './crypto.ts'
 import { makeProduct, makeProject, makeProperty } from '../src/db/factories.ts'
 import { newId } from '../src/shared/ids.ts'
 import type { Change } from '../src/shared/records.ts'
+import type { Product } from '../src/db/types.ts'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -186,15 +187,52 @@ describe('shared on purpose', () => {
     // Restored or duplicated: nobody else is in it yet, so everything is kept.
     expect(add(ada)).toMatchObject({ votes: { [ada]: 'dislike', [grace]: 'like' }, favorites: { [ada]: true, [grace]: true } })
     setMember(db, ada, project.id, grace, 'editor')
-    expect(add(grace)).toMatchObject({ votes: { [grace]: 'like' }, favorites: { [grace]: true } })
-    expect((add(grace) as { votes: object }).votes).toEqual({ [grace]: 'like' })
-    expect((add(ada) as { votes: object }).votes).toEqual({ [ada]: 'dislike' })
+    const { votes, favorites } = add(grace) as Product
+    expect({ votes, favorites }).toEqual({ votes: { [grace]: 'like' }, favorites: { [grace]: true } })
+    const own = add(ada) as Product
+    expect({ votes: own.votes, favorites: own.favorites }).toEqual({ votes: { [ada]: 'dislike' }, favorites: { [ada]: true } })
     // Nor by deleting a product and adding it again under the same id.
     applyChanges(db, grace, [
       { op: 'delete', kind: 'products', id: product.id, projectId: project.id },
       { op: 'create', kind: 'products', record: { ...judged(), id: product.id } },
     ])
     expect((sync(db, ada, 0).records.find((r) => r.data.id === product.id)!.data as { votes: object }).votes).toEqual({ [grace]: 'like' })
+  })
+
+  it('a star from before stars were personal, set in a shared comparison, is only that of who set it', () => {
+    const { project, product } = seedProject(ada)
+    const stored = (id: string) => sync(db, ada, 0).records.find((r) => r.data.id === id)!.data as Product
+    const patch = (who: string, id: string, fields: Record<string, unknown>) =>
+      applyChanges(db, who, [{ op: 'patch', kind: 'products', id, projectId: project.id, patch: fields }])
+    const old = makeProduct(project.id, { model: 'Starred before sharing', candidate: 'favorite' })
+    applyChanges(db, ada, [{ op: 'create', kind: 'products', record: old }])
+    setMember(db, ada, project.id, grace, 'editor')
+    for (const claim of [{ favorite: true }, { candidate: 'favorite' as const }]) {
+      const record = makeProduct(project.id, { ...claim, favorites: { [ada]: true } })
+      applyChanges(db, grace, [{ op: 'create', kind: 'products', record }])
+      expect(stored(record.id)).toMatchObject({ favorite: false, favorites: { [grace]: true } })
+      expect(stored(record.id).favorites).not.toHaveProperty(ada)
+      expect(stored(record.id).candidate).not.toBe('favorite')
+      patch(grace, product.id, claim)
+      expect(stored(product.id)).toMatchObject({ favorite: false, favorites: { [grace]: true } })
+      expect(stored(product.id).candidate).not.toBe('favorite')
+    }
+    // One that was there before stays everyone's when the status changes (statusPatch).
+    patch(grace, old.id, { candidate: 'checked', favorite: true })
+    expect(stored(old.id)).toMatchObject({ candidate: 'checked', favorite: true, favorites: {} })
+  })
+
+  it("a viewer's own ranking, however long, never blocks what the others change", () => {
+    const { project } = seedProject(ada)
+    setMember(db, ada, project.id, grace, 'viewer')
+    const ids = Array.from({ length: 1000 }, newId)
+    const duels = ids.map((id, i) => [id, ids[(i + 1) % ids.length]])
+    const patch = (who: string, fields: Record<string, unknown>) =>
+      applyChanges(db, who, [{ op: 'patch', kind: 'projects', id: project.id, projectId: project.id, patch: fields }])
+    const past = Array.from({ length: 3 }, () => ({ until: '2026-12-01', seeds: ids, results: duels, out: ids }))
+    patch(grace, { rankings: { [grace]: { seeds: ids, results: duels, past: past.slice(0, 2) } } })
+    patch(ada, { notes: 'a'.repeat(40_000), description: 'a'.repeat(40_000) })
+    patch(ada, { rankings: { [ada]: { seeds: ids, results: duels, past: past.slice(0, 2) } } })
   })
 
   it('refuses what would break the pages of the others, in new records and in changes', () => {
@@ -213,6 +251,13 @@ describe('shared on purpose', () => {
       ['products', { checks: { [field]: 'maybe' } }],
       ['products', { ratings: [null] }],
       ['products', { ratings: [{ person: { a: 1 }, stars: 3, note: '' }] }],
+      ['products', { ratings: [{ person: 'Ada', stars: -1, note: 'x' }] }],
+      ['products', { purchase: { status: 'purchased', date: 5 } }],
+      ['products', { purchase: { status: 'purchased', retailer: { a: 1 } } }],
+      ['products', { purchase: { status: '__proto__' } }],
+      ['projects', { status: '__proto__' }],
+      ['projects', { tableView: {} }],
+      ['projects', { tableView: { hiddenColumns: [], columnWidths: {}, columnOrder: 'a' } }],
     ] as const) {
       expect(() => patch(kind, fields), JSON.stringify(fields)).toThrow(/must be/)
       if (kind === 'products')

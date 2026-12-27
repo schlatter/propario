@@ -8,8 +8,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **Fixed: in the 3D picture dialog the side-view label is no longer cut off** on narrow screens,
   and on touch screens every button in the dialog is at least 44 px high.
-- **Security: what people write into a shared comparison is checked more strictly.** Votes, stars and
-  rankings always come from the person themselves, and entries that would break a page are refused.
+- **Security: what people write into a shared comparison is checked more strictly.** Once a
+  comparison is shared, new votes, stars and rankings come only from the person themselves. Entries
+  a page cannot show are refused, and ones stored earlier no longer break it.
 
 ## 0.40.0 — 2026-12-27
 

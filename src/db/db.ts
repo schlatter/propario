@@ -3,6 +3,7 @@ import type { Product, Project, PropertyDef, Requirement, Settings } from './typ
 import { DEFAULT_PEOPLE } from '../config'
 import { api } from '../api'
 import { report } from '../diagnostics'
+import { repair } from '../shared/records'
 
 /**
  * The browser's copy of what the signed-in person may see. The server is the source of truth:
@@ -31,6 +32,8 @@ export class AppDB extends Dexie {
       requirements: 'id, projectId',
       meta: 'key',
     })
+    // What an older version or server let in must not break a page: put right whenever it is read.
+    for (const table of [this.projects, this.products, this.properties, this.requirements]) table.hook('reading', (r: object | undefined) => r && repair(r))
   }
 }
 

@@ -7,7 +7,7 @@ import type { Product, PropertyDef } from '../db/types'
 import { isValidGtin, type ProductFacts, type Spec } from '../shared/product-facts.ts'
 import { isPartsList } from '../shared/set-figures.ts'
 import { makeProperty } from '../db/factories.ts'
-import { norm, splitUnit } from '../import/normalize.ts'
+import { MAX_NAME, norm, splitUnit } from '../import/normalize.ts'
 
 /** The set number in an address of lego.com or Brickset; a variant ("-3") stays when it is not the first. */
 export function setNumberInUrl(url: string): string {
@@ -96,6 +96,7 @@ const NAMES: Record<KnownField, string[]> = {
 /** Which LEGO field a name means. For LEGO products only: other data sheets use the same words for different things. */
 export function legoField(name: string): KnownField | undefined {
   // "Teileanzahl (Stk.)": a count's unit is no unit elsewhere, so an import leaves it in the name.
+  if (name.length > MAX_NAME) return undefined
   const n = norm(splitUnit(name.replace(/\s*\((stk|stück|st|pcs)\.?\)\s*$/i, '')).name)
   return (Object.keys(NAMES) as KnownField[]).find((key) => NAMES[key].includes(n))
 }

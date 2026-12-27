@@ -1,7 +1,7 @@
 import { tx, type DB } from './db.ts'
 import { hasKey, open, openBytes, seal, sealBytes } from './crypto.ts'
 import { newId, nowIso } from '../src/shared/ids.ts'
-import { applyPatch, checkChange, IMAGE_PATH, KINDS, PERSONAL, tooLarge, type AnyRecord, type Change, type Kind } from '../src/shared/records.ts'
+import { applyPatch, checkChange, IMAGE_PATH, KINDS, PERSONAL, sharedPart, tooLarge, type AnyRecord, type Change, type Kind } from '../src/shared/records.ts'
 
 /**
  * Comparisons and everything in them. Private by default, shared on purpose:
@@ -115,6 +115,17 @@ function touchProject(db: DB, projectId: string, seq: number, at: string): void 
 
 const shared = (db: DB, projectId: string) => !!db.prepare('SELECT 1 FROM members WHERE project_id = ? LIMIT 1').get(projectId)
 
+/** A star from before stars were personal: it counts for everyone who has not chosen (src/domain/verdict.ts). */
+const oldStar = (r: Record<string, unknown>) => r.favorite === true || r.candidate === 'favorite'
+
+/** The old star as this person's own. */
+function asOwnStar(r: Record<string, unknown>, userId: string): Record<string, unknown> {
+  const own = { ...r, favorites: { [userId]: true, ...(r.favorites as object) } } as Record<string, unknown>
+  if (own.favorite) own.favorite = false
+  if (own.candidate === 'favorite') own.candidate = 'checked'
+  return own
+}
+
 /**
  * A new record in a shared comparison (a duplicated product) brings no votes, stars or rankings in
  * the name of others. Only a comparison nobody else is in yet takes them: a restored or duplicated one.
@@ -122,7 +133,7 @@ const shared = (db: DB, projectId: string) => !!db.prepare('SELECT 1 FROM member
 function onlyOwnEntries(record: AnyRecord, userId: string): AnyRecord {
   const r = { ...record } as Record<string, unknown>
   for (const key of PERSONAL) if (r[key]) r[key] = Object.fromEntries(Object.entries(r[key] as object).filter(([k]) => k === userId))
-  return r as unknown as AnyRecord
+  return (oldStar(r) ? asOwnStar(r, userId) : r) as unknown as AnyRecord
 }
 
 /**
@@ -167,10 +178,13 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
         const current = readRecord(db, c.kind, c.id)
         if (!current || current.projectId !== c.projectId) throw new AccessError('not found')
         // A viewer's change carries the server's time, not one they name.
-        const fields = canEdit(role) ? c.patch : { ...c.patch, updatedAt: at }
+        let fields = canEdit(role) ? c.patch : { ...c.patch, updatedAt: at }
+        // An old star somebody sets now (an import) is their own; one that was there stays everyone's.
+        if (oldStar(fields) && !oldStar(current.record as unknown as Record<string, unknown>) && shared(db, c.projectId)) fields = asOwnStar(fields, userId)
         const next = applyPatch(current.record, fields)
         // Each change is small enough, their sum may not be. One that is too large already may shrink.
-        if (tooLarge(next) && JSON.stringify(next).length > JSON.stringify(current.record).length) throw new Error('record too large')
+        const [before, after] = [sharedPart(current.record), sharedPart(next)]
+        if (tooLarge(after) && JSON.stringify(after).length > JSON.stringify(before).length) throw new Error('record too large')
         writeRecord(db, c.kind, next, c.projectId, seq)
         if (c.kind !== 'projects') touched.add(c.projectId)
       } else {
