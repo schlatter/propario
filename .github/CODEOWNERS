@@ -1,5 +1,7 @@
-# Files that decide how safe Propario is. Only the maintainer changes them, each time after a
-# separate security review: .github/workflows/security-files.yml checks both and reads this list.
+# The files that matter most for security. Only the maintainer changes them, after a separate
+# security review; Dependabot's updates have rules of their own. The check in
+# .github/workflows/security-files.yml reads this list. It also counts every other file in the root
+# but the texts, hidden files, and any AGENTS.md or CLAUDE.md.
 #
 # One path per line, from the root: a folder ends in /, no wildcards. Once a second person may
 # write here, also require the review of code owners in the ruleset for main.
@@ -19,6 +21,7 @@
 /Dockerfile @schlatter
 /compose.yaml @schlatter
 /index.html @schlatter
+/public/ @schlatter
 /package-lock.json @schlatter
 /package.json @schlatter
 /vite.config.ts @schlatter
@@ -29,9 +32,12 @@
 /src/db/ @schlatter
 /src/debug.ts @schlatter
 /src/diagnostics.ts @schlatter
+/src/domain/ai-export.ts @schlatter
 /src/domain/shared-page.ts @schlatter
+/src/domain/values.ts @schlatter
 /src/images.ts @schlatter
-/src/import/ @schlatter
+/src/import/excel.ts @schlatter
+/src/import/read-file.ts @schlatter
 /src/page-reader.js @schlatter
 /src/service-worker.js @schlatter
 /src/session.tsx @schlatter
@@ -39,7 +45,14 @@
 /src/sync.ts @schlatter
 
 # The tests that guard all this
+/e2e/global-setup.ts @schlatter
+/tests/ai-export.test.ts @schlatter
+/tests/helpers/ @schlatter
 /tests/issue-check.test.ts @schlatter
+/tests/product-image.test.ts @schlatter
 /tests/repo-policy.test.ts @schlatter
 /tests/security-files.test.ts @schlatter
+/tests/service-worker.test.ts @schlatter
+/tests/setup.ts @schlatter
+/tests/shared-page.test.ts @schlatter
 /tests/supply-chain.test.ts @schlatter

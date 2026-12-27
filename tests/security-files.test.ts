@@ -19,23 +19,28 @@ const entries = owners.split('\n').filter((line) => line && !line.startsWith('#'
 let bin: string
 beforeAll(() => {
   bin = mkdtempSync(join(tmpdir(), 'propario-gh-'))
-  writeFileSync(join(bin, 'gh'), '#!/bin/sh\ncase "$*" in\n*contents*) printf %s "$LIST" ;;\n*files*) printf %s "$FILES" ;;\n*) exit 1 ;;\nesac\n')
+  writeFileSync(
+    join(bin, 'gh'),
+    '#!/bin/sh\ncase "$*" in\n*contents*) printf %s "$LIST" ;;\n*files*) printf %s "$FILES" ;;\n*) exit 1 ;;\nesac\nexit "$GH_EXIT"\n',
+  )
   chmodSync(join(bin, 'gh'), 0o755)
 })
 afterAll(() => rmSync(bin, { recursive: true, force: true }))
 
-function check(files: string[], { author = 'ada', body = '', list = owners, count = files.length } = {}) {
+function check(files: string[], { author = 'ada', body = '', list = owners, count = String(files.length), head = 'ada/propario', gh = '0' } = {}) {
   const env = {
     PATH: `${bin}:${process.env.PATH}`,
     REPO: 'ada/propario',
     OWNER: 'ada',
     BASE: 'main',
     NUMBER: '1',
-    COUNT: String(count),
+    HEAD: head,
+    COUNT: count,
     AUTHOR: author,
     BODY: body,
     LIST: list,
     FILES: files.join('\n'),
+    GH_EXIT: gh,
   }
   const run = spawnSync('bash', ['-e', '-c', script], { env, encoding: 'utf8' })
   return { ok: run.status === 0, out: run.stdout }
@@ -45,7 +50,7 @@ const reviewed = 'Why.\r\n\r\nSecurity review: keeps the baseline, nothing found
 
 describe('security files', () => {
   it('lets everybody change the rest', () => {
-    expect(check(['src/i18n/en.ts', 'docs/server/notes.md', 'src/pages/Auth.tsx'], { author: 'grace' }).ok).toBe(true)
+    expect(check(['README.md', 'src/i18n/en.ts', 'docs/server/notes.md', 'src/pages/Auth.tsx', 'tests/text-length.test.ts'], { author: 'grace' }).ok).toBe(true)
   })
 
   it.each(['server/store.ts', 'server/new/file.ts', 'package.json', '.github/CODEOWNERS', '.github/workflows/security-files.yml'])(
@@ -56,6 +61,18 @@ describe('security files', () => {
       expect(run.out).toContain('Only the maintainer')
     },
   )
+
+  it.each(['vite.config.js', 'compose.override.yaml', 'CLAUDE.md', 'src/AGENTS.md', 'src/.claude/settings.json', 'docs/.npmrc'])(
+    'counts %s as listed, as it could overrule a listed file or steer an agent',
+    (file) => {
+      expect(check([file], { author: 'grace' }).ok).toBe(false)
+      expect(check([file]).ok).toBe(false)
+    },
+  )
+
+  it('refuses a branch in a fork, where others may push, even if the maintainer opened it', () => {
+    expect(check(['server/store.ts'], { body: reviewed, head: 'grace/propario' }).ok).toBe(false)
+  })
 
   it('asks the maintainer for the result of the review', () => {
     expect(check(['server/store.ts'], { body: reviewed }).ok).toBe(true)
@@ -76,7 +93,9 @@ describe('security files', () => {
     expect(check(['README.md'], { list: '' }).ok).toBe(false)
     expect(check(['README.md'], { list: '# nothing\n' }).ok).toBe(false)
     expect(check([]).ok).toBe(false)
-    expect(check(['README.md'], { count: 3000 }).ok).toBe(false)
+    expect(check(['README.md'], { count: '3000' }).ok).toBe(false)
+    expect(check(['README.md'], { count: '' }).ok).toBe(false)
+    expect(check(['README.md'], { gh: '1' }).ok).toBe(false)
   })
 
   it('takes the list from the branch it goes into, looks at old names, skips only Dependabot, runs nothing', () => {

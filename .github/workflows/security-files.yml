@@ -1,7 +1,7 @@
 name: Security files
 
-# The files in .github/CODEOWNERS decide how safe Propario is. A pull request that touches one must
-# be the maintainer's and give the result of its separate security review (CONTRIBUTING.md, "How we
+# The files in .github/CODEOWNERS matter most for security. A pull request that touches one must be
+# the maintainer's and give the result of its separate security review (CONTRIBUTING.md, "How we
 # work"). Asks GitHub for the names of the changed files only: no checkout, nothing from the pull
 # request runs. The list is the one of the branch it goes into, not the pull request's own.
 on:
@@ -28,23 +28,30 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           BASE: ${{ github.event.pull_request.base.ref }}
           NUMBER: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.repo.full_name }}
           COUNT: ${{ github.event.pull_request.changed_files }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          list=$(gh api -H 'Accept: application/vnd.github.raw+json' -X GET "repos/$REPO/contents/.github/CODEOWNERS" -f ref="$BASE" | grep -o '^/[^[:space:]]*' || true)
+          list=$(gh api -H 'Accept: application/vnd.github.raw+json' -X GET "repos/$REPO/contents/.github/CODEOWNERS" -f ref="$BASE")
+          list=$(grep -o '^/[^[:space:]]*' <<<"$list" || true)
           # A renamed file counts with its old name too. GitHub names at most 3000 files.
           files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files?per_page=100" --jq '.[] | .filename, .previous_filename // empty')
-          if [ -z "$list" ] || [ -z "$files" ] || [ "$COUNT" -ge 3000 ]; then
+          if [ -z "$list" ] || [ -z "$files" ] || ! [ "$COUNT" -lt 3000 ]; then
             echo '::error::Could not compare the changed files with .github/CODEOWNERS.'
             exit 1
           fi
           touched=$(while IFS= read -r entry; do
             if awk -v entry="$entry" 'index("/" $0, entry) == 1 { hit = 1 } END { exit !hit }' <<<"$files"; then echo "$entry"; fi
           done <<<"$list")
+          # A new file can overrule a listed one (vite.config.js wins over vite.config.ts), so these count
+          # as listed: all in the root but the texts people read, hidden ones, what agents are told.
+          if grep -viE '^(README|CHANGELOG|CONTRIBUTING|GLOSSARY)\.md$' <<<"$files" | grep -qiE '^[^/]+$|(^|/)(\.|(AGENTS|CLAUDE)\.md$)'; then
+            touched+=$'\nthe root, a hidden file or instructions for agents'
+          fi
           if [ -z "$touched" ]; then exit 0; fi
           echo "Touches: ${touched//$'\n'/ }"
-          if [ "$AUTHOR" != "$OWNER" ]; then
+          if [ "$AUTHOR" != "$OWNER" ] || [ "$HEAD" != "$REPO" ]; then # others may push to a fork's branch
             echo '::error::Only the maintainer changes these files, for security. Please leave them out, or describe in the issue what they need.'
             exit 1
           fi
