@@ -62,7 +62,7 @@ describe('security files', () => {
     },
   )
 
-  it.each(['vite.config.js', 'compose.override.yaml', 'CLAUDE.md', 'src/AGENTS.md', 'src/.claude/settings.json', 'docs/.npmrc'])(
+  it.each(['vite.config.js', 'compose.override.yaml', 'CLAUDE.md', 'src/AGENTS.md', 'src/CLAUDE.local.md', 'src/.claude/settings.json', 'docs/.npmrc'])(
     'counts %s as listed, as it could overrule a listed file or steer an agent',
     (file) => {
       expect(check([file], { author: 'grace' }).ok).toBe(false)

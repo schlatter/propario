@@ -49,10 +49,10 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
   it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
   come straight as a pull request; the maintainer adds the issue.
 - **Security files** are the maintainer's: the paths in [.github/CODEOWNERS](.github/CODEOWNERS),
-  among them the server, sync, the dependencies and the workflows. A pull request from somebody else
-  that touches one fails its check. If your change needs one, say so in the issue and the maintainer
-  does that part. Each change there gets a separate security review, and the pull request names its
-  result.
+  among them the server, sync, the dependencies and the workflows, and every file in the root except
+  the texts. A pull request from somebody else that touches one fails its check. If your change needs
+  one, say so in the issue and the maintainer does that part. Except for Dependabot's updates, each
+  change there gets a separate security review, and the pull request names its result.
 - **An idea of your own:** open an issue first and describe the problem. That saves you work if it
   does not fit. `design first` means: drafts or a decision come before the code.
 - **What does not fit:** accounts with e-mail or password, tracking, third-party scripts, a switch
@@ -155,8 +155,8 @@ checks that.
 
 The end-to-end story runs axe on every page in both themes. Look at UI changes at 390 px and at
 desktop width, in light and dark, in English and German; after a visible change, run
-`npm run screenshots` and commit the pictures that changed. For container changes:
-`docker build .`.
+`npm run screenshots` and commit the pictures that changed (in a pull request from outside, leave
+out `public/landing/`; the maintainer renews those). For container changes: `docker build .`.
 
 `e2e/visual.spec.ts` compares a few screens of the demo, on a fixed date, light and dark, with the
 pictures kept in `e2e/visual.spec.ts-snapshots/`: it catches what other tests do not see – things

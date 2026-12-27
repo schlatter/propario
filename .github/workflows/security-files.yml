@@ -46,7 +46,7 @@ jobs:
           done <<<"$list")
           # A new file can overrule a listed one (vite.config.js wins over vite.config.ts), so these count
           # as listed: all in the root but the texts people read, hidden ones, what agents are told.
-          if grep -viE '^(README|CHANGELOG|CONTRIBUTING|GLOSSARY)\.md$' <<<"$files" | grep -qiE '^[^/]+$|(^|/)(\.|(AGENTS|CLAUDE)\.md$)'; then
+          if grep -viE '^(README|CHANGELOG|CONTRIBUTING|GLOSSARY)\.md$' <<<"$files" | grep -qiE '^[^/]+$|(^|/)(\.|(AGENTS|CLAUDE)[^/]*\.md$)'; then
             touched+=$'\nthe root, a hidden file or instructions for agents'
           fi
           if [ -z "$touched" ]; then exit 0; fi
