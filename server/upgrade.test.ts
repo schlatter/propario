@@ -6,60 +6,89 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
-import { seal, sealBytes, useKey } from './crypto.ts'
+import { seal, useKey } from './crypto.ts'
 import { openDatabase, schemaVersion, type DB } from './db.ts'
 import { migrations } from './migrations.ts'
 import { keyProblem, readImage, sync } from './store.ts'
-import { makeProduct, makeProject } from '../src/db/factories.ts'
+import { getAi, setAi, type AiConfig } from './ai.ts'
+import { getSettings } from './users.ts'
+import { makeProject, makeProperty, makeRequirement } from '../src/db/factories.ts'
 import { newId } from '../src/shared/ids.ts'
 
 const KEY = Buffer.alloc(32, 7).toString('base64')
 const OTHER = Buffer.alloc(32, 9).toString('base64')
+const AI = { provider: 'anthropic', model: 'a model', key: 'an invented key' } as AiConfig
 const dir = mkdtempSync(join(tmpdir(), 'propario-upgrade-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 afterEach(() => useKey(null))
 
-/** A database as version `schema` left it: Ada's comparison with a product and a picture, seen by Grace. */
+/** Written by version 0.2.0 with KEY: what it encrypted and the shape its product had stay readable. */
+const OLD = {
+  project: '00000000-0000-4000-8000-000000000001',
+  product: '00000000-0000-4000-8000-0000000000a1',
+  image: '00000000-0000-4000-8000-0000000000b1',
+  data: 'v1.EEg5_2n8aIv6CtyGoPAhz0dtNJDyXc_rz-jW_lSnRwrvyyGLxQP5tgKgNXItrIO1_g50XaJvzOP4gar_QNBMHRzRe3hnIHWQm2Eox6qb5wGYZlhEP8YVkQqcpywISKflGwASKJnsExq504nIuT0EiRoaLUsd45z-9EVAhVKZPT6huE22Vc76NIZgCxgHo40L9wHhd-DuydAYJPxZgSjv-epvGvPd6JKQxGa8rH19o2AKphutAaMnLDj7ibb-I2Hz7za0ZLrjPtgLpqf_0J3-AJSsOlHT5U9EExqScMHcr4Rtw1av0Eu-j-lPtY-odVpKlKNaE2bvHHlOW_EfE-XxMw0_zYd0d5c3hXwcnmtbQTNhs6TZWT3K90qIx2luXBjC3tlK37-Rt1zb0M3aM_jfD2sEVg0WwFTxydQ-oBSzzgQCayAxivf5rJp10shgXCSE79Ebo790-SpTLc9qEJKgrPBnABeAgEuGYXoxEFsDgNc1tt3O180I0YuROZyzlG1V35R9wwkxwos4C2rcyHHkJVpaVyUs5uSyLlA8D4h0GP-tgefbNm4rIFAsEz2Yhcvvppc-6w0Yis-3oCx8v6M-T-c5OHeBSPfuM3q260LpoRkBdDyCKWta0ibXynO24Q0-Pp9qpiJiPwm_3mujI0Y4DB74HLRjwsgzTmYFhMVAvcOOaF03Ms-JMbCS208L5OT2gW4B401139yxVmF-SnQB0x-9G4WduYI0tRSxcEBDEqz37hFVFrIKJk6gR6KgeJoTQs5gMhAylvmegI0T-VeaxZoIzh5c0FEO_nN2fOwAIiEAkecBcod6xAxnlP3ZKVsSl33hZA1_RqnlQ6sn7kA4OjW-pwWmdmQHsKvT06zMdZGmE0P9_uUz_QfD9GByq-NJzvP_d9Y',
+  picture: 'UFYx2QbNzDKy142yR4NWCgY8wtU/ilVE3ZSySoBcQSC2exyJMGr1yg==',
+}
+
+const TABLES = ['users', 'passkeys', 'sessions', 'invites', 'projects', 'members', 'records', 'images', 'tombstones', 'counter']
+const rows = (db: DB) =>
+  TABLES.map((table) =>
+    db
+      .prepare(`SELECT * FROM ${table} ORDER BY rowid`)
+      .all()
+      .map((row) => ({ ...row })),
+  )
+
+/** A database as version `schema` left it: Ada's comparison with one of everything, seen by Grace. */
 function filled(file: string, schema: number) {
   useKey(KEY)
   const db = new DatabaseSync(file)
   for (const migration of migrations.slice(0, schema)) db.exec(migration)
   db.exec(`PRAGMA user_version = ${schema}`)
-  const [ada, grace, image] = [newId(), newId(), newId()]
-  const project = makeProject({ name: 'Cabinet' })
-  const product = makeProduct(project.id, { model: 'Arvika', image: `/api/images/${image}` })
-  const user = db.prepare('INSERT INTO users (id, name, recovery_hash, created_at) VALUES (?, ?, ?, 1)')
-  user.run(ada, 'Ada', 'hash of Ada')
-  user.run(grace, 'Grace', 'hash of Grace')
-  db.prepare('INSERT INTO passkeys (id, user_id, public_key, counter, created_at) VALUES (?, ?, ?, 0, 1)').run('key of Ada', ada, Buffer.from('public'))
-  db.prepare('INSERT INTO projects (id, owner_id) VALUES (?, ?)').run(project.id, ada)
-  db.prepare("INSERT INTO members (project_id, user_id, role) VALUES (?, ?, 'viewer')").run(project.id, grace)
-  db.prepare('INSERT INTO invites (id, hash, created_by, created_at, expires_at) VALUES (?, ?, ?, 1, 2)').run('invite', 'hash of it', ada)
-  const record = db.prepare('INSERT INTO records (kind, id, project_id, seq, data) VALUES (?, ?, ?, 1, ?)')
-  record.run('projects', project.id, project.id, seal(`record:projects:${project.id}`, JSON.stringify(project)))
-  record.run('products', product.id, project.id, seal(`record:products:${product.id}`, JSON.stringify(product)))
-  db.prepare('INSERT INTO images (id, project_id, type, data, created_at) VALUES (?, ?, ?, ?, 1)').run(
-    image,
-    project.id,
-    'image/png',
-    sealBytes(`image:${image}`, Buffer.from('a picture')),
-  )
+  const [ada, grace] = [newId(), newId()]
+  const project = { ...makeProject({ name: 'Cabinet' }), id: OLD.project }
+  const width = makeProperty(project.id, { name: 'Width' })
+  const must = makeRequirement(project.id, { label: 'Fits the wall' })
+  const add = (table: string, row: Record<string, string | number | Buffer>) =>
+    db.prepare(`INSERT INTO ${table} (${Object.keys(row).join()}) VALUES (${Object.keys(row).map(() => '?')})`).run(...Object.values(row))
+  add('users', { id: ada, name: 'Ada', is_admin: 1, recovery_hash: 'hash of Ada', settings: seal(`settings:${ada}`, '{"people":["Ada"]}'), created_at: 1 })
+  add('users', { id: grace, name: 'Grace', recovery_hash: 'hash of Grace', created_at: 1 })
+  add('passkeys', { id: 'key of Ada', user_id: ada, public_key: Buffer.from('public'), counter: 3, transports: 'internal', created_at: 1, last_used_at: 2 })
+  add('sessions', { hash: 'hash of a session', user_id: ada, created_at: 1, seen_at: 2 })
+  add('projects', { id: project.id, owner_id: ada })
+  add('members', { project_id: project.id, user_id: grace, role: 'viewer' })
+  add('invites', { id: 'invite', hash: 'hash of it', created_by: ada, label: 'for Alan', created_at: 1, expires_at: 2 })
+  const record = (kind: string, r: { id: string }) =>
+    add('records', { kind, id: r.id, project_id: project.id, seq: 1, data: seal(`record:${kind}:${r.id}`, JSON.stringify(r)) })
+  record('projects', project)
+  record('properties', width)
+  record('requirements', must)
+  add('records', { kind: 'products', id: OLD.product, project_id: project.id, seq: 1, data: OLD.data })
+  add('images', { id: OLD.image, project_id: project.id, type: 'image/png', data: Buffer.from(OLD.picture, 'base64'), created_at: 1 })
+  add('tombstones', { seq: 1, kind: 'products', id: newId(), project_id: project.id, deleted_at: 1 })
   db.exec('UPDATE counter SET seq = 1')
+  if (schema >= 2) setAi(db, ada, AI)
+  if (schema >= 3) db.prepare("UPDATE invites SET project_id = ?, role = 'editor'").run(project.id)
+  const before = rows(db)
   db.close()
-  /** Everything is there, for both, and readable. */
+  /** Every row is as it was, and what is encrypted is readable, for both. */
   return (now: DB) => {
+    expect(rows(now)).toMatchObject(before)
+    expect(getSettings(now, ada)).toMatchObject({ people: ['Ada'] })
+    expect(getAi(now, ada)).toEqual(schema >= 2 ? AI : null)
     for (const [who, role] of [
       [ada, 'owner'],
       [grace, 'viewer'],
     ]) {
       const seen = sync(now, who, 0)
       expect(seen.projects).toEqual([{ id: project.id, role }])
-      expect(seen.records.map((r) => r.data)).toEqual(expect.arrayContaining([project, product]))
-      expect(seen.records).toHaveLength(2)
-      expect(readImage(now, who, image)?.bytes.toString()).toBe('a picture')
+      const records = seen.records.map((r) => r.data)
+      expect(records).toHaveLength(4)
+      expect(records).toEqual(expect.arrayContaining([project, width, must]))
+      expect(records.find((r) => r.id === OLD.product)).toMatchObject({ model: 'Arvika', image: `/api/images/${OLD.image}`, checks: {}, links: [] })
+      expect(readImage(now, who, OLD.image)?.bytes.toString()).toBe('a picture')
     }
-    const count = (table: string) => (now.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n
-    expect(['users', 'passkeys', 'invites'].map(count)).toEqual([2, 1, 1])
   }
 }
 
