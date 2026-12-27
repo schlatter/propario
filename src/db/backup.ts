@@ -128,8 +128,8 @@ async function addAll(file: BackupFile, nameFor: (name: string) => string | Prom
 
 /**
  * Adds the backup's comparisons, then deletes those this person owned before. The old ones go only
- * once all of the file is there, every picture and entry included, and all at once; `oldKept` says
- * that they are still there.
+ * once all of the file is there, every picture and entry included; `oldKept` says that they may
+ * still be there.
  */
 export async function restoreReplace(file: BackupFile): Promise<Restored & { oldKept: boolean }> {
   const old = Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))

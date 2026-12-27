@@ -188,8 +188,8 @@ export async function shrinkImage(blob: Blob, maxSide = IMAGE_MAX_SIDE): Promise
 
 /** Stores an image in a comparison on the server; returns its path. */
 export async function uploadImage(projectId: string, blob: Blob): Promise<string> {
-  const { path } = await api<{ path?: string }>(`/api/images?project=${encodeURIComponent(projectId)}`, { raw: blob })
-  if (!path || !IMAGE_PATH.test(path)) throw new ImageError('failed') // an answer cut short: not stored
+  const { path } = await api<{ path?: unknown }>(`/api/images?project=${encodeURIComponent(projectId)}`, { raw: blob })
+  if (typeof path !== 'string' || !IMAGE_PATH.test(path)) throw new ImageError('failed') // an answer cut short: not stored
   return path
 }
 
@@ -611,7 +611,7 @@ async function pictureAt(path: string): Promise<Blob> {
   const res = await fetch(path)
   if (!res.ok) throw new ImageError(res.status === 404 ? 'not-found' : 'failed')
   const blob = await res.blob()
-  if (!blob.type.startsWith('image/')) throw new ImageError('failed') // such as a proxy's sign-in page
+  if (!blob.size || !/^image\/(webp|jpeg|png)$/.test(blob.type)) throw new ImageError('failed') // such as a proxy's sign-in page
   return blob
 }
 

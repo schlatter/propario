@@ -66,10 +66,10 @@ export function BackupPage() {
       try {
         const r = await job()
         setFile(null)
-        toast(done(r.added.length))
-        if (r.lostPictures || r.oldKept)
-          setError([r.lostPictures && m.backup.lostPictures(r.lostPictures), r.oldKept && m.backup.oldKept].filter(Boolean).join(' '))
-        else await then?.()
+        const problem = [r.lostPictures && m.backup.lostPictures(r.lostPictures), r.oldKept && m.backup.oldKept].filter(Boolean).join(' ')
+        toast(problem || done(r.added.length)) // also seen by who went on to another page meanwhile
+        setError(problem)
+        if (!problem) await then?.()
       } catch (e) {
         if (!(e instanceof RestoreError)) throw e
         console.error(e)

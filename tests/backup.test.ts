@@ -327,13 +327,16 @@ describe('working together', () => {
 })
 
 /** Pictures of this server: `gone` answer 404, `broken` 500, `page` a sign-in page; `full` and `cutShort` are uploads. */
-function pictureServer(state: { gone?: string[]; broken?: string[]; page?: string[]; full?: boolean; cutShort?: boolean } = {}) {
+function pictureServer(
+  state: { gone?: string[]; broken?: string[]; page?: string[]; empty?: string[]; full?: boolean; cutShort?: boolean; answer?: object } = {},
+) {
   vi.stubGlobal('fetch', async (url: string, init?: { method?: string }) => {
     if (init?.method === 'POST')
       return state.full
         ? Response.json({ error: 'too-many-requests' }, { status: 429 })
-        : Response.json(state.cutShort ? {} : { path: `/api/images/${newId()}` })
+        : Response.json(state.answer ?? (state.cutShort ? {} : { path: `/api/images/${newId()}` }))
     if (state.page?.includes(url)) return new Response('<title>Sign in</title>', { headers: { 'content-type': 'text/html' } })
+    if (state.empty?.includes(url)) return new Response(new Uint8Array(), { headers: { 'content-type': 'image/jpeg' } })
     if (state.gone?.includes(url)) return Response.json({ error: 'not-found' }, { status: 404 })
     if (state.broken?.includes(url)) return Response.json({ error: 'internal' }, { status: 500 })
     return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { 'content-type': 'image/jpeg' } })
@@ -439,6 +442,8 @@ describe('a restore loses nothing', () => {
     expect([products[0].images!.length, lost]).toEqual([8, 1])
     state.cutShort = true
     expect((await rehostImages([{ ...product, image: path(), images: [] }], product.projectId)).lost).toBe(1)
+    state.answer = { path: [path()] }
+    expect((await rehostImages([{ ...product, image: '', images: [path()] }], product.projectId)).lost).toBe(1)
   })
 
   it('keeps the old ones when a picture of the file could not be stored', async () => {
@@ -462,12 +467,12 @@ describe('a restore loses nothing', () => {
 
   it('never saves an error answer as a picture, and counts the ones that could not be read', async () => {
     const { product } = await seed()
-    const [good, gone, broken, page] = Array.from({ length: 4 }, () => `/api/images/${newId()}`)
-    pictureServer({ gone: [gone], broken: [broken], page: [page] })
-    await updateProduct(product, { image: good, images: [gone, broken, page] })
+    const [good, gone, broken, page, empty] = Array.from({ length: 5 }, () => `/api/images/${newId()}`)
+    pictureServer({ gone: [gone], broken: [broken], page: [page], empty: [empty] })
+    await updateProduct(product, { image: good, images: [gone, broken, page, empty] })
     const [saved] = (await exportAll()).products
     expect(saved.image).toMatch(/^data:image\/jpeg;base64,/)
-    expect(saved.images).toEqual([broken, page])
-    expect(unreadPictures([saved])).toBe(2)
+    expect(saved.images).toEqual([broken, page, empty])
+    expect(unreadPictures([saved])).toBe(3)
   })
 })

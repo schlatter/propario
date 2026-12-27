@@ -185,7 +185,7 @@ export async function startLike(projectId: string, name: string): Promise<string
 /** Only the owner may delete a comparison; the server enforces it. */
 export const deleteProject = (projectId: string) => deleteProjects([projectId])
 
-/** Deletes all of them or, when the server refuses one, none. */
+/** Deletes them in one step, so all or none (from 500 on in several, src/sync.ts). */
 export async function deleteProjects(ids: string[]) {
   await commit(ids.map((id): Change => ({ op: 'delete', kind: 'projects', id, projectId: id })))
 }
