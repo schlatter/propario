@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 const port = process.env.E2E_SITE_PORT!
 const origin = `http://localhost:${port}`
 const url = `${origin}/propario/`
-let preview: ChildProcess
+let preview: ChildProcess | undefined
 
 test.beforeAll(async () => {
   expect(await fetch(url).catch(() => null), `something else answers on port ${port}`).toBeNull()
@@ -17,10 +17,11 @@ test.beforeAll(async () => {
     stdio: 'ignore',
   })
   await expect.poll(async () => (await fetch(url).catch(() => null))?.ok ?? false, { timeout: 30_000 }).toBe(true)
+  expect(preview?.exitCode, 'the preview of this checkout runs').toBeNull()
 })
 
 test.afterAll(() => {
-  preview.kill()
+  preview?.kill()
 })
 
 test('the website runs from plain files and never asks a server', async ({ page }) => {
