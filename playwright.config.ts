@@ -22,5 +22,7 @@ export default defineConfig({
     baseURL: process.env.E2E_ORIGIN,
     locale: 'en-GB',
     viewport: { width: 390, height: 844 },
+    // CI keeps test-results/ of a failed run for a week (.github/workflows/ci.yml).
+    screenshot: 'only-on-failure',
   },
 })

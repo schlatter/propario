@@ -172,6 +172,10 @@ new pictures, keep them with `npm run test:visual:update` and commit them. The p
 Linux, so other systems skip this comparison: say in the pull request that the look changed, and
 the maintainer renews them.
 
+When a browser test fails in CI, the pictures of it are on the run's page for a week, under
+_Artifacts_: `failed-browser-tests` holds the page at the moment it failed and, for the comparison,
+the expected, the new and the difference picture.
+
 The checks that decide a merge are deterministic: the ones above, gitleaks, the container start and
 CodeQL. They do not find a missing access check, a crash outside the error handler or a pattern
 that grows slow on a hostile page. So a change to `server/`, `src/shared/`, `src/import/` or

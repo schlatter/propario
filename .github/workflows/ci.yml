@@ -39,6 +39,15 @@ jobs:
       - run: npx playwright install --only-shell chromium
         timeout-minutes: 3
       - run: npm run verify
+      # What the page looked like, and for the looks test the expected, the new and the difference
+      # picture. The tests know invented people only.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-browser-tests
+          path: test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - run: npm audit --omit=dev --audit-level=high
       # Every package from the npm registry carries the registry's valid signature.
       - run: npm audit signatures
