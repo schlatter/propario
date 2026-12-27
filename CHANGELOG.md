@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.38.1 — 2026-12-27
+
 - **LEGO sets get what they are compared by:** a link to lego.com gives name and set number, although
   LEGO refuses automated access. _Fill from Brickset_ in a set's details reads pieces, minifigures,
   theme, release year and recommended age from the set database Brickset, only when you ask, and
