@@ -69,7 +69,8 @@ switch turns a protection off, development included.
   (`server/crypto.ts`), bound to its row by associated data. The key `DATA_KEY` lives outside the
   data directory; the server refuses to start in production without it, and with a key that does
   not open the stored data. `npm run dev` encrypts too, with its own key in `.dev-data-key`; there
-  is no unencrypted mode. A copied database or backup reveals only ids, roles and timestamps.
+  is no unencrypted mode. A copied database or backup reveals
+  ids, roles, timestamps, picture types, people's display names and the notes on invitations.
 - Secrets are never stored in clear: session tokens, invitation tokens and recovery keys are
   SHA-256 hashes; passkeys are public keys.
 

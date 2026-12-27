@@ -1271,6 +1271,7 @@ export const de: Messages = {
     newRecovery: 'Neuen Wiederherstellungsschlüssel erstellen',
     newRecoveryConfirm: 'Der bisherige Wiederherstellungsschlüssel wird ungültig.',
     signOut: 'Abmelden',
+    signOutFailed: 'Das Abmelden hat nicht geklappt, du bist noch angemeldet. Bitte versuche es noch einmal.',
     signOutEverywhere: 'Auf allen Geräten abmelden',
     deleteTitle: 'Konto löschen',
     deleteHint:

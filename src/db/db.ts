@@ -98,12 +98,16 @@ export async function openCache(userId: string, wait = OPEN_WAIT): Promise<AppDB
   return db
 }
 
-/** Signing out removes the cached copy from this browser – without waiting for other windows. */
+/** The demo's own copy: invented data, removed by the demo itself (src/demo.ts). */
+export const DEMO_DB = 'propario-demo'
+const SIGNED_OUT = 'propario-signed-out'
+
+/** Nobody is signed in: every cached copy leaves this browser – without waiting for other windows. */
 export async function dropCache(): Promise<void> {
-  const name = db.name
+  const names = await Dexie.getDatabaseNames().catch(() => [db.name])
   db.close()
-  void Dexie.delete(name).catch(() => {})
-  db = new AppDB('propario-signed-out')
+  for (const name of names) if (name.startsWith('propario-') && name !== DEMO_DB && name !== SIGNED_OUT) void Dexie.delete(name).catch(() => {})
+  db = new AppDB(SIGNED_OUT)
 }
 
 /** For tests: use this database as the cache. */

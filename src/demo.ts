@@ -11,12 +11,11 @@ import type { Product, Project, PropertyDef, Requirement } from './db/types'
 import { initialLocale } from './i18n/active'
 import type { Change } from './shared/records.ts'
 import type { SyncResult, Transport } from './sync'
-import { db } from './db/db'
+import { db, DEMO_DB } from './db/db'
 import { todayIso, shiftDate } from './domain/values'
 import { asset, BASE, DEMO_ONLY } from './site'
 
 const FLAG = 'propario-demo'
-export const DEMO_DB = 'propario-demo'
 export const DEMO_USER = { id: 'demo', name: 'Ada', isAdmin: false, settings: { people: ['Ada', 'Grace'] } }
 /** Pictures that come with the app for the demo (public/demo). */
 export const DEMO_PICTURE = new RegExp(`^${BASE.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}demo/[a-z0-9-]+\\.svg$`)

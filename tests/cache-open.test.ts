@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AppDB, openCache } from '../src/db/db'
+import Dexie from 'dexie'
+import { AppDB, DEMO_DB, dropCache, openCache } from '../src/db/db'
 
 describe("opening this browser's copy", () => {
   it('does not hang when another window holds it while its removal is pending – a fresh copy is used', async () => {
@@ -50,5 +51,19 @@ describe("opening this browser's copy", () => {
     expect(localStorage.getItem(`pv.cache.${userId}`)).toBe(cache.name)
     holding = false
     other.close()
+  })
+})
+
+describe('when nobody is signed in', () => {
+  it('no copy of anybody stays in this browser, only the demo', async () => {
+    for (const name of ['propario-u-before', 'propario-u-before-abc1', DEMO_DB, 'something-else']) {
+      const copy = new AppDB(name)
+      await copy.open()
+      copy.close()
+    }
+    // Not opened by this start: the session ended while the browser was closed.
+    await dropCache()
+    await expect.poll(async () => (await Dexie.getDatabaseNames()).filter((n) => n.includes('u-before'))).toEqual([])
+    expect(await Dexie.getDatabaseNames()).toEqual(expect.arrayContaining([DEMO_DB, 'something-else']))
   })
 })

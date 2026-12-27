@@ -7,6 +7,8 @@ import * as XLSX from 'xlsx'
 import { describe, expect, it } from 'vitest'
 import { analyzeWorkbook, buildBundles, readWorkbook, reanalyzeSheet } from '../src/import/excel'
 import { bundleToWorkbook, workbookToBlob } from '../src/export/xlsx'
+import { readTableFile } from '../src/import/read-file'
+import { makeProduct, makeProject } from '../src/db/factories'
 import { summarize } from '../src/domain/requirements'
 import { en } from '../src/i18n/en'
 import { de } from '../src/i18n/de'
@@ -261,5 +263,17 @@ describe('Excel export round trip', () => {
     const lines = csv.trim().split('\n')
     expect(lines).toHaveLength(original.products.length + 1)
     for (const p of original.products) expect(csv).toContain(p.model)
+  })
+
+  it('writes no text into a .csv that a spreadsheet would run, and reads it back as it was', async () => {
+    const texts = ['=HYPERLINK("http://x.example","Shop")', '+49 30 1234', '-solid', '@home', "'=kept", 'plain']
+    const project = makeProject({ name: 'Regal' })
+    const products = texts.map((model) => makeProduct(project.id, { model, price: 5 }))
+    const blob = workbookToBlob(bundleToWorkbook({ project, products, properties: [], requirements: [] }, en), 'csv')
+    const csv = await blob.text()
+    expect(csv).toContain(`"'=HYPERLINK(`)
+    expect(csv).not.toMatch(/(^|,)"?[=+\-@]/m)
+    const [grid] = Object.values(await readTableFile(new File([blob], 'Regal.csv')))
+    expect(grid.slice(1).map((row) => row.find((c) => texts.includes(String(c?.v)))?.v)).toEqual(texts)
   })
 })

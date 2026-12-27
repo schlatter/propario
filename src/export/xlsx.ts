@@ -7,6 +7,7 @@ import { withCalculated } from '../domain/formula'
 import { evaluate, opText } from '../domain/requirements'
 import type { Messages } from '../i18n/en'
 import { exclusionText } from '../domain/display'
+import { guarded } from '../domain/csv'
 
 /** Rule as text, readable by humans and by the importer ("Tiefe (cm) ≤ 40"). */
 export function ruleText(b: ProjectBundle, m: Messages, reqIndex: number): string {
@@ -131,11 +132,13 @@ const SPREADSHEET_TYPES = {
   csv: 'text/csv;charset=utf-8',
 }
 
-/** A csv holds text only, so its numbers carry the language's decimal sign, as it is read back. */
+/** A csv holds text only: numbers carry the language's decimal sign, as it is read back, and no text runs as a formula. */
 function csvOf(sheet: XLSX.WorkSheet, decimal: Decimal): string {
   const cells = Object.entries(sheet).map(([at, c]) => {
     const cell = c as XLSX.CellObject
-    return [at, !at.startsWith('!') && cell.t === 'n' ? { t: 's', v: plainNumber(cell.v as number, decimal) } : c]
+    if (at.startsWith('!')) return [at, c]
+    if (cell.t === 'n') return [at, { t: 's', v: plainNumber(cell.v as number, decimal) }]
+    return [at, cell.t === 's' ? { t: 's', v: guarded(String(cell.v)) } : c]
   })
   return XLSX.utils.sheet_to_csv(Object.fromEntries(cells))
 }

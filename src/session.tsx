@@ -1,11 +1,11 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api, setSignedOutHandler } from './api'
-import { AppDB, db, dropCache, openCache, useCache } from './db/db'
+import { AppDB, db, DEMO_DB, dropCache, openCache, useCache } from './db/db'
 import type { Settings } from './db/types'
 import { applyLocal, pull, setLocalRole, startSync, useTransport } from './sync'
 import { report, setStep } from './diagnostics'
-import { clearDemo, DEMO_DB, DEMO_USER, demoAskedFor, demoChanges, demoTransport, endDemo, isDemo } from './demo'
+import { clearDemo, DEMO_USER, demoAskedFor, demoChanges, demoTransport, endDemo, isDemo } from './demo'
 import { DEMO_ONLY } from './site'
 import { releaseOf } from './releases'
 
@@ -71,6 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStep('session')
     const s = await api<{ user: SessionUser | null; setupNeeded: boolean; imageFetch: boolean }>('/api/session')
     if (!s.user) {
+      await dropCache() // the session ended while this browser was closed
       setState({ status: 'signed-out', setupNeeded: s.setupNeeded })
       return
     }
@@ -80,7 +81,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (isDemo()) return void endDemo()
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => {})
+    // Not reached: still signed in, and the person is told (src/App.tsx) instead of believing otherwise.
+    await api('/api/auth/logout', { method: 'POST' })
     await dropCache()
     setState({ status: 'signed-out', setupNeeded: false })
   }, [])

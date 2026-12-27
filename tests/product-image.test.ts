@@ -1,6 +1,7 @@
 // @vitest-environment node
 import dns from 'node:dns'
 import http from 'node:http'
+import zlib from 'node:zlib'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -320,6 +321,7 @@ describe('links to the server Propario runs on', () => {
 describe('fetchProductImage against a local test shop', () => {
   let server: http.Server
   let base = ''
+  let endless = 0
   beforeAll(async () => {
     server = http.createServer((req, res) => {
       if (req.url === '/product') {
@@ -340,6 +342,13 @@ describe('fetchProductImage against a local test shop', () => {
         // A real product page that happens to use a captcha for its newsletter form.
         res.writeHead(200, { 'content-type': 'text/html' })
         res.end('<html><head><meta property="og:image" content="/img.png"></head><body><div class="g-recaptcha"></div></body></html>')
+      } else if (req.url === '/endless') {
+        // Never finished: a little now and then keeps the connection busy. Every second time compressed.
+        const zip = ++endless % 2 ? null : zlib.createGzip()
+        res.writeHead(200, { 'content-type': 'text/html', ...(zip ? { 'content-encoding': 'gzip' } : {}) })
+        zip?.pipe(res)
+        const drip = setInterval(() => (zip ? (zip.write('<p>'), zip.flush()) : res.write('<p>')), 20)
+        res.on('close', () => clearInterval(drip))
       } else if (req.url === '/moved') {
         res.writeHead(301, { location: '/product' })
         res.end()
@@ -379,6 +388,14 @@ describe('fetchProductImage against a local test shop', () => {
     await expect(fetchProductImage(`${base}/two-types`, { allowPrivate: true })).rejects.toMatchObject({ code: 'no-image' })
     expect((await fetchProductImage(`${base}/odd-case.jpg`, { allowPrivate: true })).contentType).toBe('image/jpeg')
   })
+  it('stops at its time limit although the shop keeps sending, plain or compressed', async () => {
+    for (let i = 0; i < 2; i++) {
+      const started = Date.now()
+      await expect(fetchProductPage(`${base}/endless`, { allowPrivate: true, timeoutMs: 200 })).rejects.toMatchObject({ code: 'timeout' })
+      expect(Date.now() - started).toBeLessThan(1500)
+    }
+  })
+
   it('follows redirects, skips broken candidates and returns the image', async () => {
     const img = await fetchProductImage(`${base}/moved`, { allowPrivate: true })
     expect(img.contentType).toBe('image/png')

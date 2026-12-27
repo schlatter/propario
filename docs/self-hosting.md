@@ -93,8 +93,8 @@ All settings are environment variables, usually set in `.env` next to `compose.y
 ## Backups
 
 - **The whole instance:** `docker compose exec app node server/backup.ts` writes a consistent
-  snapshot to `/data/backups/`. Copy it off the machine regularly. Without `DATA_KEY` a snapshot
-  cannot be read – keep the key, but somewhere else.
+  snapshot to `/data/backups/`. Copy it off the machine regularly. Without `DATA_KEY` nobody
+  can read the comparisons and pictures in it (people's names they can) – keep the key, but somewhere else.
 - **Per person:** everyone can save what they see under _Backup → Download backup_ – one JSON
   file with all comparisons and pictures that restores on any Propario instance.
 - **One comparison to another instance:** _⋯ → Export → .json_, then _Import_ there. Pictures

@@ -8,6 +8,11 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **Fixed: in the 3D picture dialog the side-view label is no longer cut off** on narrow screens,
   and on touch screens every button in the dialog is at least 44 px high.
+- **Fixed: signing out says when it did not work,** such as without a connection, and a session that
+  ended leaves no copy of the comparisons in the browser.
+- **A CSV file never runs text as a formula:** such text gets a leading `'`, which an import here takes
+  away again.
+- **Reading a shop page always ends after 15 seconds,** also when the shop keeps sending a little.
 
 ## 0.40.0 — 2026-12-27
 

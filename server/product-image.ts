@@ -186,6 +186,11 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, dead
     const lib = u.protocol === 'https:' ? https : http
     const left = deadline - Date.now()
     if (left <= 0) return reject(new ImageFetchError('timeout', 504))
+    // One limit for the whole answer: a page that keeps sending a little is stopped too.
+    const timer = setTimeout(() => {
+      reject(new ImageFetchError('timeout', 504))
+      req.destroy()
+    }, left)
     const req = lib.get(
       u,
       {
@@ -196,7 +201,6 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, dead
           'accept-encoding': 'gzip, deflate, br',
         },
         lookup: allowPrivate ? undefined : safeLookup(own),
-        timeout: left,
       },
       (res) => {
         const status = res.statusCode || 0
@@ -233,7 +237,7 @@ function get(url: string, { accept, maxBytes, userAgent, allowPrivate, own, dead
         stream.on('error', () => reject(new ImageFetchError('failed', 502)))
       },
     )
-    req.on('timeout', () => req.destroy(new ImageFetchError('timeout', 504)))
+    req.on('close', () => clearTimeout(timer))
     req.on('error', (e: NodeJS.ErrnoException) =>
       reject(e instanceof ImageFetchError ? e : new ImageFetchError(e && e.code === 'ENOTFOUND' ? 'not-found' : 'failed', 502)),
     )

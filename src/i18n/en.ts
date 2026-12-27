@@ -1263,6 +1263,7 @@ export const en = {
     newRecovery: 'Create new recovery key',
     newRecoveryConfirm: 'The current recovery key stops working.',
     signOut: 'Sign out',
+    signOutFailed: 'Signing out did not work, you are still signed in. Please try again.',
     signOutEverywhere: 'Sign out on all devices',
     deleteTitle: 'Delete account',
     deleteHint: 'Deletes your account and every comparison you own, also for the people you shared them with. Download a backup first.',

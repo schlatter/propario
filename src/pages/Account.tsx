@@ -129,7 +129,7 @@ export function AccountSection() {
         )}
 
         <div className="row" style={{ marginTop: 8 }}>
-          <button type="button" className="btn" onClick={() => void signOut()}>
+          <button type="button" className="btn" onClick={() => signOut().catch(() => setError(m.account.signOutFailed))}>
             {m.account.signOut}
           </button>
           <button
