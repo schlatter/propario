@@ -19,7 +19,8 @@ switch turns a protection off, development included.
   Viewing includes judging for oneself: a viewer may write only their own verdict, star and
   duel ranking (`PERSONAL` in `src/shared/records.ts`), nothing shared, at the server's time, which
   marks the comparison as changed for its members. A personal field is always a map of entries, so
-  nobody can replace it as a whole.
+  nobody can replace it as a whole. In a shared comparison a new product brings only the entries of
+  who adds it; what the owner wrote or restored while alone in it stays when they share it.
 - Pictures are re-encoded in the browser before upload (which drops EXIF/XMP metadata such as
   GPS position) and checked by their bytes on the server.
 - Sessions end after 30 days unused and after 90 days in any case; invitations after 14 days or
@@ -100,7 +101,8 @@ switch turns a protection off, development included.
 - CSRF: every state-changing request must carry this instance's `Origin` (and JSON or an image).
 - All input is validated before it reaches the database (`src/shared/records.ts`): only known
   fields with the expected types, ids are UUIDs, links http(s) only (also on render), pictures
-  only from this server, size limits.
+  only from this server, size limits, also for what many changes add up to. The browser puts right
+  what an older version stored before a rule existed (`repair`).
 - Fetching a product page is guarded against SSRF: http(s) on ports 80/443, public addresses
   only and never the server's own (the addresses `ORIGIN` resolves to, as other services there may
   trust it), checked at connection time (DNS rebinding) and after every redirect, time and size

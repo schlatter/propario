@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppDB, useCache } from '../src/db/db'
 import { makeProduct, makeProject } from '../src/db/factories'
-import { applyLocal, commit, onSaving, pull, useTransport, type SyncResult } from '../src/sync'
+import { applyLocal, commit, httpTransport, onSaving, pull, useTransport, type SyncResult } from '../src/sync'
 
 /** A pull scheduled by an earlier test may land here: it must not say that the comparison is gone. */
 const noPull = async (): Promise<SyncResult> => {
@@ -146,6 +146,17 @@ describe('a pull while a change is still on its way', () => {
     expect(await cache.projects.get(project.id)).toBeDefined()
     answerPush!()
     await saved
+  })
+})
+
+describe('what counts as saved', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('is only what the server confirms, not any answer that looks like success', async () => {
+    const change = { op: 'create' as const, kind: 'projects' as const, record: makeProject() }
+    vi.stubGlobal('fetch', async () => new Response('<title>Sign in</title>', { headers: { 'content-type': 'text/html' } }))
+    await expect(httpTransport.push([change])).rejects.toMatchObject({ status: 502 })
+    vi.stubGlobal('fetch', async () => Response.json({ seq: 7 }))
+    await httpTransport.push([change])
   })
 })
 

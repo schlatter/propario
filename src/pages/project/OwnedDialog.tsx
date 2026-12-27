@@ -31,7 +31,7 @@ function OwnedForm({ data, onClose }: { data: ProjectData; onClose: () => void }
   const already = new Set(data.products.map((p) => p.ownedFrom).filter(Boolean))
   const items = useLiveQuery(async () => {
     const [products, projects] = await Promise.all([
-      db.products.filter((p) => p.projectId !== here && p.purchase.status === 'purchased').toArray(),
+      db.products.toArray().then((all) => all.filter((p) => p.projectId !== here && p.purchase.status === 'purchased')),
       db.projects.toArray(),
     ])
     const names = new Map(projects.map((p) => [p.id, p.name]))

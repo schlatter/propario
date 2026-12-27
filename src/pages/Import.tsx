@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { db } from '../db/db'
 import { ImageError, loadImages, missingImages, type ImageErrorCode } from '../images'
 import { insertBundle, uniqueProjectName } from '../db/repo'
-import { parseBackup, restoreMerge } from '../db/backup'
+import { parseBackup, RestoreError, restoreMerge } from '../db/backup'
 import { PRIORITIES, PROPERTY_TYPES, type Priority, type PropertyType } from '../db/types'
 import { opText } from '../domain/requirements'
 import {
@@ -25,6 +25,7 @@ import { useSettings } from '../hooks'
 import { useI18n } from '../i18n'
 import { Glyph } from '../ui/Glyph'
 import { Field } from '../ui/inputs'
+import { useToast } from '../ui/Dialog'
 import { PageHeading } from '../ui/PageHeading'
 
 type Step = 'choose' | 'review' | 'done'
@@ -38,6 +39,7 @@ interface Result {
 export function ImportPage() {
   const { m } = useI18n()
   const settings = useSettings()
+  const toast = useToast()
   const [step, setStep] = useState<Step>('choose')
   const [draft, setDraft] = useState<WorkbookDraft | null>(null)
   const [error, setError] = useState('')
@@ -55,7 +57,8 @@ export function ImportPage() {
       // A comparison exported from Propario (.json) comes back whole: products, requirements, pictures.
       const backup = /\.json$/i.test(file.name) ? parseBackup(await file.text()) : null
       if (backup?.ok) {
-        const out = await restoreMerge(backup.file)
+        const { added: out, lostPictures } = await restoreMerge(backup.file)
+        if (lostPictures) toast(m.backup.lostPictures(lostPictures))
         setResults(out)
         setStep('done')
         setBusy(false)
@@ -69,7 +72,7 @@ export function ImportPage() {
       setStep('review')
     } catch (e) {
       console.error(e)
-      setError(m.importer.readError)
+      setError(e instanceof RestoreError ? (e.leftover ? m.backup.failedLeftover : m.backup.failed) : m.importer.readError)
     } finally {
       setBusy(false)
     }

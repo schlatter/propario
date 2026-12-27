@@ -349,8 +349,8 @@ Your comparisons are stored on the server. Under **Backup**:
 - **Download backup** saves everything you can see – comparisons, products, fields,
   requirements, ratings, decisions and pictures – in one JSON file.
 - **Restore** loads such a file or a single exported comparison: **Add to my comparisons** keeps
-  what you have and adds copies; **Replace my comparisons** deletes the comparisons you own and
-  adds the backup.
+  what you have and adds copies; **Replace my comparisons** adds the
+  backup and then deletes the comparisons you owned before. If adding fails, they stay.
 
 ## Settings
 

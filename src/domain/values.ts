@@ -43,7 +43,8 @@ export function parseNumber(raw: unknown, as: Decimal | 'money' = '.'): number |
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
   if (typeof raw !== 'string') return null
   let s = raw.trim().replace(/ /g, ' ')
-  if (!s) return null
+  // Longer is no number, and matching it would take the longer the more letters it has.
+  if (!s || s.length > 100) return null
   // Strip a currency or a trailing unit (letters, %, °, ², ³, /, parentheses-free).
   s = s.replace(/^(€|eur|\$|usd|chf)\s*/i, '').replace(/\s*(€|eur|euro|\$|usd|chf)$/i, '')
   s = s.replace(/\s*[a-zA-Zäöüß°%²³µ/]+(\([a-zA-Z]+\))?$/, '')
@@ -218,8 +219,9 @@ export function isTyped(prop: PropertyDef, v: PropertyValue): boolean {
   if (v === null) return true
   switch (prop.type) {
     case 'number':
-    case 'rating':
       return typeof v === 'number'
+    case 'rating':
+      return typeof v === 'number' && v >= 0 && v <= 5
     case 'boolean':
       return typeof v === 'boolean'
     case 'date':

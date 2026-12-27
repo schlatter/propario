@@ -12,7 +12,7 @@ import { avgStars, displayName, exclusionText, formatValue } from '../domain/dis
 import { evaluate, WEIGHT } from '../domain/requirements'
 import { reviewSummary } from '../domain/reviews'
 import { directionOf, rank, type Better } from '../domain/ranking'
-import { hostOf, safeHref, todayIso } from '../domain/values'
+import { hostOf, isTyped, safeHref, todayIso } from '../domain/values'
 import { useI18n } from '../i18n'
 import { useMe } from '../session'
 import { isPicture, productImage } from '../images'
@@ -330,7 +330,7 @@ export function ComparePage() {
       return numeric(
         prop.id,
         label,
-        (p) => (typeof p.values[prop.id] === 'number' ? (p.values[prop.id] as number) : null),
+        (p) => (typeof p.values[prop.id] === 'number' && isTyped(prop, p.values[prop.id]) ? (p.values[prop.id] as number) : null),
         prop.type === 'rating' ? 'higher' : directionOf(prop, data!.rules),
         (n) => (prop.type === 'number' ? formatValue(prop, n, m, fmt) : `${fmt.number(n)}${unit}`),
         (p) => formatValue(prop, p.values[prop.id], m, fmt),

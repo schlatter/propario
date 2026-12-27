@@ -52,6 +52,7 @@ export function makeFormatters(tag: string): Formatters {
     },
     relative: (iso) => {
       const diff = (new Date(iso).getTime() - Date.now()) / 1000
+      if (isNaN(diff)) return iso
       const abs = Math.abs(diff)
       if (abs < 60) return rel.format(Math.round(diff), 'second')
       if (abs < 3600) return rel.format(Math.round(diff / 60), 'minute')
