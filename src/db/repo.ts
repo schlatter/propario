@@ -183,8 +183,11 @@ export async function startLike(projectId: string, name: string): Promise<string
 }
 
 /** Only the owner may delete a comparison; the server enforces it. */
-export async function deleteProject(projectId: string) {
-  await commit([{ op: 'delete', kind: 'projects', id: projectId, projectId }])
+export const deleteProject = (projectId: string) => deleteProjects([projectId])
+
+/** Deletes all of them or, when the server refuses one, none. */
+export async function deleteProjects(ids: string[]) {
+  await commit(ids.map((id): Change => ({ op: 'delete', kind: 'projects', id, projectId: id })))
 }
 
 async function nextOrder(table: 'products' | 'properties' | 'requirements', projectId: string) {

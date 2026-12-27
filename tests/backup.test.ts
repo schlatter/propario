@@ -16,8 +16,9 @@ import {
   setProductValue,
   startLike,
   updateProduct,
+  updateProject,
 } from '../src/db/repo'
-import { unreadPictures } from '../src/images'
+import { rehostImages, unreadPictures } from '../src/images'
 import { newId } from '../src/shared/ids'
 import { useTransport, type SyncResult } from '../src/sync'
 import { applyChanges, setMember, sync } from '../server/store.ts'
@@ -325,11 +326,14 @@ describe('working together', () => {
   })
 })
 
-/** Pictures of this server as the browser sees them; `gone` answer 404, `broken` 500, `full` refuses uploads. */
-function pictureServer(state: { gone?: string[]; broken?: string[]; full?: boolean } = {}) {
+/** Pictures of this server: `gone` answer 404, `broken` 500, `page` a sign-in page; `full` and `cutShort` are uploads. */
+function pictureServer(state: { gone?: string[]; broken?: string[]; page?: string[]; full?: boolean; cutShort?: boolean } = {}) {
   vi.stubGlobal('fetch', async (url: string, init?: { method?: string }) => {
     if (init?.method === 'POST')
-      return state.full ? Response.json({ error: 'too-many-requests' }, { status: 429 }) : Response.json({ path: `/api/images/${newId()}` })
+      return state.full
+        ? Response.json({ error: 'too-many-requests' }, { status: 429 })
+        : Response.json(state.cutShort ? {} : { path: `/api/images/${newId()}` })
+    if (state.page?.includes(url)) return new Response('<title>Sign in</title>', { headers: { 'content-type': 'text/html' } })
     if (state.gone?.includes(url)) return Response.json({ error: 'not-found' }, { status: 404 })
     if (state.broken?.includes(url)) return Response.json({ error: 'internal' }, { status: 500 })
     return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { 'content-type': 'image/jpeg' } })
@@ -408,6 +412,35 @@ describe('a restore loses nothing', () => {
     expect((await onServer()).names).toEqual(['Lampe', 'Lampe', 'Sideboard', 'Sideboard'])
   })
 
+  it('keeps every old one, with what is newer than the file, when the server refuses to delete one', async () => {
+    const file = await two()
+    const [first, second] = await db.projects.toArray()
+    await updateProject(first.id, { notes: 'newer than the file' })
+    // Deleted elsewhere meanwhile, unknown to this browser: the server refuses the whole step.
+    applyChanges(server.db, ada.id, [{ op: 'delete', kind: 'projects', id: second.id, projectId: second.id }])
+    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    await ada.refresh()
+    expect((await db.projects.get(first.id))!.notes).toBe('newer than the file')
+  })
+
+  it('keeps the old ones when the file holds a product of no comparison', async () => {
+    const file = await two()
+    const ids = (await db.projects.toArray()).map((p) => p.id)
+    file.products[0] = { ...file.products[0], projectId: newId() }
+    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    expect((await db.projects.bulkGet(ids)).every(Boolean)).toBe(true)
+  })
+
+  it('counts a picture as lost when the answer was cut short or there are too many', async () => {
+    const { product } = await seed()
+    const path = () => `/api/images/${newId()}`
+    const state = pictureServer()
+    const { products, lost } = await rehostImages([{ ...product, image: path(), images: Array.from({ length: 9 }, path) }], product.projectId)
+    expect([products[0].images!.length, lost]).toEqual([8, 1])
+    state.cutShort = true
+    expect((await rehostImages([{ ...product, image: path(), images: [] }], product.projectId)).lost).toBe(1)
+  })
+
   it('keeps the old ones when a picture of the file could not be stored', async () => {
     const state = pictureServer()
     const { product } = await seed()
@@ -429,12 +462,12 @@ describe('a restore loses nothing', () => {
 
   it('never saves an error answer as a picture, and counts the ones that could not be read', async () => {
     const { product } = await seed()
-    const [good, gone, broken] = [newId(), newId(), newId()].map((id) => `/api/images/${id}`)
-    pictureServer({ gone: [gone], broken: [broken] })
-    await updateProduct(product, { image: good, images: [gone, broken] })
+    const [good, gone, broken, page] = Array.from({ length: 4 }, () => `/api/images/${newId()}`)
+    pictureServer({ gone: [gone], broken: [broken], page: [page] })
+    await updateProduct(product, { image: good, images: [gone, broken, page] })
     const [saved] = (await exportAll()).products
     expect(saved.image).toMatch(/^data:image\/jpeg;base64,/)
-    expect(saved.images).toEqual([broken])
-    expect(unreadPictures([saved])).toBe(1)
+    expect(saved.images).toEqual([broken, page])
+    expect(unreadPictures([saved])).toBe(2)
   })
 })

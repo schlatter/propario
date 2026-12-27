@@ -1,7 +1,7 @@
 import Dexie from 'dexie'
 import { AppDB, db, getSettings, LEGACY_DB_NAME, nowIso, saveSettings } from './db'
 import { normalizeProduct, normalizeProject } from './factories'
-import { deleteProject, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
+import { deleteProject, deleteProjects, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
 import { SCHEMA_VERSION, type BackupFile } from './types'
 import { inlineImages } from '../images'
 import { rolesOf } from '../sync'
@@ -128,18 +128,21 @@ async function addAll(file: BackupFile, nameFor: (name: string) => string | Prom
 
 /**
  * Adds the backup's comparisons, then deletes those this person owned before. The old ones go only
- * once all of the file is there, every picture included; `oldKept` says that some are still there.
+ * once all of the file is there, every picture and entry included, and all at once; `oldKept` says
+ * that they are still there.
  */
 export async function restoreReplace(file: BackupFile): Promise<Restored & { oldKept: boolean }> {
   const old = Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))
   const restored = await addAll(file, (name) => name)
-  let oldKept = restored.lostPictures > 0 && old.length > 0
-  if (!oldKept)
-    for (const id of old)
-      await deleteProject(id).catch((e: { status?: number }) => {
-        if (e.status !== 404) oldKept = true
-      })
-  return { ...restored, oldKept }
+  const known = new Set(file.projects.map((p) => p.id))
+  const complete = !restored.lostPictures && [...file.products, ...file.properties, ...file.requirements].every((r) => known.has(r.projectId))
+  const gone =
+    complete &&
+    (await deleteProjects(old).then(
+      () => true,
+      () => false,
+    ))
+  return { ...restored, oldKept: !gone && old.length > 0 }
 }
 
 /** Adds the backup's comparisons as new copies next to existing data, pictures included; returns what it added. */

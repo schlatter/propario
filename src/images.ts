@@ -188,7 +188,9 @@ export async function shrinkImage(blob: Blob, maxSide = IMAGE_MAX_SIDE): Promise
 
 /** Stores an image in a comparison on the server; returns its path. */
 export async function uploadImage(projectId: string, blob: Blob): Promise<string> {
-  return (await api<{ path: string }>(`/api/images?project=${encodeURIComponent(projectId)}`, { raw: blob })).path
+  const { path } = await api<{ path?: string }>(`/api/images?project=${encodeURIComponent(projectId)}`, { raw: blob })
+  if (!path || !IMAGE_PATH.test(path)) throw new ImageError('failed') // an answer cut short: not stored
+  return path
 }
 
 /**
@@ -591,6 +593,10 @@ export async function rehostImages(products: Product[], projectId: string): Prom
     const image = await move(p.image)
     const images: string[] = []
     for (const src of p.images ?? []) {
+      if (images.length === MAX_PICTURES) {
+        lost++
+        continue
+      }
       const path = await move(src)
       if (path) images.push(path)
     }
@@ -604,7 +610,9 @@ export async function rehostImages(products: Product[], projectId: string): Prom
 async function pictureAt(path: string): Promise<Blob> {
   const res = await fetch(path)
   if (!res.ok) throw new ImageError(res.status === 404 ? 'not-found' : 'failed')
-  return res.blob()
+  const blob = await res.blob()
+  if (!blob.type.startsWith('image/')) throw new ImageError('failed') // such as a proxy's sign-in page
+  return blob
 }
 
 /** Pictures that `inlineImages` could not read: they still point to this server. */
