@@ -1227,7 +1227,7 @@ export const en = {
     failed: 'Nothing was restored. Your comparisons are unchanged.',
     failedLeftover: 'Restoring failed. Your comparisons are unchanged; if an incomplete copy shows up, delete it.',
     lostPictures: (n: number) => `Pictures that could not be restored: ${n}.`,
-    oldKept: 'Your previous comparisons were not all deleted; check, then delete them yourself.',
+    oldKept: 'Your previous comparisons are still there; check, then delete them yourself.',
     unreadPictures: (n: number) => `The file is incomplete. Pictures that could not be read: ${n}. Please try again.`,
     working: 'Working …',
     legacyTitle: 'Comparisons from this browser',
