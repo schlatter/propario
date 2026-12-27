@@ -51,6 +51,8 @@ describe('supply chain', () => {
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
     const ci = read('.github/workflows/ci.yml')
     const always = '        if: ${{ !cancelled() }}\n'
+    // Without a condition on the job itself, which would skip all of it.
+    expect(ci).toMatch(/^  verify:\n    name: .+\n    runs-on: ubuntu-latest\n(    #.*\n)*    timeout-minutes: \d+\n    steps:\n/m)
     const steps = [...ci.matchAll(/^      - run: (npm (?:run [\w:]+|test))\n(.*\n)/gm)]
     expect(steps.map((s) => s[1]).join(' && ')).toBe(scripts.verify)
     for (const [, name, next] of steps) expect(next, name).toBe(always)
