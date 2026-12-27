@@ -18,7 +18,7 @@ import {
   updateProduct,
   updateProject,
 } from '../src/db/repo'
-import { rehostImages, unreadPictures } from '../src/images'
+import { inlineImages, rehostImages, unreadPictures } from '../src/images'
 import { newId } from '../src/shared/ids'
 import { useTransport, type SyncResult } from '../src/sync'
 import { applyChanges, setMember, sync } from '../server/store.ts'
@@ -454,6 +454,9 @@ describe('a restore loses nothing', () => {
     state.busy = 3
     expect((await rehostImages([{ ...product, image: path(), images: [path()] }], product.projectId, 1)).lost).toBe(0)
     expect(state.busy).toBe(0)
+    // Only a restore waits: during a move somebody may still change the original.
+    state.busy = 1
+    expect((await rehostImages([{ ...product, image: path(), images: [] }], product.projectId)).lost).toBe(1)
     state.cutShort = true
     expect((await rehostImages([{ ...product, image: path(), images: [] }], product.projectId)).lost).toBe(1)
     state.answer = { path: [path()] }
@@ -483,6 +486,22 @@ describe('a restore loses nothing', () => {
     file.products[1].comments = 'a'.repeat(60_000)
     await expect(restoreMerge(file)).rejects.toBeInstanceOf(RestoreError)
     expect(await onServer()).toEqual({ names: ['Lampe', 'Sideboard'], products: 2 })
+  })
+
+  it('reads the pictures of one product after the other', async () => {
+    const { product } = await seed()
+    let [open, most] = [0, 0]
+    pictureServer()
+    const answer = fetch
+    vi.stubGlobal('fetch', async (url: string) => {
+      most = Math.max(most, ++open)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      open--
+      return answer(url)
+    })
+    const many = Array.from({ length: 5 }, () => ({ ...product, image: `/api/images/${newId()}`, images: [`/api/images/${newId()}`] }))
+    expect(unreadPictures(await inlineImages(many))).toBe(0)
+    expect(most).toBeLessThan(5)
   })
 
   it('never saves an error answer as a picture, and counts the ones that could not be read', async () => {

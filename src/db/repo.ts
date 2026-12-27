@@ -145,7 +145,7 @@ export async function insertBundle(b: ProjectBundle): Promise<number> {
     // The comparison must exist on the server before images can be stored in it.
     await commit([{ op: 'create', kind: 'projects', record: sanitize('projects', b.project) }])
     await setLocalRole(b.project.id, 'owner')
-    const { products, lost } = await rehostImages(b.products, b.project.id)
+    const { products, lost } = await rehostImages(b.products, b.project.id, 30_000)
     await commit([
       ...b.properties.map((record): Change => ({ op: 'create', kind: 'properties', record: sanitize('properties', record) })),
       ...products.map((record): Change => ({ op: 'create', kind: 'products', record: sanitize('products', record) })),

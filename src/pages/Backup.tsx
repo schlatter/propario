@@ -59,7 +59,7 @@ export function BackupPage() {
       if (!unread) await markBackupDone()
     })
 
-  /** Restores and says what became of it; a failure is told here and nowhere else. */
+  /** Restores and says what became of it, here and to who went on to another page meanwhile. */
   const restore = (job: () => Promise<Restored & { oldKept?: boolean }>, done: (n: number) => string, then?: () => Promise<void>) =>
     run(async () => {
       setError('')
@@ -67,13 +67,15 @@ export function BackupPage() {
         const r = await job()
         setFile(null)
         const problem = [r.lostPictures && m.backup.lostPictures(r.lostPictures), r.oldKept && m.backup.oldKept].filter(Boolean).join(' ')
-        toast(problem || done(r.added.length)) // also seen by who went on to another page meanwhile
+        toast(problem || done(r.added.length))
         setError(problem)
         if (!problem) await then?.()
       } catch (e) {
         if (!(e instanceof RestoreError)) throw e
         console.error(e)
-        setError(e.leftover ? m.backup.failedLeftover : m.backup.failed)
+        const text = e.leftover ? m.backup.failedLeftover : m.backup.failed
+        toast(text)
+        setError(text)
       }
     })
 

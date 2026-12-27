@@ -569,15 +569,16 @@ export async function dataUrlToBlob(url: string): Promise<Blob> {
  * other comparisons (duplicates) are uploaded; anything unreadable is dropped, never the product,
  * and counted in `lost`.
  */
-export async function rehostImages(products: Product[], projectId: string, wait = 30_000): Promise<{ products: Product[]; lost: number }> {
+export async function rehostImages(products: Product[], projectId: string, wait = 0): Promise<{ products: Product[]; lost: number }> {
   let lost = 0
-  // The server takes a number of pictures per ten minutes: a large backup waits for its turn.
+  // The server takes a number of pictures per ten minutes: a large backup waits for its turn (`wait`). A move
+  // must not: what somebody changes meanwhile would be lost with the original.
   const upload = async (blob: Blob): Promise<string> => {
     for (let tries = 25; ; tries--)
       try {
         return await uploadImage(projectId, blob)
       } catch (e) {
-        if (!(e instanceof ApiError && e.status === 429) || !tries) throw e
+        if (!(e instanceof ApiError && e.status === 429) || !wait || !tries) throw e
         await new Promise((resolve) => setTimeout(resolve, wait))
       }
   }
@@ -654,20 +655,21 @@ export async function inlineImages(products: Product[]): Promise<Product[]> {
       return e instanceof ImageError && e.code === 'not-found' ? '' : src
     }
   }
-  return Promise.all(
-    products.map(async (p) => {
-      // Each picture once; a marked view carries the same data URL as its picture.
-      const done = new Map<string, string>()
-      const once = async (src: string) => done.get(src) ?? done.set(src, await inline(src)).get(src)!
-      const image = p.image ? await once(p.image) : p.image
-      const images = p.images?.length ? (await Promise.all(p.images.map(once))).filter(Boolean) : undefined
-      return {
-        ...p,
-        image,
-        ...(images ? { images } : {}),
-        ...(p.views && Object.keys(p.views).length ? { views: remapViews(p.views, (src) => done.get(src) ?? '') } : {}),
-        ...(p.drawing && done.get(p.drawing.src) ? { drawing: { ...p.drawing, src: done.get(p.drawing.src)! } } : {}),
-      }
-    }),
-  )
+  // One product after the other, so a slow line has the time limit for a few pictures, not for all of them.
+  const out: Product[] = []
+  for (const p of products) {
+    // Each picture once; a marked view carries the same data URL as its picture.
+    const done = new Map<string, string>()
+    const once = async (src: string) => done.get(src) ?? done.set(src, await inline(src)).get(src)!
+    const image = p.image ? await once(p.image) : p.image
+    const images = p.images?.length ? (await Promise.all(p.images.map(once))).filter(Boolean) : undefined
+    out.push({
+      ...p,
+      image,
+      ...(images ? { images } : {}),
+      ...(p.views && Object.keys(p.views).length ? { views: remapViews(p.views, (src) => done.get(src) ?? '') } : {}),
+      ...(p.drawing && done.get(p.drawing.src) ? { drawing: { ...p.drawing, src: done.get(p.drawing.src)! } } : {}),
+    })
+  }
+  return out
 }
