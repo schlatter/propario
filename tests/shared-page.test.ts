@@ -10,7 +10,7 @@ function run(html: string): string {
   const open = vi.spyOn(window, 'open').mockReturnValue(window)
   const code = bookmarklet(reader, 'https://propario.example/share')
   new Function(decodeURIComponent(code.slice('javascript:'.length)))()
-  return open.mock.calls[0][0] as string
+  return open.mock.calls.at(-1)![0] as string
 }
 
 const hashOf = (address: string) => address.slice(address.indexOf('#'))
@@ -110,6 +110,128 @@ describe('the bookmark on a shop page', () => {
     expect(got.images ?? []).toEqual(extractImageCandidates(html, location.href))
   })
 
+  const offer = (price: string) =>
+    `<div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="${price}"><meta itemprop="priceCurrency" content="EUR"></div>`
+  const marked = (name: string, inner = '') => `<div itemscope itemtype="https://schema.org/Product"><h2 itemprop="name">${name}</h2>${inner}</div>`
+  const read = (html: string) => {
+    const got = readSharedPage(hashOf(run(html)))!
+    expect(got.outdated).toBe(false)
+    return got.facts
+  }
+
+  it('keeps the products of a page apart, from the bookmark to what is shown', () => {
+    const ld = (x: object) => `<script type="application/ld+json">${JSON.stringify(x)}</script>`
+    const a = { '@type': 'Product', name: 'A', gtin13: '4006381333931' }
+    const b = { '@type': 'Product', name: 'B', offers: { '@type': 'Offer', price: '79.99', priceCurrency: 'EUR' } }
+    for (const html of [
+      `<head>${ld([a, b])}</head>`,
+      `<head>${ld(a)}${ld(b)}</head>`,
+      `<body>${marked('A', '<meta itemprop="gtin13" content="4006381333931">')}${marked('B', offer('79.99'))}</body>`,
+    ]) {
+      const facts = read(html)
+      expect(facts).toMatchObject({ name: 'A', gtin: '4006381333931' })
+      expect(facts.price).toBeUndefined()
+    }
+  })
+
+  it('takes price and sizes from the product with the page’s heading, not from the accessory before it', () => {
+    const facts = read(`<body>
+      ${marked('Regalboden', `${offer('19.00')}<table><tr><td>Breite</td><td>58 cm</td></tr></table><p>Tiefe: 20 cm</p>`)}
+      <main itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Regal Cleo</h1>${offer('129.90')}
+        <table><tr><td>Breite</td><td>60 cm</td></tr></table>
+        <div itemprop="isRelatedTo" itemscope itemtype="https://schema.org/Product"><b itemprop="name">Haken</b>${offer('4.00')}<p>Höhe: 3 cm</p></div>
+      </main></body>`)
+    expect(facts).toMatchObject({ name: 'Regal Cleo', price: 129.9 })
+    // Once from the table, once from the text; nothing of the shelf board or the hook.
+    expect(facts.specs?.map((s) => `${s.name}=${s.value}`)).toEqual(['Breite=60 cm', 'Breite=60'])
+  })
+
+  it('leaves a product inside a review behind, and the text around a value for machines', () => {
+    const address = run(`<body>
+      <section itemprop="review"><div itemscope itemtype="https://schema.org/Product"><p>Material: Grace writes</p></div></section>
+      ${marked('Regal Cleo', '<p itemprop="color" content="weiß">Ada mag Weiß</p><div class="reviews"><p>Eine Höhe von 45 cm, sagt Grace</p></div>')}</body>`)
+    expect(decodeURIComponent(address)).not.toMatch(/Ada|Grace|45 cm/)
+    expect(readSharedPage(hashOf(address))!.facts).toEqual({ name: 'Regal Cleo', color: 'weiß' })
+    // Nor one that stands inside a value.
+    const within = run(`<body>${marked('Regal Cleo', '<p itemprop="material">Eiche <i itemprop="review">Grace writes</i></p>')}</body>`)
+    expect(decodeURIComponent(within)).not.toContain('Grace')
+    expect(readSharedPage(hashOf(within))!.facts.specs).toEqual([{ name: 'Material', value: 'Eiche' }])
+  })
+
+  it('leaves behind products of the site’s frame, form fields, hidden text and other addresses', () => {
+    const item = (tag: string) =>
+      `<${tag}><div itemscope itemtype="https://schema.org/Product"><b itemprop="name">Korb ${tag}</b><meta itemprop="url" content="/cart?session=SECRET"></div></${tag}>`
+    const address = run(`<body>${['header', 'nav', 'aside', 'dialog', 'footer'].map(item).join('')}
+      ${marked(
+        'Regal Cleo',
+        `<div itemprop="description">Aus Eiche.<textarea>Ada A</textarea><span hidden>Ada B</span><script>Ada C</script><div class="reviews">Ada D</div></div>
+        <div itemprop="color" contenteditable>Ada E</div><div itemprop="brand" itemscope><b itemprop="name" contenteditable>Ada G</b></div><link itemprop="url" href="/p?customer=SECRET">`,
+      )}</body>`)
+    const placed = ['<div class="reviews">', '<div hidden>', '<aside>', '<dialog>'].map(
+      (t) => `${t}<p itemprop="description">Ada F</p></${t.slice(1).match(/\w+/)![0]}>`,
+    )
+    expect(decodeURIComponent(run(`<body>${marked('Regal Cleo', placed.join(''))}</body>`))).not.toContain('Ada')
+    expect(decodeURIComponent(address)).not.toMatch(/Korb|SECRET|Ada/)
+    expect(readSharedPage(hashOf(address))!.facts).toEqual({ name: 'Regal Cleo', description: 'Aus Eiche.' })
+  })
+
+  it('says of another product’s address only that it is another', () => {
+    const card = (href: string, more = '') => marked('Nord Chair', `<link itemprop="url" href="${href}">${more}`)
+    const address =
+      run(`<body>${card(`${location.pathname}#customer=Ada`)}${card('/b?customer=Ada', `${offer('79')}<meta itemprop="gtin13" content="4006381333931">`)}
+      ${marked('Haken', '<span itemprop="url">/orders?customer=Ada</span>')}</body>`)
+    expect(decodeURIComponent(address)).not.toMatch(/Ada|orders/)
+    expect(readSharedPage(hashOf(address))!.facts).toEqual({ name: 'Nord Chair' })
+  })
+
+  it('reads a name inside a link, an unnamed offer and a sale price as the server does', () => {
+    const sale = '<del itemprop="price">99 €</del><ins itemprop="price">79 €</ins>'
+    const html = `<body><div itemscope itemtype="https://schema.org/Product"><h1><a itemprop="url" href="/a"><span itemprop="name">Nord Chair</span></a></h1>
+      <div itemscope itemtype="https://schema.org/Offer">${sale}</div></div></body>`
+    expect(read(html)).toEqual({ name: 'Nord Chair', price: 79 })
+    expect(extractProductFacts(html)).toEqual({ name: 'Nord Chair', price: 79 })
+  })
+
+  it('reads no price from two that stand side by side, and none that is struck through', () => {
+    const priced = (price: string) => read(`<body>${marked('A', `<meta itemprop="priceCurrency" content="EUR"><p itemprop="price">${price}</p>`)}</body>`).price
+    expect(priced('<del>29</del>19 €')).toBe(19)
+    expect(priced('<span>29</span><span>19 €</span>')).toBeUndefined()
+  })
+
+  it('does not name the product after another one in the title', () => {
+    const html = `<script type="application/ld+json">[{"@type":"Product","url":"/a","offers":{"price":42,"priceCurrency":"EUR"}},{"@type":"Product","name":"Chair Blue","url":"/b"}]</script>`
+    expect(readSharedPage(sent({ v: 2, url: 'https://shop.example/a', title: 'Chair Blue', html }))!.facts).toEqual({ price: 42 })
+  })
+
+  it('takes the product’s own picture and its regular price', () => {
+    const facts = read(`<body>${marked('Haken', '<meta itemprop="image" content="/haken.jpg">')}
+      <main itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Regal Cleo</h1><meta itemprop="image" content="/cleo.jpg">
+        <div itemprop="offers" itemscope><meta itemprop="priceCurrency" content="EUR">
+          <p itemprop="priceSpecification" itemscope itemtype="https://schema.org/DeliveryChargeSpecification"><meta itemprop="price" content="5"></p>
+          <p itemprop="priceSpecification" itemscope itemtype="https://schema.org/PriceSpecification"><meta itemprop="price" content="129"></p>
+        </div></main></body>`)
+    expect(facts).toMatchObject({ name: 'Regal Cleo', price: 129, images: [new URL('/cleo.jpg', location.href).href] })
+  })
+
+  it('reads a page with one product as before, its price in tags or in the text shown', () => {
+    expect(read(`<body>${marked('Regal Cleo', offer('129.90'))}</body>`)).toMatchObject({ name: 'Regal Cleo', price: 129.9 })
+    expect(read(`<body>${marked('Regal Cleo', '<div itemprop="offers"><span itemprop="price">1.129,90 €</span></div>')}</body>`)).toMatchObject({
+      price: 1129.9,
+    })
+  })
+
+  it('takes no price from the loose tags an older bookmark sends, and says that it is out of date', () => {
+    // As the bookmark up to 0.40.2 sent a page with A (no price) and B (79.99): nothing tells whose price it is.
+    const html =
+      '<meta itemprop="price" content="79.99">\n<meta itemprop="priceCurrency" content="EUR">\n' +
+      '<div itemtype="https://schema.org/Product">\n<span itemprop="name">A</span>\n</div>'
+    const old = readSharedPage(sent({ url: 'https://shop.example/a', title: 'A | Shop', html }))!
+    expect(old).toEqual({ url: 'https://shop.example/a', facts: { name: 'A' }, outdated: true })
+    // What names its product stays as good as it was.
+    const data = '<script type="application/ld+json">{"@type":"Product","name":"A","offers":{"price":"5","priceCurrency":"EUR"}}</script>'
+    expect(readSharedPage(sent({ url: 'https://shop.example/a', html: data }))!.facts).toEqual({ name: 'A', price: 5 })
+  })
+
   it('sends of the page’s text only labelled lines about the product', () => {
     const address = run(`<body>
       <div>Lieferung an Ada</div><div>Breite Straße 12</div>
@@ -149,6 +271,7 @@ describe('what arrives at the share address', () => {
       sent({ url: 'data:text/html,x', html: '' }),
       sent({ url: 'https://shop.example/x' }),
       `#page=${'x'.repeat(2_000_001)}`,
+      sent({ url: `https://shop.example/${'x'.repeat(4000)}`, html: '' }),
     ])
       expect(readSharedPage(hash)).toBeNull()
   })

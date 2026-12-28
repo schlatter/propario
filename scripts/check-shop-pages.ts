@@ -80,7 +80,7 @@ for (const [h, products] of [...shops].sort((a, b) => b[1].length - a[1].length)
       continue
     }
     await sleep(PAUSE_MS)
-    const facts = extractProductFacts(html)
+    const facts = extractProductFacts(html, { url: p.url })
     const fields: PropertyDef[] = (backup.properties ?? []).filter((x) => x.projectId === p.projectId)
     // As if the product had just been added by its link: nothing filled yet.
     const plan = planFacts(makeProduct(p.projectId, { url: p.url }), facts, fields)

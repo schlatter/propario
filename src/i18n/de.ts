@@ -787,6 +787,7 @@ export const de: Messages = {
     drag: 'Zieh ihn in die Lesezeichenleiste.',
     copy: 'Lesezeichen-Adresse kopieren',
     copied: 'Kopiert. Eine Seite als Lesezeichen speichern, „Zu Propario hinzufügen“ nennen, dies als Adresse einfügen.',
+    copiedAgain: 'Kopiert. Füg es als Adresse deines Lesezeichens „Zu Propario hinzufügen“ ein.',
   },
   pageStep: {
     refused: 'Der Shop hat Propario abgewiesen',
@@ -796,11 +797,14 @@ export const de: Messages = {
     setup: 'Lesezeichen einrichten',
     once: 'Einmalig: Zieh „Zu Propario hinzufügen“ in deine Lesezeichenleiste.',
     onceTouch: 'Einmalig: kopieren, eine Seite als Lesezeichen speichern, „Zu Propario hinzufügen“ nennen, dies als Adresse einfügen.',
+    again: 'Lösch das alte Lesezeichen, dann zieh „Zu Propario hinzufügen“ in deine Lesezeichenleiste.',
+    againTouch: 'Kopier das und füg es als Adresse deines alten Lesezeichens ein.',
   },
   shareTarget: {
     fill: 'Dieses Produkt ergänzen',
     orChoose: 'Oder in einen Vergleich aufnehmen',
     unreadable: 'Die Seite ließ sich nicht lesen. Füg das Produkt per Link in einem Vergleich hinzu.',
+    outdated: 'Dein Lesezeichen ist veraltet, der Preis kann fehlen.',
     title: 'Produkt hinzufügen',
     choose: 'In welchen Vergleich?',
     none: 'Es gibt noch keinen Vergleich, den du bearbeiten kannst. Lege zuerst einen an.',

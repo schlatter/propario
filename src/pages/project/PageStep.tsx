@@ -48,8 +48,8 @@ export function PageStep({ href, refused, onSetup, onBrickset }: { href: string;
   )
 }
 
-/** The two steps, the bookmark first. Outside the picture's box, which takes whatever is dragged over it. */
-export function BookmarkSetup({ href, open, onClose }: { href: string; open: boolean; onClose: () => void }) {
+/** The two steps, the bookmark first; with `renew` it takes the place of an older one. Outside the picture's box, which takes whatever is dragged over it. */
+export function BookmarkSetup({ href, open, onClose, renew }: { href: string; open: boolean; onClose: () => void; renew?: boolean }) {
   const { m } = useI18n()
   return (
     <Modal open={open} onClose={onClose} labelledBy="page-step-title">
@@ -63,9 +63,9 @@ export function BookmarkSetup({ href, open, onClose }: { href: string; open: boo
         </div>
         <ol className="page-steps">
           <li>
-            <p className="small fine-only">{m.pageStep.once}</p>
-            <p className="small coarse-only">{m.pageStep.onceTouch}</p>
-            <BookmarkButtons />
+            <p className="small fine-only">{renew ? m.pageStep.again : m.pageStep.once}</p>
+            <p className="small coarse-only">{renew ? m.pageStep.againTouch : m.pageStep.onceTouch}</p>
+            <BookmarkButtons renew={renew} />
           </li>
           <li>
             <How />

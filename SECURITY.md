@@ -125,10 +125,14 @@ switch turns a protection off, development included.
   led to, only when that is a product on one of Amazon's own shops (`behindShortLink`); the
   short link stays among the product's further links, so it is recognised again.
 - The _Add to Propario_ bookmark (`src/page-reader.js`) runs in the person's browser on the shop
-  page they opened. It takes the parts describing the product (product metadata and structured
-  data without reviews, authors or orders; data-sheet rows outside header, side bars and pop-ups
-  and never ones with input fields; dimensions named in the product's text; lines of the page's
-  text that begin with a label for size, weight, material or colour and a colon or number,
+  page they opened. It takes the parts describing its products, each kept apart (product metadata
+  and structured data without reviews, authors or orders; of up to 20 parts marked as a product,
+  outside header, side bars and pop-ups, the marked name, brand, numbers, prices, sizes, colour,
+  material, description and picture address – texts only as shown, a name also from a header inside
+  the product – and of their addresses the page's own, of any other only that it is another;
+  data-sheet rows outside header, side bars and pop-ups and never ones with input fields;
+  dimensions named in the product's text; lines of the page's text that begin with a label for
+  size, weight, material or colour and a colon or number,
   outside the same parts and, as far as the page marks them, reviews and other products), the
   page's title and
   its address – as when a link is pasted, only tracking parameters and a password are removed

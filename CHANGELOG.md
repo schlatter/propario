@@ -6,6 +6,13 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Fixed: a shop page with several products no longer gives one's name with another's price.**
+  Name, price, GTIN and sizes come from the product the page is about. When that is not clear, the
+  price stays empty. Prices saved earlier stay as they are.
+- **Set up the _Add to Propario_ bookmark again** (_Settings_): the one you have cannot always tell a
+  page's products apart, so a price may be missing. Propario says so when you use it.
+- **More prices are read from shop pages:** such as `999.000000`, `1.299,00 €`, and those in an offer's
+  price specification. List prices, prices per litre and member prices are left out there.
 - **The troubleshooting texts are shorter:** one short text each in English and German, with
   the details behind the ⓘ.
 - **Fixed: the recovery-key card fits a phone in German, and its button says _Copy key_.**

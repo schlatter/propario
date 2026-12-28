@@ -39,6 +39,59 @@ describe('reading a large, hostile page', () => {
         '{}]}]}}}</script>',
       ),
     ],
+    ['products never closed', full('<div itemscope itemtype="https://schema.org/Product"><h1>')],
+    ['brands within brands', full('<b itemscope itemprop="brand">', product)],
+    ['comments and scripts never closed', full('<!--<script>')],
+    [
+      'thousands of products',
+      `<script type="application/ld+json">${JSON.stringify(Array.from({ length: 50_000 }, (_, i) => ({ '@type': 'Product', name: `Regal ${i}`, url: '/p' })))}</script>`,
+    ],
+    ...[4_000, 30].map((n): [string, string] => [
+      `products with names of ${n} words`,
+      `<script type="application/ld+json">${JSON.stringify(
+        Array.from({ length: 200 }, (_, i) => ({
+          '@type': 'Product',
+          name: 'Cleo '.repeat(n) + i,
+          offers: Array.from({ length: 50 }, (_, j) => ({ url: `/${i}/${j}` })),
+        })),
+      )}</script>`,
+    ]),
+    ...['brand', 'color'].map((key): [string, string] => [
+      `products with a long ${key}`,
+      `<script type="application/ld+json">${JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ '@type': 'Product', name: `Chair ${i}`, [key]: 'Cleo '.repeat(4_000) + i })))}</script>`,
+    ]),
+    ['one endless tag name', `<${'a'.repeat(MB4 - 1)}`],
+    ['closing tags never closed', full('</a')],
+    ['parts closed out of order', ['<a itemscope>', '<b itemscope>', '</a>', '</b>'].map((t, i) => (i === 2 ? t : t.repeat(130_000))).join('')],
+    [
+      'addresses with endless slashes',
+      `<script type="application/ld+json">${JSON.stringify(
+        Array.from({ length: 40 }, () => ({ '@type': 'Product', offers: Array.from({ length: 50 }, (_, j) => ({ url: `/p${'/'.repeat(1_950)}x${j}` })) })),
+      )}</script>`,
+    ],
+    [
+      'groups of variants with many offers',
+      `<script type="application/ld+json">${JSON.stringify(
+        Array(200).fill({ '@type': 'ProductGroup', hasVariant: Array(24).fill({ '@type': 'Product', offers: Array(50).fill({ url: '?a' }) }) }),
+      )}</script>`,
+    ],
+    ['quotes never closed', full(`<a b="${'c'.repeat(4_990)}<a b='`)],
+    ['names within names', full('<b itemscope itemprop="name">', product)],
+    [
+      'an endless list of offers',
+      `<script type="application/ld+json">${JSON.stringify({ '@type': 'Product', offers: Array(300_000).fill({ url: 'a' }) })}</script>`,
+    ],
+    [
+      'one of two products with an endless list of pictures',
+      `<script type="application/ld+json">${JSON.stringify([
+        { '@type': 'Product', name: 'Cleo' },
+        { '@type': 'Product', name: 'Cleo', image: Array(250_000).fill('/a.jpg') },
+      ])}</script>`,
+    ],
+    [
+      'thousands of variants',
+      `<script type="application/ld+json">${JSON.stringify({ '@type': 'ProductGroup', hasVariant: Array.from({ length: 100_000 }, (_, i) => ({ url: `/p?v=${i}` })) })}</script>`,
+    ],
     ['thousands of pictures', numbered((i) => `"hiRes":"https:${i}" `)],
     [
       'many variants of a product with a long list as its SKU',
@@ -59,7 +112,7 @@ describe('reading a large, hostile page', () => {
       const start = performance.now()
       // A redirect can leave a long address to resolve every picture against.
       extractImageCandidates(html, `https://shop.example/${'x'.repeat(15_000)}`)
-      extractProductFacts(html)
+      extractProductFacts(html, { url: `https://shop.example/p${'/'.repeat(1_900)}` })
       // Well under a second here; generous for a loaded CI machine.
       expect(performance.now() - start).toBeLessThan(5000)
     },

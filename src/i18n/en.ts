@@ -785,6 +785,7 @@ export const en = {
     drag: 'Drag it to your bookmarks bar.',
     copy: 'Copy bookmark address',
     copied: 'Copied. Save any page as a bookmark, name it “Add to Propario” and paste this as its address.',
+    copiedAgain: 'Copied. Paste it as the address of your “Add to Propario” bookmark.',
   },
   pageStep: {
     refused: 'The shop refused Propario',
@@ -794,11 +795,14 @@ export const en = {
     setup: 'Set up the bookmark',
     once: 'Once: drag “Add to Propario” to your bookmarks bar.',
     onceTouch: 'Once: copy this, save any page as a bookmark, name it “Add to Propario” and paste this as its address.',
+    again: 'Delete the old bookmark, then drag “Add to Propario” to your bookmarks bar.',
+    againTouch: 'Copy this and paste it as the address of your old bookmark.',
   },
   shareTarget: {
     fill: 'Complete this product',
     orChoose: 'Or add it to a comparison',
     unreadable: 'The page could not be read. Add the product by its link in a comparison.',
+    outdated: 'Your bookmark is out of date and may miss the price.',
     title: 'Add product',
     choose: 'To which comparison?',
     none: 'There is no comparison you can add to yet. Create one first.',

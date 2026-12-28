@@ -5,7 +5,7 @@
  * bookmark was already read by your browser, so only its pictures are still copied.
  */
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { db } from '../db/db'
 import { addProduct } from '../db/repo'
@@ -18,6 +18,7 @@ import { useI18n } from '../i18n'
 import { takeSharedPage } from '../images'
 import { rolesOf } from '../sync'
 import { useToast } from '../ui/Dialog'
+import { BookmarkSetup } from './project/PageStep'
 import { addFromLink } from './project/QuickAdd'
 import { PageHeading } from '../ui/PageHeading'
 
@@ -28,6 +29,7 @@ export function SharePage() {
   const toast = useToast()
   const { hash } = useLocation()
   const page = useMemo(() => readSharedPage(hash), [hash])
+  const [renewing, setRenewing] = useState(false)
   const link = page ? withoutTracking(page.url) : sharedLink({ url: params.get('url'), text: params.get('text'), title: params.get('title') })
   const shared = sharedNames(params.get('title'), params.get('text'))
   const title = page ? page.facts.name : (shared.title ?? shared.text)
@@ -92,6 +94,15 @@ export function SharePage() {
         {title && <b>{title}</b>}
         <span className="muted">{[hostOf(link), price !== undefined && fmt.money(price)].filter(Boolean).join(' · ')}</span>
       </p>
+      {page?.outdated && (
+        <div className="share-renew">
+          <p className="muted small">{m.shareTarget.outdated}</p>
+          <button type="button" className="link-btn" onClick={() => setRenewing(true)}>
+            {m.pageStep.setup}
+          </button>
+          <BookmarkSetup href={page.url} open={renewing} onClose={() => setRenewing(false)} renew />
+        </div>
+      )}
       {!!waiting?.length && (
         <>
           <h2 className="share-choose">{m.shareTarget.fill}</h2>

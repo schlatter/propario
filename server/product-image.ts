@@ -323,7 +323,7 @@ export async function fetchProductPage(url: string, opts: FetchOptions = {}): Pr
   if (page.status >= 400) throw statusError(page.status)
   if (!page.type.includes('html')) throw new ImageFetchError('no-image', 422)
   const html = decodeHtml(page.body, page.type)
-  if (isChallengePage(html) && !extractImageCandidates(html, page.url).length && !Object.keys(extractProductFacts(html)).length)
+  if (isChallengePage(html) && !extractImageCandidates(html, page.url).length && !Object.keys(extractProductFacts(html, { url: page.url })).length)
     throw new ImageFetchError('blocked', 422)
   return html
 }
@@ -362,7 +362,7 @@ export async function fetchProductImage(
   // A LEGO set's parts list is read for its figures only; it has no picture of the set.
   if (isPartsList(page.url)) throw Object.assign(refused(new ImageFetchError('no-image', 422)), { facts: { specs: figuresIn(html) } })
   const gallery = extractImageCandidates(html, page.url)
-  const facts = { ...extractProductFacts(html), ...(gallery.length > 1 ? { images: gallery.slice(0, 10) } : {}) }
+  const facts = { ...extractProductFacts(html, { url: page.url }), ...(gallery.length > 1 ? { images: gallery.slice(0, 10) } : {}) }
   const candidates = gallery.slice(0, 3)
   // Nothing of a product, and a bot check: the shop refuses us, it is not a page without a picture.
   if (!candidates.length && !Object.keys(facts).length && isChallengePage(html)) throw refused(new ImageFetchError('blocked', 422))

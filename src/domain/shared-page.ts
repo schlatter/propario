@@ -5,6 +5,7 @@
  * and checks as a page the server read, and nothing is saved before a comparison or product is chosen.
  */
 import { extractImageCandidates, extractProductFacts, stripSiteName } from '../shared/page-facts.ts'
+import { MAX_ADDRESS, pageProduct } from '../shared/page-products.ts'
 import { SMALL } from './url-facts.ts'
 import { cleanFacts, type ProductFacts } from '../shared/product-facts.ts'
 
@@ -15,6 +16,8 @@ const MAX_HTML = 320_000
 export interface SharedPage {
   url: string
   facts: ProductFacts
+  /** Sent by a bookmark saved before it kept a page's products apart: it should be set up again. */
+  outdated: boolean
 }
 
 /** A shared title as a product name: without the shop's name; nothing when it is a link or too long. */
@@ -61,17 +64,20 @@ export function sharedNames(title: string | null | undefined, text: string | nul
 export function readSharedPage(hash: string): SharedPage | null {
   if (!hash.startsWith('#page=') || hash.length > MAX_HASH) return null
   try {
-    const sent = JSON.parse(decodeURIComponent(hash.slice('#page='.length))) as { url?: unknown; title?: unknown; html?: unknown }
-    if (typeof sent.url !== 'string' || typeof sent.html !== 'string' || sent.html.length > MAX_HTML) return null
+    const sent = JSON.parse(decodeURIComponent(hash.slice('#page='.length))) as { v?: unknown; url?: unknown; title?: unknown; html?: unknown }
+    if (typeof sent.url !== 'string' || typeof sent.html !== 'string' || sent.html.length > MAX_HTML || sent.url.length > MAX_ADDRESS) return null
     const url = new URL(sent.url)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
     url.username = ''
     url.password = ''
-    const facts = cleanFacts({ ...extractProductFacts(sent.html), images: extractImageCandidates(sent.html, url.href) })
+    const outdated = sent.v !== 2
+    const page = { url: url.href, title: typeof sent.title === 'string' ? sent.title.slice(0, 300) : undefined, mixed: outdated }
+    const facts = cleanFacts({ ...extractProductFacts(sent.html, page), images: extractImageCandidates(sent.html, url.href, page) })
     // The page's title only names a page that showed something of a product: not "Just a moment…".
     const product = Object.keys(facts).some((k) => k !== 'description')
-    const name = facts.name ?? (product && typeof sent.title === 'string' ? sharedName(sent.title) : undefined)
-    return { url: url.href, facts: { ...facts, ...(name ? { name } : {}) } }
+    // Nor when the page names another product than the one read.
+    const name = facts.name ?? (product && page.title && pageProduct(sent.html, page).whole ? sharedName(page.title) : undefined)
+    return { url: url.href, facts: { ...facts, ...(name ? { name } : {}) }, outdated }
   } catch {
     return null
   }

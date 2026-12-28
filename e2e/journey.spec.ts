@@ -1270,6 +1270,18 @@ test('Ada moves rows and decides by swiping', async () => {
   await taken.getByRole('button', { name: 'Delete for good' }).click()
   await taken.close()
 
+  // A bookmark saved earlier mixes a page's products: its loose price does not count, and it is renewed right here.
+  const oldPage = { url: 'https://shop.example/mira.html', html: '<meta itemprop="price" content="5"><meta itemprop="priceCurrency" content="EUR">' }
+  await page.goto(`/share#page=${encodeURIComponent(JSON.stringify(oldPage))}`)
+  await expect(page.getByText('Your bookmark is out of date')).toBeVisible()
+  await expect(page.getByText('€5')).toHaveCount(0)
+  await accessible(page, 'a page from an older bookmark')
+  await page.getByRole('button', { name: 'Set up the bookmark' }).click()
+  const renewing = page.getByRole('dialog', { name: 'Set up the bookmark' })
+  await expect(renewing.getByText('Delete the old bookmark, then drag')).toBeVisible()
+  await expect(renewing.getByRole('button', { name: 'Copy bookmark address' })).toBeVisible()
+  await accessible(page, 'renewing the bookmark')
+
   // A page the server cannot read: the details say what to do in the picture's place, and the
   // bookmark offers to complete that very product.
   await page.goto(comparison)

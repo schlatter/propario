@@ -14,9 +14,10 @@
   const parts = []
   let size = 0
   const add = (s) => {
-    if (size + s.length > MAX) return
+    if (size + s.length > MAX) return false
     parts.push(s)
     size += s.length
+    return true
   }
   // Text and structure only: no attributes, comments or scripts. Taken from a copy in a document
   // of its own, so the page stays as it is and nothing in the copy loads.
@@ -31,12 +32,23 @@
     for (const n of Array.from(copy.querySelectorAll('*'))) for (const a of Array.from(n.attributes)) n.removeAttribute(a.name)
     return copy.innerHTML
   }
-  // Not the product: the site's own frame, side bars and pop-ups.
-  const outside = (el) => el.closest('header, nav, footer, aside, dialog, [role="dialog"]')
+  // Not the product: the site's own frame, side bars and pop-ups, and what others wrote.
+  const REVIEW = '[itemprop="review"], [itemprop="reviews"], [itemprop="author"]'
+  const outside = (el) => el.closest(`header, nav, footer, aside, dialog, [role="dialog"], ${REVIEW}`)
+
+  // The parts of the page that declare themselves a product. Which one the page is about is decided
+  // where it is read (src/shared/page-products.ts); here each only keeps what is its own.
+  // Never what someone fills in.
+  const fields = 'input, textarea, select, [contenteditable]'
+  const PRODUCT = '[itemtype*="schema.org/Product"]'
+  const products = all(PRODUCT)
+    .filter((el) => !outside(el))
+    .slice(0, 20)
+  const ownerOf = (el) => el && el.closest(PRODUCT)
 
   const wanted = /^(og:|product:|twitter:image|description$|brand$|category$|color$|mpn$|name$|image$|price|gtin)/i
   for (const m of all('meta[content]')) {
-    const named = ['itemprop', 'property', 'name'].filter((a) => m.getAttribute(a))
+    const named = ['itemprop', 'property', 'name'].filter((a) => m.getAttribute(a) && !(a === 'itemprop' && ownerOf(m)))
     // All its names go along: which one counts is decided where it is read.
     if (named.some((a) => wanted.test(m.getAttribute(a))))
       add(`<meta ${named.map((a) => `${a}="${esc(m.getAttribute(a))}"`).join(' ')} content="${esc(m.getAttribute('content'))}">`)
@@ -79,82 +91,166 @@
   }
 
   // Data sheets: rows of two cells and definition lists – never what someone fills in.
-  const fields = 'input, textarea, select, [contenteditable]'
   const filled = (el) => el.closest(fields) || el.querySelector(fields)
   let rows = 0
-  for (const tr of all('tr')) {
-    if (tr.cells.length !== 2 || outside(tr) || filled(tr) || rows++ >= 150) continue
-    add(`<tr><td>${bare(tr.cells[0]).slice(0, 500)}</td><td>${bare(tr.cells[1]).slice(0, 2000)}</td></tr>`)
-  }
-  for (const dt of all('dt')) {
-    const dd = dt.nextElementSibling
-    if (!dd || dd.tagName !== 'DD' || outside(dt) || filled(dt) || filled(dd) || rows++ >= 300) continue
-    add(`<dt>${bare(dt).slice(0, 500)}</dt><dd>${bare(dd).slice(0, 2000)}</dd>`)
+  const sheets = (scope) => {
+    for (const tr of all('tr')) {
+      if (ownerOf(tr) !== scope || tr.cells.length !== 2 || outside(tr) || filled(tr) || rows++ >= 150) continue
+      add(`<tr><td>${bare(tr.cells[0]).slice(0, 500)}</td><td>${bare(tr.cells[1]).slice(0, 2000)}</td></tr>`)
+    }
+    for (const dt of all('dt')) {
+      const dd = dt.nextElementSibling
+      if (ownerOf(dt) !== scope || !dd || dd.tagName !== 'DD' || outside(dt) || filled(dt) || filled(dd) || rows++ >= 300) continue
+      add(`<dt>${bare(dt).slice(0, 500)}</dt><dd>${bare(dd).slice(0, 2000)}</dd>`)
+    }
   }
 
-  // Microdata on visible elements, and dimensions named in the product's running text.
-  const scope = d.querySelector('[itemtype$="schema.org/Product"]')
-  if (scope) {
-    add('<div itemtype="https://schema.org/Product">')
-    const read = /^(gtin\d*|mpn|price|pricecurrency|brand|color|category|name|description)$/i
-    const items = Array.from(scope.querySelectorAll('[itemprop]:not(meta)')).filter(
-      (el) =>
-        read.test(el.getAttribute('itemprop')) &&
-        !el.closest('[itemprop="review"], [itemprop="reviews"], [itemprop="author"]') &&
-        // The name of the brand, the shop or an accessory inside the product is not the product's.
-        !(el.getAttribute('itemprop') === 'name' && el.parentElement.closest('[itemscope], [itemtype]') !== scope),
-    )
-    for (const el of items.slice(0, 100)) {
-      const content = el.getAttribute('content')
-      add(
-        `<span itemprop="${esc(el.getAttribute('itemprop'))}"${content === null ? '' : ` content="${esc(content)}"`}>${esc(el.textContent.slice(0, 500))}</span>`,
-      )
+  // Microdata: the product's own values, and those of its offers and brand, each inside its own.
+  const read =
+    /^(gtin\d*|ean|sku|mpn|url|price|lowprice|pricecurrency|pricetype|unitcode|image|brand|color|category|name|description|material|width|height|depth|weight)$/i
+  const scoped = (el) => el.hasAttribute('itemscope') || el.hasAttribute('itemtype')
+  // What a value belongs to; nothing when it is part of another value, as a brand's name in a brand.
+  const hostOf = (el) => {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (scoped(p)) return p
+      if (p.hasAttribute('itemprop') && !/^(offers|url)$/.test(p.getAttribute('itemprop'))) return null
     }
-    // Whole words in the text as shown: "Sitzhöhe" is not the height, and scripts do not count.
-    const text = bare(scope)
-      .replace(/<[^>]*>|&nbsp;/g, ' ')
-      .replace(/\s+/g, ' ')
-    const dimensions = /\b(gesamt)?(breite|höhe|hoehe|tiefe|gewicht)\s*(von|:|beträgt|betraegt)?\s*(ca\.?\s*)?\d+([.,]\d+)?\s*(mm|cm|m|kg|g)\b(\s*[-–])?/gi
+    return null
+  }
+  // The text of a value as shown, already escaped: without what others wrote or someone fills in
+  // there, what is hidden, and a price struck through.
+  const shownText = (el) => {
+    const copy = copyOf(el)
+    for (const n of Array.from(copy.querySelectorAll('del, s, strike, [hidden], [aria-hidden="true"]'))) n.remove()
+    return bare(copy)
+      .replace(/<[^<>]*>/g, ' ')
+      .slice(0, 500)
+  }
+  // Nor a text that stands in such a part itself. A price or number there is still the product's.
+  const unshown = (prop, el) =>
+    !/^(price|lowprice|pricecurrency|gtin\d*|ean|sku|mpn)$/i.test(prop) &&
+    (el.closest('[hidden], [aria-hidden="true"], nav, footer, aside, dialog, [role="dialog"]') || inForeignPart(el))
+  // An address tells products apart: the page's own goes along, of any other only that it is one.
+  const others = []
+  const ownAddress = (address) => {
+    let u
+    try {
+      u = new URL(address, location.href)
+    } catch {
+      return null
+    }
+    const here = new URL(location.href)
+    if (u.host + u.pathname === here.host + here.pathname && Array.from(u.searchParams).every(([k, v]) => here.searchParams.get(k) === v))
+      return u.origin + u.pathname + u.search
+    if (!others.includes(u.href)) others.push(u.href)
+    return `https://other.invalid/${others.indexOf(u.href)}`
+  }
+  const OFFER = '[itemtype$="schema.org/Offer"]:not([itemprop]), [itemtype$="schema.org/AggregateOffer"]:not([itemprop])'
+  let values = 0
+  const microdata = (scope) => {
+    for (const el of scope.querySelectorAll(`[itemprop], ${OFFER}`)) {
+      const prop = el.getAttribute('itemprop') || 'offers'
+      if (/price$/i.test(prop) && el.closest('del, s, strike')) continue
+      if (el.matches(PRODUCT) || hostOf(el) !== scope || el.closest(`${REVIEW}, ${fields}`) || values++ >= 500) continue
+      // The name of the brand, the shop or an accessory inside the product is not the product's.
+      if (scoped(el) && /^(offers|pricespecification)$/i.test(prop)) {
+        if (!add(`<div itemprop="${esc(prop)}" itemscope itemtype="${esc((el.getAttribute('itemtype') || '').slice(0, 200))}">`)) continue
+        // Prices of a kind of their own – per litre, for members – say so by these.
+        for (const kind of ['referenceQuantity', 'validForMemberTier'])
+          if (el.querySelector(`[itemprop="${kind}"]`)) add(`<meta itemprop="${kind}" content="1">`)
+        microdata(el)
+        parts.push('</div>')
+        continue
+      }
+      if (!read.test(prop)) continue
+      const picture = prop.toLowerCase() === 'image'
+      const inner = scoped(el) ? Array.from(el.querySelectorAll(picture ? '[itemprop="url"], [itemprop="contentUrl"]' : '[itemprop="name"]')) : []
+      const value = inner.find((p) => !p.closest(REVIEW)) || el
+      if (value.closest(fields)) continue
+      let content = value.getAttribute('content') ?? (/^(url|pricetype|image)$/i.test(prop) ? value.getAttribute('href') : null)
+      if (/^url$/i.test(prop)) {
+        content = content && ownAddress(content)
+        if (!content) continue
+      }
+      // A value written for machines is enough; the text around it stays on the page.
+      if (content !== null) add(`<meta itemprop="${esc(prop)}" content="${esc(content.slice(0, 2000))}">`)
+      else if (!picture && !unshown(prop, value)) add(`<span itemprop="${esc(prop)}">${shownText(value)}</span>`)
+    }
+  }
+
+  // Dimensions named in the product's running text. Whole words in the text as shown: "Sitzhöhe"
+  // is not the height, and scripts do not count.
+  const dimensions = /\b(gesamt)?(breite|höhe|hoehe|tiefe|gewicht)\s*(von|:|beträgt|betraegt)?\s*(ca\.?\s*)?\d+([.,]\d+)?\s*(mm|cm|m|kg|g)\b(\s*[-–])?/gi
+  const named = (html) => {
+    const text = html.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ')
     for (const found of (text.match(dimensions) || []).slice(0, 20)) add(`<p>${found}</p>`)
-    add('</div>')
   }
 
   // Size, weight, material and colour written as lines of text (labelledSpecs in page-facts.ts):
   // only a label followed by a colon or a number, so that "Breite Straße" stays where it is.
-  const body = inert.importNode(d.body, true)
   const skip = 'header, nav, footer, aside, dialog, [role="dialog"], input, textarea, select, [contenteditable]'
-  for (const n of Array.from(body.querySelectorAll(skip))) n.remove()
   // Nor what others wrote and what else is for sale (ELSEWHERE_NAME in page-facts.ts).
   const elsewhere = /(^|\s)(woocommerce-|product-)?(reviews?|author|related|recommend|upsell|cross-?sell|bewertung)/i
-  for (const n of Array.from(body.querySelectorAll('[class], [id], [itemprop]')))
-    if (['class', 'id', 'itemprop'].some((a) => elsewhere.test(n.getAttribute(a) || ''))) n.remove()
   const label =
     /^[\s•·*✔✓–-]{0,5}((gesamt|außen|aussen|artikel|produkt|netto|product|overall|net)[- ]?)?(breite|höhe|hoehe|tiefe|gewicht|width|height|depth|weight|maße|masse|abmessung(en)?|größe|groesse|size|dimensions|format|material|farbe|colou?r)( ?\([^()]{0,30}\))?\s{0,3}(:|(ca\.? ?)?([bhtwdl] ?:? ?)?\d)/i
-  const found = []
-  const seen = new Set()
-  let foreign = false
-  for (const raw of bare(body)
-    .replace(/\s+/g, ' ')
-    .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
-    .replace(/<[^<>]*>|&nbsp;/g, ' ')
-    .split('\n')) {
-    const line = raw.replace(/\s+/g, ' ').trim()
-    if (!line || found.length >= 40) continue
-    if (line.length <= 200 && label.test(line)) {
-      const key = `${foreign} ${line}`
-      if (!seen.has(key)) found.push(line)
-      seen.add(key)
-      continue
-    }
-    // What follows a heading such as "Verpackung" is not the product's. Only that it does is
-    // said, in our words: the page's own line stays here.
-    const heading = line.length <= 60 && !/\d/.test(line) && /verpackung|packag|paket|karton|display|bildschirm|screen|sitz/i.test(line)
-    if (heading || foreign) found.push(heading ? 'Verpackung' : '–')
-    foreign = heading
+  const foreignPart = (n) => ['class', 'id', 'itemprop'].some((a) => elsewhere.test(n.getAttribute(a) || ''))
+  const inForeignPart = (el) => {
+    for (let p = el; p && p !== d.body && p !== d.documentElement; p = p.parentElement) if (foreignPart(p)) return true
+    return false
   }
-  // Already escaped: this is the text as innerHTML wrote it.
-  for (const line of found) add(`<p>${line}</p>`)
+  const lines = (copy) => {
+    const found = []
+    const seen = new Set()
+    let foreign = false
+    for (const raw of bare(copy)
+      .replace(/\s+/g, ' ')
+      .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
+      .replace(/<[^<>]*>|&nbsp;/g, ' ')
+      .split('\n')) {
+      const line = raw.replace(/\s+/g, ' ').trim()
+      if (!line || found.length >= 40) continue
+      if (line.length <= 200 && label.test(line)) {
+        const key = `${foreign} ${line}`
+        if (!seen.has(key)) found.push(line)
+        seen.add(key)
+        continue
+      }
+      // What follows a heading such as "Verpackung" is not the product's. Only that it does is
+      // said, in our words: the page's own line stays here.
+      const heading = line.length <= 60 && !/\d/.test(line) && /verpackung|packag|paket|karton|display|bildschirm|screen|sitz/i.test(line)
+      if (heading || foreign) found.push(heading ? 'Verpackung' : '–')
+      foreign = heading
+    }
+    // Already escaped: this is the text as innerHTML wrote it.
+    for (const line of found) add(`<p>${line}</p>`)
+  }
 
-  const url = `${target}#page=${encodeURIComponent(JSON.stringify({ url: location.href, title: d.title.slice(0, 300), html: parts.join('\n') }))}`
+  // Each product with what stands in it, one inside another as on the page; then the rest of the page.
+  const copyOf = (el) => {
+    const copy = inert.importNode(el === d.documentElement ? d.body : el, true)
+    for (const n of Array.from(copy.querySelectorAll(`${PRODUCT}, ${skip}`))) n.remove()
+    for (const n of Array.from(copy.querySelectorAll('[class], [id], [itemprop]'))) if (foreignPart(n)) n.remove()
+    return copy
+  }
+  const write = (scope) => {
+    const prop = scope.getAttribute('itemprop')
+    if (!add(`<div${prop ? ` itemprop="${esc(prop)}"` : ''} itemscope itemtype="${esc(scope.getAttribute('itemtype'))}">`)) return
+    if (Array.from(scope.querySelectorAll('h1')).some((h) => ownerOf(h) === scope)) add('<h1></h1>')
+    microdata(scope)
+    sheets(scope)
+    if (!outside(scope) && !inForeignPart(scope)) {
+      const copy = copyOf(scope)
+      named(bare(copy))
+      lines(copy)
+    }
+    for (const inner of products) if (ownerOf(inner.parentElement) === scope) write(inner)
+    // Always closed, however little room is left: what follows is not this product's.
+    parts.push('</div>')
+  }
+  for (const scope of products) if (!ownerOf(scope.parentElement)) write(scope)
+  sheets(null)
+  if (!ownerOf(d.body)) lines(copyOf(d.body))
+
+  const url = `${target}#page=${encodeURIComponent(JSON.stringify({ v: 2, url: location.href, title: d.title.slice(0, 300), html: parts.join('\n') }))}`
   if (!window.open(url, '_blank')) location.href = url
 })()

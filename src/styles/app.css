@@ -3759,6 +3759,13 @@ main.project-page {
   gap: 2px;
   margin: 8px 0 20px;
 }
+/* An older bookmark: said quietly, the comparison to choose stays the main thing. */
+.share-renew {
+  margin: 0 0 12px;
+}
+.share-renew p {
+  margin: 0;
+}
 .share-choose {
   font-size: 16px;
   margin: 0 0 8px;

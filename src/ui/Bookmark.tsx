@@ -10,8 +10,8 @@ import { useToast } from './Dialog'
 import { Glyph } from './Glyph'
 import { InfoTip } from './InfoTip'
 
-/** The bookmark itself: to drag, or to copy. */
-export function BookmarkButtons() {
+/** The bookmark itself: to drag, or to copy; `renew` when an older one is to be replaced. */
+export function BookmarkButtons({ renew }: { renew?: boolean }) {
   const { m } = useI18n()
   const toast = useToast()
   const code = bookmarklet(reader, `${location.origin}${BASE}share`)
@@ -33,7 +33,7 @@ export function BookmarkButtons() {
         className="btn"
         onClick={() =>
           navigator.clipboard?.writeText(code).then(
-            () => toast(m.bookmark.copied),
+            () => toast(renew ? m.bookmark.copiedAgain : m.bookmark.copied),
             () => toast(m.ai.failed),
           )
         }

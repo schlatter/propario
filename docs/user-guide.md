@@ -391,6 +391,10 @@ or shows it a captcha. Get it under **Settings → Add from any shop page**:
   paste what you copied as its address. On a product page, type the name into the address bar and
   tap the bookmark. Not every phone browser runs such bookmarks.
 
+A page often shows more than one product. Propario takes name, price and sizes from the one the
+page is about; when that is not clear, the price stays empty. A bookmark saved with version 0.40.2
+or earlier cannot tell them apart on every page: Propario says so and offers to set it up again.
+
 While a product's picture and price are missing, its details show these steps in the picture's
 place, with **Set up the bookmark**. On a product page, click the bookmark and pick the product it
 completes, or a comparison to add it to. Only empty fields are filled; a product that
