@@ -1342,6 +1342,8 @@ export const de: Messages = {
     recoveryText:
       'Schreib ihn auf oder speichere ihn im Passwortmanager. Er ist der einzige Weg zurück, wenn deine Passkeys verloren sind, und wird nur jetzt angezeigt.',
     recoverySaved: 'Gespeichert – weiter',
+    recoveryLost: 'Du bist angemeldet, aber der neue Schlüssel kam nicht an. Füge jetzt einen Passkey hinzu und erneuere ihn dann.',
+    toSettings: 'Weiter zu den Einstellungen',
     recoveryAfterUse:
       'Dein alter Wiederherstellungsschlüssel ist verbraucht. Hier ist der neue. Füge danach in den Einstellungen einen Passkey für dieses Gerät hinzu.',
     errors: {

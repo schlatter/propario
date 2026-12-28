@@ -315,6 +315,7 @@ export function createApp(db: DB, config: Config, version: string | null = null)
     }
     if (path === '/api/me/confirm' && method === 'POST') {
       limit(`confirm:${me.id}`, 30, 600_000)
+      await readJson(req)
       return send(res, 200, await webauthn.beginConfirm(db, rp, me, token!))
     }
     if (path === '/api/me/recovery-key' && method === 'POST') {

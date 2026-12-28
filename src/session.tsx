@@ -142,8 +142,25 @@ export async function signInWithPasskey(): Promise<void> {
   await api('/api/auth/login/finish', { body: { challengeId, response } })
 }
 
-export async function signInWithRecoveryKey(key: string): Promise<string> {
-  return (await api<{ recoveryKey: string }>('/api/auth/recover', { body: { key } })).recoveryKey
+/** The recovery key in an answer, or null when it holds none, such as a page a proxy sends in its place. */
+function recoveryKeyIn(answer: { recoveryKey?: unknown } | null): string | null {
+  const key = answer?.recoveryKey
+  return typeof key === 'string' && /^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/.test(key) ? key : null
+}
+
+/** The new recovery key; null when signed in, but the answer with the key got lost on its way. */
+export async function signInWithRecoveryKey(key: string): Promise<string | null> {
+  let failed: unknown = new ApiError(502, 'no-answer')
+  try {
+    const recoveryKey = recoveryKeyIn(await api('/api/auth/recover', { body: { key } }))
+    if (recoveryKey) return recoveryKey
+  } catch (e) {
+    failed = e
+  }
+  // Each key works once: when this answer or the one before got lost, only the session tells.
+  const session = await api<{ user?: SessionUser | null } | null>('/api/session').catch(() => null)
+  if (session?.user) return null
+  throw failed
 }
 
 /** Confirms with a passkey of this account that it is really the person (server/webauthn.ts). */
@@ -181,7 +198,7 @@ export async function addPasskey(ready: () => Promise<boolean>): Promise<boolean
 export async function renewRecoveryKey(): Promise<string> {
   const proof = await proveItsMe()
   try {
-    const { recoveryKey } = await api<{ recoveryKey?: string }>('/api/me/recovery-key', { body: { proof } })
+    const recoveryKey = recoveryKeyIn(await api('/api/me/recovery-key', { body: { proof } }))
     if (recoveryKey) return recoveryKey
   } catch (e) {
     if (!(e instanceof ApiError && (e.code === 'offline' || e.status >= 500))) throw e

@@ -1332,6 +1332,8 @@ export const en = {
     recoveryTitle: 'Your recovery key',
     recoveryText: 'Write it down or store it in your password manager. It is the only way back in if your passkeys are lost, and it is shown only now.',
     recoverySaved: 'I have saved it – continue',
+    recoveryLost: 'You are signed in, but your new key did not arrive. Add a passkey now, then create a new recovery key.',
+    toSettings: 'Continue to Settings',
     recoveryAfterUse: 'Your old recovery key is used up. Here is the new one. Then add a passkey for this device in Settings.',
     errors: {
       'passkey-failed': 'The passkey could not be verified. Please try again.',

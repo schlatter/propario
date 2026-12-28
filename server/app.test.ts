@@ -578,6 +578,7 @@ describe('a new passkey or recovery key', () => {
     expect(getPasskey(db, grace.own.id)).toMatchObject({ counter: 0 })
     expect(listPasskeys(db, grace.id)[0].lastUsedAt).toBeNull() // not even noted as used
     expect((await post('/api/me/confirm', {})).status).toBe(401)
+    expect((await post('/api/me/confirm', {}, { cookie: ada.cookie, 'content-type': 'text/plain' })).status).toBe(415)
   })
 
   it('is finished only by the session that began it', async () => {
@@ -608,6 +609,15 @@ describe('a new passkey or recovery key', () => {
     endAllSessions(db, ada.id)
     expect(await Promise.all(running)).toEqual([false, false])
     expect(listPasskeys(db, ada.id)).toHaveLength(1)
+  })
+
+  it('is not confirmed by a passkey that is removed while it is checked', async () => {
+    const ada = person('Ada')
+    const token = createSession(db, ada.id)
+    const proof = answer(ada.own, await asked('/api/me/confirm', `propario=${token}`))
+    const running = finishConfirm(db, relyingParty(base), { id: ada.id, name: 'Ada', isAdmin: false }, token, proof)
+    db.prepare('DELETE FROM passkeys WHERE id = ?').run(ada.own.id)
+    expect(await running).toBe(false)
   })
 
   it('leaves signing in as strict as before', async () => {

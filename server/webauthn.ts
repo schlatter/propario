@@ -165,8 +165,7 @@ async function passkeyHolder(db: DB, rp: RelyingParty, challenge: string, respon
     },
   }).catch(() => null)
   if (!verification?.verified) return null
-  touchPasskey(db, passkey.id, verification.authenticationInfo.newCounter)
-  return passkey.userId
+  return touchPasskey(db, passkey.id, verification.authenticationInfo.newCounter) ? passkey.userId : null
 }
 
 // ---------- it is really you ----------

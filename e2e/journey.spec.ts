@@ -2253,6 +2253,7 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   await page.getByLabel('Recovery key').fill(recoveryKey)
   await page.getByRole('button', { name: 'Sign in with recovery key' }).click()
   await expect(page.locator('.recovery-key')).toBeVisible()
+  const nextKey = (await page.locator('.recovery-key').textContent())!.trim()
   await page.getByRole('button', { name: /saved it/ }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   // Nothing is left to confirm with: this once, the new passkey is made without.
@@ -2267,5 +2268,18 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   await apage.getByLabel('Recovery key').fill(recoveryKey)
   await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
   await expect(apage.getByRole('alert')).toContainText('not valid')
+
+  // The server took the key, but its answer with the next one got lost: she is told what to do.
+  await apage.route('**/api/auth/recover', async (route) => {
+    await route.fulfill({ response: await route.fetch(), contentType: 'text/html', body: 'Sorry' })
+  })
+  await apage.getByLabel('Recovery key').fill(nextKey)
+  await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await expect(apage.getByRole('alert')).toContainText('your new key did not arrive')
+  await accessible(apage, 'recovery key lost')
+  await apage.getByRole('button', { name: 'Continue to Settings' }).click()
+  await passkeyDevice(again, apage)
+  await apage.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(4)
   await Promise.all([context.close(), again.close(), ada.context.close(), grace.context.close()])
 })

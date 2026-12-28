@@ -76,7 +76,12 @@ function SignInCard({ setupNeeded }: { setupNeeded: boolean }) {
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [newKey, setNewKey] = useState<string | null>(null)
+  /** null: signed in, but the new key did not arrive. */
+  const [newKey, setNewKey] = useState<string | null | undefined>(undefined)
+  const toSettings = async () => {
+    await refresh()
+    navigate('/settings', { replace: true })
+  }
 
   const attempt = async (job: () => Promise<void>) => {
     setBusy(true)
@@ -93,14 +98,17 @@ function SignInCard({ setupNeeded }: { setupNeeded: boolean }) {
   if (newKey) {
     return (
       <AuthCard title={m.auth.recoveryTitle}>
-        <RecoveryKeyNotice
-          recoveryKey={newKey}
-          text={m.auth.recoveryAfterUse}
-          onDone={async () => {
-            await refresh()
-            navigate('/settings', { replace: true })
-          }}
-        />
+        <RecoveryKeyNotice recoveryKey={newKey} text={m.auth.recoveryAfterUse} onDone={toSettings} />
+      </AuthCard>
+    )
+  }
+  if (newKey === null) {
+    return (
+      <AuthCard title={m.auth.recoveryTitle}>
+        <p role="alert">{m.auth.recoveryLost}</p>
+        <button type="button" className="btn primary" onClick={toSettings}>
+          {m.auth.toSettings}
+        </button>
       </AuthCard>
     )
   }
