@@ -84,7 +84,8 @@ issue or commented on it, so leave a short comment there.
   about it stays open, the maintainer asks once and then closes the pull request.
 - **A changed screen is shown:** when you change a `.tsx` or `.css` file, drag a picture from before
   and one from after into the description, or write `No visible change: <reason>`. The same check asks
-  for it. Use the demo or invented data. `node .claude/skills/verify/look.mjs <folder> [steps.mjs]`
+  everybody but Dependabot for it. With write access here, `gh pr create --attach` uploads them without a
+  browser. Use the demo or invented data. `node .claude/skills/verify/look.mjs <folder> [steps.mjs]`
   takes them at phone and desktop width, light and dark, in both languages
   ([how](.claude/skills/verify/SKILL.md)); one or two that show the change are enough.
 - **Pull requests from outside:** the checks that read the description and the names of the changed
