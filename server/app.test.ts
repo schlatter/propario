@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { isoCBOR } from '@simplewebauthn/server/helpers'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addressHeader, CHANGES_PER_10_MIN, createApp } from './app.ts'
 import { useTransport } from './ai.ts'
@@ -14,13 +16,18 @@ import {
   createInvite,
   createSession,
   createUser,
+  endAllSessions,
+  getPasskey,
+  saveChallenge,
   saveSettings,
+  insertPasskey,
   inviteValid,
+  listPasskeys,
   sessionUser,
   SESSION_IDLE_MS,
   useRecoveryKey,
 } from './users.ts'
-import { registrationGrant } from './webauthn.ts'
+import { beginAddPasskey, finishAddPasskey, finishConfirm, isRecovered, markRecovered, registrationGrant, relyingParty } from './webauthn.ts'
 import { newId } from '../src/shared/ids.ts'
 
 describe('the address of a shop in a header', () => {
@@ -455,5 +462,205 @@ describe('a session that ended by itself', () => {
       expect((await headers(path, { cookie }))[0], path).toBeNull()
       expect(await headers(path, { cookie: 'propario=ended' }), path).toEqual(['"cache"', true])
     }
+  })
+})
+
+describe('a new passkey or recovery key', () => {
+  const sha256 = (v: string | Buffer) => createHash('sha256').update(v).digest()
+  interface Device {
+    id: string
+    key: KeyObject
+    cose: Uint8Array
+  }
+  /** A passkey made in software, as a phone would hold it. */
+  function device(name: string): Device {
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const jwk = publicKey.export({ format: 'jwk' })
+    const cose = new Map<number, number | Uint8Array>([
+      [1, 2],
+      [3, -7],
+      [-1, 1],
+      [-2, new Uint8Array(Buffer.from(jwk.x!, 'base64url'))],
+      [-3, new Uint8Array(Buffer.from(jwk.y!, 'base64url'))],
+    ])
+    return { id: Buffer.from(name).toString('base64url'), key: privateKey, cose: new Uint8Array(isoCBOR.encode(cose)) }
+  }
+  const clientData = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin: base, crossOrigin: false }))
+  const authData = (flags: number, rest = Buffer.alloc(0)) => Buffer.concat([sha256('localhost'), Buffer.from([flags, 0, 0, 0, 0]), rest])
+
+  interface Asked {
+    challengeId: string
+    options: { challenge: string; allowCredentials?: { id: string }[] }
+  }
+  const PRESENT = 0x01
+  const VERIFIED = 0x04
+  function answer(d: Device, asked: Asked, flags = PRESENT | VERIFIED) {
+    const client = clientData('webauthn.get', asked.options.challenge)
+    const auth = authData(flags)
+    const signature = sign('sha256', Buffer.concat([auth, sha256(client)]), d.key)
+    const response = { clientDataJSON: client.toString('base64url'), authenticatorData: auth.toString('base64url'), signature: signature.toString('base64url') }
+    return { challengeId: asked.challengeId, response: { id: d.id, rawId: d.id, type: 'public-key', clientExtensionResults: {}, response } }
+  }
+  function created(d: Device, asked: Asked) {
+    const id = Buffer.from(d.id, 'base64url')
+    const auth = authData(PRESENT | VERIFIED | 0x40, Buffer.concat([Buffer.alloc(16), Buffer.from([0, id.length]), id, d.cose]))
+    const attestation = isoCBOR.encode(
+      new Map<string, string | Uint8Array | Map<string, string>>([
+        ['fmt', 'none'],
+        ['attStmt', new Map()],
+        ['authData', new Uint8Array(auth)],
+      ]),
+    )
+    const response = {
+      clientDataJSON: clientData('webauthn.create', asked.options.challenge).toString('base64url'),
+      attestationObject: Buffer.from(attestation).toString('base64url'),
+      transports: ['internal'],
+    }
+    return { challengeId: asked.challengeId, response: { id: d.id, rawId: d.id, type: 'public-key', clientExtensionResults: {}, response } }
+  }
+
+  function person(name: string) {
+    const id = newId()
+    const { recoveryKey } = createUser(db, { id, name, isAdmin: false })
+    const own = device(`${name}'s phone`)
+    insertPasskey(db, { id: own.id, userId: id, publicKey: own.cose, counter: 0, transports: ['internal'] })
+    return { id, own, recoveryKey, cookie: `propario=${createSession(db, id)}` }
+  }
+  const asked = async (path: string, cookie: string, body: unknown = {}) => (await (await post(path, body, { cookie })).json()) as Asked
+  const GUARDED = ['/api/passkeys/begin', '/api/me/recovery-key']
+  const refused = async (path: string, cookie: string, proof: unknown) => {
+    const res = await post(path, { proof }, { cookie })
+    return [res.status, ((await res.json()) as { error?: string }).error]
+  }
+
+  it('is not made for a session alone', async () => {
+    const ada = person('Ada')
+    for (const path of GUARDED) expect(await refused(path, ada.cookie, undefined), path).toEqual([403, 'confirm-needed'])
+    expect(useRecoveryKey(db, ada.recoveryKey)?.userId).toBe(ada.id) // still the old one
+  })
+
+  it('is made once for each answer of an own passkey', async () => {
+    const ada = person('Ada')
+    const question = await asked('/api/me/confirm', ada.cookie)
+    expect(question.options.allowCredentials?.map((c) => c.id)).toEqual([ada.own.id])
+    const proof = answer(ada.own, question)
+    const laptop = device('laptop')
+    const begun = await asked('/api/passkeys/begin', ada.cookie, { proof })
+    expect((await post('/api/passkeys/finish', created(laptop, begun), { cookie: ada.cookie })).status).toBe(200)
+    expect(listPasskeys(db, ada.id).map((p) => p.id)).toContain(laptop.id)
+    for (const path of GUARDED) expect(await refused(path, ada.cookie, proof), path).toEqual([403, 'passkey-failed'])
+
+    const again = answer(laptop, await asked('/api/me/confirm', ada.cookie))
+    const res = await post('/api/me/recovery-key', { proof: again }, { cookie: ada.cookie })
+    const { recoveryKey } = (await res.json()) as { recoveryKey: string }
+    expect(useRecoveryKey(db, ada.recoveryKey)).toBeNull()
+    expect(useRecoveryKey(db, recoveryKey)?.userId).toBe(ada.id)
+  })
+
+  it('is refused for any other answer', async () => {
+    const ada = person('Ada')
+    const grace = person('Grace')
+    const stranger = { ...device('x'), id: ada.own.id }
+    for (const path of GUARDED) {
+      const wrong: [string, unknown][] = [
+        ['nonsense', 'yes'],
+        ['no answer', { challengeId: (await asked('/api/me/confirm', ada.cookie)).challengeId }],
+        ["somebody else's passkey", answer(grace.own, await asked('/api/me/confirm', ada.cookie))],
+        ["somebody else's question", answer(ada.own, await asked('/api/me/confirm', grace.cookie))],
+        ['a question for signing in', answer(ada.own, await asked('/api/auth/login/begin', ada.cookie))],
+        ['a wrong signature', answer(stranger, await asked('/api/me/confirm', ada.cookie))],
+        ['no finger, face or PIN', answer(ada.own, await asked('/api/me/confirm', ada.cookie), PRESENT)],
+      ]
+      for (const [what, proof] of wrong) expect(await refused(path, ada.cookie, proof), `${path}: ${what}`).toEqual([403, 'passkey-failed'])
+    }
+    expect(listPasskeys(db, ada.id)).toHaveLength(1)
+    expect(useRecoveryKey(db, ada.recoveryKey)?.userId).toBe(ada.id)
+    expect(getPasskey(db, grace.own.id)).toMatchObject({ counter: 0 })
+    expect(listPasskeys(db, grace.id)[0].lastUsedAt).toBeNull() // not even noted as used
+    expect((await post('/api/me/confirm', {})).status).toBe(401)
+    expect((await post('/api/me/confirm', {}, { cookie: ada.cookie, 'content-type': 'text/plain' })).status).toBe(415)
+  })
+
+  it('is finished only by the session that began it', async () => {
+    const ada = person('Ada')
+    const other = `propario=${createSession(db, ada.id)}`
+    for (const path of GUARDED) {
+      const proof = answer(ada.own, await asked('/api/me/confirm', ada.cookie))
+      expect(await refused(path, other, proof), path).toEqual([403, 'passkey-failed'])
+    }
+    const proof = answer(ada.own, await asked('/api/me/confirm', ada.cookie))
+    const begun = await asked('/api/passkeys/begin', ada.cookie, { proof })
+    expect((await post('/api/passkeys/finish', created(device('laptop'), begun), { cookie: other })).status).toBe(400)
+    // Begun by an older version, which asked for no proof and noted no session.
+    const old = { challengeId: saveChallenge(db, 'add', 'AAAA', { userId: ada.id }), options: { challenge: 'AAAA' } }
+    expect((await post('/api/passkeys/finish', created(device('laptop'), old), { cookie: ada.cookie })).status).toBe(400)
+    expect(listPasskeys(db, ada.id)).toHaveLength(1)
+  })
+
+  it('is not made when the person signs out everywhere while it is checked', async () => {
+    const ada = person('Ada')
+    const rp = relyingParty(base)
+    const user = { id: ada.id, name: 'Ada', isAdmin: false }
+    const token = createSession(db, ada.id)
+    const proof = answer(ada.own, await asked('/api/me/confirm', `propario=${token}`))
+    const begun = await beginAddPasskey(db, rp, user, token, false)
+    const { challengeId, response } = created(device('laptop'), begun)
+    const running = [finishConfirm(db, rp, user, token, proof), finishAddPasskey(db, rp, user, token, challengeId, response as never)]
+    endAllSessions(db, ada.id)
+    expect(await Promise.all(running)).toEqual([false, false])
+    expect(listPasskeys(db, ada.id)).toHaveLength(1)
+  })
+
+  it('is not confirmed by a passkey that is removed while it is checked', async () => {
+    const ada = person('Ada')
+    const token = createSession(db, ada.id)
+    const proof = answer(ada.own, await asked('/api/me/confirm', `propario=${token}`))
+    const running = finishConfirm(db, relyingParty(base), { id: ada.id, name: 'Ada', isAdmin: false }, token, proof)
+    db.prepare('DELETE FROM passkeys WHERE id = ?').run(ada.own.id)
+    expect(await running).toBe(false)
+  })
+
+  it('leaves signing in as strict as before', async () => {
+    const ada = person('Ada')
+    const login = async (body: unknown) => (await post('/api/auth/login/finish', body)).status
+    const good = answer(ada.own, await asked('/api/auth/login/begin', ''))
+    expect(await login(good)).toBe(200)
+    expect(await login(good)).toBe(401)
+    expect(await login(answer(ada.own, await asked('/api/me/confirm', ada.cookie)))).toBe(401)
+    expect(await login(answer(ada.own, await asked('/api/auth/login/begin', ''), PRESENT))).toBe(401)
+  })
+
+  it('after signing in with the recovery key: one passkey without, no recovery key, no other session', async () => {
+    const ada = person('Ada')
+    const back = (await post('/api/auth/recover', { key: ada.recoveryKey })).headers.get('set-cookie')!.split(';')[0]
+    expect(await refused('/api/me/recovery-key', back, undefined)).toEqual([403, 'confirm-needed'])
+    expect(await refused('/api/passkeys/begin', ada.cookie, undefined)).toEqual([403, 'confirm-needed'])
+    const recovered = async (cookie: string) => ((await (await api('/api/session', { headers: { cookie } })).json()) as { recovered: boolean }).recovered
+    expect([await recovered(back), await recovered(ada.cookie), await recovered('')]).toEqual([true, false, false])
+    const [first, second, third] = [
+      await asked('/api/passkeys/begin', back),
+      await asked('/api/passkeys/begin', back),
+      await asked('/api/passkeys/begin', back),
+    ]
+    const finish = async (body: unknown) => (await post('/api/passkeys/finish', body, { cookie: back })).status
+    expect(await finish({ ...created(device('new phone'), first), response: {} })).toBe(400) // failed: may try again
+    const both = await Promise.all([finish(created(device('new phone'), second)), finish(created(device('one more'), third))])
+    expect(both.sort()).toEqual([200, 400])
+    expect(listPasskeys(db, ada.id)).toHaveLength(2)
+    expect(await refused('/api/passkeys/begin', back, undefined)).toEqual([403, 'confirm-needed'])
+  })
+
+  it('without a passkey only for 15 minutes after the recovery key, also when begun before', async () => {
+    const ada = person('Ada')
+    const late = createSession(db, ada.id)
+    markRecovered(late)
+    const begun = await asked('/api/passkeys/begin', `propario=${late}`)
+    markRecovered(late, Date.now() - 16 * 60_000)
+    expect((await post('/api/passkeys/finish', created(device('laptop'), begun), { cookie: `propario=${late}` })).status).toBe(400)
+    expect(listPasskeys(db, ada.id)).toHaveLength(1)
+    markRecovered('a', 0)
+    expect(isRecovered('a', 14 * 60_000)).toBe(true)
+    expect(isRecovered('a', 15 * 60_000)).toBe(false)
+    expect(isRecovered('b', 0)).toBe(false)
   })
 })

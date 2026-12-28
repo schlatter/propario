@@ -1073,6 +1073,7 @@ dialog::backdrop {
 }
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
@@ -2724,6 +2725,10 @@ table.map {
   color: var(--fail);
   font-weight: 600;
 }
+/* The ⓘ text hangs from this paragraph (see .info-tip). */
+.recovery-text {
+  position: relative;
+}
 .recovery-key {
   display: block;
   padding: 16px 16px;
@@ -2768,9 +2773,14 @@ table.map {
   font-size: 12px;
   font-weight: 600;
 }
-.panel h3 {
+.panel h3,
+.panel .title-row:has(> h3) {
   margin: 12px 0 0;
   font-size: 16px;
+}
+/* The room above belongs to the row, so the ⓘ stands level with the words. */
+.panel .title-row > h3 {
+  margin: 0;
 }
 .share-invite {
   padding-top: 12px;

@@ -25,8 +25,6 @@ const KNOWN_LONG = new Set([
   'ai.problem.key',
   'ai.problem.rate',
   'ai.settings.subscription',
-  'auth.recoveryAfterUse',
-  'auth.recoveryText',
   'backup.intro',
   'backup.legacyText',
   'backup.replaceConfirmText',

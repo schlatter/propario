@@ -6,6 +6,16 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **The recovery-key texts are shorter:** one short sentence each in English and German, with
+  where to keep the key behind the ⓘ.
+
+## 0.40.2 — 2026-12-28
+
+- **Security: a new passkey or recovery key needs a passkey you already have.** Being signed in is no
+  longer enough. Right after signing in with the recovery key, you can add one passkey without this, for
+  15 minutes.
+- **Fixed: in German, the question before a new recovery key shows _Abbrechen_ on a phone again.**
+
 ## 0.40.1 — 2026-12-28
 
 - **Security: what people write into a shared comparison is checked more strictly.** Once a

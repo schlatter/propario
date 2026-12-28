@@ -293,8 +293,9 @@ export function listPasskeys(db: DB, userId: string): { id: string; createdAt: n
   ).map((r) => ({ id: r.id, createdAt: r.created_at, lastUsedAt: r.last_used_at, transports: r.transports ? r.transports.split(',') : [] }))
 }
 
-export function touchPasskey(db: DB, id: string, counter: number): void {
-  db.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?').run(counter, Date.now(), id)
+/** Notes that a passkey was used; false when it was removed in the meantime. */
+export function touchPasskey(db: DB, id: string, counter: number): boolean {
+  return db.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?').run(counter, Date.now(), id).changes === 1
 }
 
 /** Removes a passkey unless it is the account's last one. */

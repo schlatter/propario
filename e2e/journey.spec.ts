@@ -55,10 +55,11 @@ async function inside(img: Locator, box: Locator): Promise<void> {
   expect(a.x + a.width, 'picture right').toBeLessThanOrEqual(b.x + b.width + 1)
 }
 
-async function passkeyDevice(context: BrowserContext, page: Page): Promise<void> {
+/** Gives the page a device that holds passkeys; the function returned takes it away again. */
+async function passkeyDevice(context: BrowserContext, page: Page): Promise<() => Promise<unknown>> {
   const cdp = await context.newCDPSession(page)
   await cdp.send('WebAuthn.enable')
-  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: {
       protocol: 'ctap2',
       transport: 'internal',
@@ -68,6 +69,7 @@ async function passkeyDevice(context: BrowserContext, page: Page): Promise<void>
       automaticPresenceSimulation: true,
     },
   })
+  return () => cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
 }
 
 /** The main navigation is a collapsible row; open it when needed. */
@@ -98,12 +100,13 @@ async function accessible(page: Page, name: string): Promise<void> {
 let ada: { context: BrowserContext; page: Page }
 let grace: { context: BrowserContext; page: Page }
 let recoveryKey = ''
+let takeAdasDevice: () => Promise<unknown>
 let inviteLink = ''
 
 test('Ada sets up the instance with a passkey', async ({ browser }) => {
   const context = await browser.newContext()
   const page = await context.newPage()
-  await passkeyDevice(context, page)
+  takeAdasDevice = await passkeyDevice(context, page)
   ada = { context, page }
 
   await page.goto('/')
@@ -2195,6 +2198,44 @@ test('a start that hangs or fails says where, reports it, and resetting the brow
   await page.close()
 })
 
+test('a passkey Ada has confirms a new recovery key and a new passkey', async () => {
+  const { page, context } = ada
+  await go(page, 'Settings')
+  const key = page.locator('.recovery-key:not(.small-key)') // the other one is an invitation link
+  const renew = async () => {
+    await page.getByRole('button', { name: 'Create new recovery key' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Create new recovery key' }).click()
+  }
+  // A page that a proxy sends in place of the answer is no new key, and she is told.
+  await page.route('**/api/me/recovery-key', (route) => route.fulfill({ contentType: 'text/html', body: 'Sorry' }))
+  await renew()
+  await expect(page.getByRole('alert')).toContainText('No answer from the server')
+  await expect(key).toHaveCount(0)
+  await page.unroute('**/api/me/recovery-key')
+  await renew()
+  await expect(key).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  recoveryKey = (await key.textContent())!.trim()
+  await page.getByRole('button', { name: /saved it/ }).click()
+
+  await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Confirmed' })
+  await expect(dialog).toBeVisible()
+  await accessible(page, 'new passkey')
+  // This device holds one already.
+  await dialog.getByRole('button', { name: 'Create passkey' }).click()
+  await expect(page.getByRole('alert')).toContainText('This device already has a passkey.')
+  await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await expect(dialog).toBeVisible()
+  // The new one is made on another device.
+  await takeAdasDevice()
+  await passkeyDevice(context, page)
+  await dialog.getByRole('button', { name: 'Create passkey' }).click()
+  await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(2)
+})
+
 test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   await go(ada.page, 'Settings')
   // Without an answer from the server she is still signed in, and told so.
@@ -2212,8 +2253,13 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   await page.getByLabel('Recovery key').fill(recoveryKey)
   await page.getByRole('button', { name: 'Sign in with recovery key' }).click()
   await expect(page.locator('.recovery-key')).toBeVisible()
+  const nextKey = (await page.locator('.recovery-key').textContent())!.trim()
   await page.getByRole('button', { name: /saved it/ }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  // Nothing is left to confirm with: this once, the new passkey is made without.
+  await passkeyDevice(context, page)
+  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(3)
 
   const again = await browser.newContext()
   const apage = await again.newPage()
@@ -2222,5 +2268,18 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   await apage.getByLabel('Recovery key').fill(recoveryKey)
   await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
   await expect(apage.getByRole('alert')).toContainText('not valid')
+
+  // The server took the key, but its answer with the next one got lost: she is told what to do.
+  await apage.route('**/api/auth/recover', async (route) => {
+    await route.fulfill({ response: await route.fetch(), contentType: 'text/html', body: 'Sorry' })
+  })
+  await apage.getByLabel('Recovery key').fill(nextKey)
+  await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await expect(apage.getByRole('alert')).toContainText('your new key did not arrive')
+  await accessible(apage, 'recovery key lost')
+  await apage.getByRole('button', { name: 'Continue to Settings' }).click()
+  await passkeyDevice(again, apage)
+  await apage.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(4)
   await Promise.all([context.close(), again.close(), ada.context.close(), grace.context.close()])
 })

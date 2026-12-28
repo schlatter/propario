@@ -142,17 +142,68 @@ export async function signInWithPasskey(): Promise<void> {
   await api('/api/auth/login/finish', { body: { challengeId, response } })
 }
 
-export async function signInWithRecoveryKey(key: string): Promise<string> {
-  return (await api<{ recoveryKey: string }>('/api/auth/recover', { body: { key } })).recoveryKey
+/** The recovery key in an answer, or null when it holds none, such as a page a proxy sends in its place. */
+function recoveryKeyIn(answer: { recoveryKey?: unknown } | null): string | null {
+  const key = answer?.recoveryKey
+  return typeof key === 'string' && /^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){3}$/.test(key) ? key : null
 }
 
-export async function addPasskey(): Promise<void> {
-  const { options, challengeId } = await api<{ options: Parameters<typeof startRegistration>[0]['optionsJSON']; challengeId: string }>('/api/passkeys/begin', {
+/** The new recovery key; null when signed in, but the answer with the key got lost on its way. */
+export async function signInWithRecoveryKey(key: string): Promise<string | null> {
+  let failed: unknown = new ApiError(502, 'no-answer')
+  try {
+    const recoveryKey = recoveryKeyIn(await api('/api/auth/recover', { body: { key } }))
+    if (recoveryKey) return recoveryKey
+  } catch (e) {
+    failed = e
+  }
+  // Each key works once: when this answer or the one before got lost, only the session tells.
+  const session = await api<{ recovered?: boolean } | null>('/api/session').catch(() => null)
+  if (session?.recovered === true) return null
+  throw failed
+}
+
+/** Confirms with a passkey of this account that it is really the person (server/webauthn.ts). */
+async function proveItsMe() {
+  const { options, challengeId } = await api<{ options: Parameters<typeof startAuthentication>[0]['optionsJSON']; challengeId: string }>('/api/me/confirm', {
     method: 'POST',
     body: {},
   })
-  const response = await startRegistration({ optionsJSON: options })
-  await api('/api/passkeys/finish', { body: { challengeId, response } })
+  const response = await startAuthentication({ optionsJSON: options }).catch(() => {
+    throw new ApiError(0, 'not-confirmed')
+  })
+  return { challengeId, response }
+}
+
+/**
+ * Adds a passkey; false when the person stopped in between. `ready` asks before the new passkey is
+ * made: browsers may want a tap for each of the two passkey windows, and people know which is which.
+ */
+export async function addPasskey(ready: () => Promise<boolean>): Promise<boolean> {
+  const begin = (body: object) => api<{ options: Parameters<typeof startRegistration>[0]['optionsJSON']; challengeId: string }>('/api/passkeys/begin', { body })
+  let begun
+  try {
+    begun = await begin({}) // enough right after signing in with the recovery key
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === 'confirm-needed')) throw e
+    begun = await begin({ proof: await proveItsMe() })
+    if (!(await ready())) return false
+  }
+  const response = await startRegistration({ optionsJSON: begun.options })
+  confirmed(await api('/api/passkeys/finish', { body: { challengeId: begun.challengeId, response } }))
+  return true
+}
+
+/** `renew-unknown`: no usable answer came back, so the old key may be gone without the new one being seen. */
+export async function renewRecoveryKey(): Promise<string> {
+  const proof = await proveItsMe()
+  try {
+    const recoveryKey = recoveryKeyIn(await api('/api/me/recovery-key', { body: { proof } }))
+    if (recoveryKey) return recoveryKey
+  } catch (e) {
+    if (!(e instanceof ApiError && (e.code === 'offline' || e.status >= 500))) throw e
+  }
+  throw new ApiError(0, 'renew-unknown')
 }
 
 export { db }

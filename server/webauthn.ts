@@ -23,6 +23,7 @@ import {
   inviteShare,
   listPasskeys,
   saveChallenge,
+  sessionUser,
   takeChallenge,
   touchPasskey,
   type User,
@@ -142,12 +143,17 @@ export async function beginLogin(db: DB, rp: RelyingParty): Promise<{ options: P
 
 export async function finishLogin(db: DB, rp: RelyingParty, challengeId: unknown, response: AuthenticationResponseJSON): Promise<string | null> {
   const pending = takeChallenge(db, challengeId, 'login')
-  if (!pending || typeof response?.id !== 'string') return null
+  return pending && passkeyHolder(db, rp, pending.challenge, response)
+}
+
+/** Whose passkey answered the challenge; null when the answer is not valid, or not from `only`. */
+async function passkeyHolder(db: DB, rp: RelyingParty, challenge: string, response: AuthenticationResponseJSON, only?: string): Promise<string | null> {
+  if (typeof response?.id !== 'string') return null
   const passkey = getPasskey(db, response.id)
-  if (!passkey) return null
+  if (!passkey || (only && passkey.userId !== only)) return null
   const verification = await verifyAuthenticationResponse({
     response,
-    expectedChallenge: pending.challenge,
+    expectedChallenge: challenge,
     expectedOrigin: rp.origin,
     expectedRPID: rp.id,
     requireUserVerification: true,
@@ -159,12 +165,78 @@ export async function finishLogin(db: DB, rp: RelyingParty, challengeId: unknown
     },
   }).catch(() => null)
   if (!verification?.verified) return null
-  touchPasskey(db, passkey.id, verification.authenticationInfo.newCounter)
-  return passkey.userId
+  return touchPasskey(db, passkey.id, verification.authenticationInfo.newCounter) ? passkey.userId : null
 }
 
+// ---------- it is really you ----------
+
+/**
+ * A new passkey or recovery key outlives the session it was made in. So a session alone is not
+ * enough: an existing passkey confirms each one, once, and nothing stays unlocked afterwards.
+ * What one session begins, only that session finishes, and only while it lasts.
+ */
+interface Begun {
+  userId: string
+  /** The session's hash. */
+  session: string
+  /** Begun without a proof, right after signing in with the recovery key. */
+  recovered?: boolean
+}
+
+function takeBegun(db: DB, id: unknown, kind: 'confirm' | 'add', user: User, token: string): { challenge: string; begun: Begun } | null {
+  const pending = takeChallenge(db, id, kind)
+  const begun = pending?.payload as Begun | undefined
+  return pending && begun?.userId === user.id && begun.session === hashToken(token) ? { challenge: pending.challenge, begun } : null
+}
+
+/** Asked again after every wait: the person may have signed out everywhere in the meantime. */
+const stillSignedIn = (db: DB, user: User, token: string): boolean => sessionUser(db, token)?.id === user.id
+
+export async function beginConfirm(
+  db: DB,
+  rp: RelyingParty,
+  user: User,
+  token: string,
+): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; challengeId: string }> {
+  const options = await generateAuthenticationOptions({
+    rpID: rp.id,
+    userVerification: 'required',
+    allowCredentials: listPasskeys(db, user.id).map((p) => ({ id: p.id, transports: p.transports as AuthenticatorTransport[] })),
+  })
+  return { options, challengeId: saveChallenge(db, 'confirm', options.challenge, { userId: user.id, session: hashToken(token) } satisfies Begun) }
+}
+
+export async function finishConfirm(db: DB, rp: RelyingParty, user: User, token: string, proof: unknown): Promise<boolean> {
+  const { challengeId, response } = (proof ?? {}) as { challengeId?: unknown; response?: AuthenticationResponseJSON }
+  const pending = takeBegun(db, challengeId, 'confirm', user, token)
+  if (!pending) return false
+  const holder = await passkeyHolder(db, rp, pending.challenge, response as AuthenticationResponseJSON, user.id)
+  return holder === user.id && stillSignedIn(db, user, token)
+}
+
+/**
+ * Sessions started with the recovery key: whoever lost every passkey has none to confirm with, so
+ * such a session may add one passkey without. In memory only: after a restart of the server the
+ * person signs in with the (new) recovery key again.
+ */
+const RECOVERED_MS = 15 * 60_000
+const recovered = new Map<string, number>()
+
+export function markRecovered(token: string, now = Date.now()): void {
+  for (const [hash, until] of recovered) if (until < now) recovered.delete(hash)
+  recovered.set(hashToken(token), now + RECOVERED_MS)
+}
+
+export const isRecovered = (token: string, now = Date.now()): boolean => (recovered.get(hashToken(token)) ?? 0) > now
+
 /** Another passkey for a signed-in account (a second device, or after using the recovery key). */
-export async function beginAddPasskey(db: DB, rp: RelyingParty, user: User): Promise<{ options: PublicKeyCredentialCreationOptionsJSON; challengeId: string }> {
+export async function beginAddPasskey(
+  db: DB,
+  rp: RelyingParty,
+  user: User,
+  token: string,
+  withoutProof: boolean,
+): Promise<{ options: PublicKeyCredentialCreationOptionsJSON; challengeId: string }> {
   const options = await generateRegistrationOptions({
     rpName: rp.name,
     rpID: rp.id,
@@ -175,12 +247,22 @@ export async function beginAddPasskey(db: DB, rp: RelyingParty, user: User): Pro
     excludeCredentials: listPasskeys(db, user.id).map((p) => ({ id: p.id, transports: p.transports as AuthenticatorTransport[] })),
     authenticatorSelection: SELECTION,
   })
-  return { options, challengeId: saveChallenge(db, 'add', options.challenge, { userId: user.id }) }
+  return {
+    options,
+    challengeId: saveChallenge(db, 'add', options.challenge, { userId: user.id, session: hashToken(token), recovered: withoutProof } satisfies Begun),
+  }
 }
 
-export async function finishAddPasskey(db: DB, rp: RelyingParty, user: User, challengeId: unknown, response: RegistrationResponseJSON): Promise<boolean> {
-  const pending = takeChallenge(db, challengeId, 'add')
-  if (!pending || (pending.payload as { userId: string }).userId !== user.id) return false
+export async function finishAddPasskey(
+  db: DB,
+  rp: RelyingParty,
+  user: User,
+  token: string,
+  challengeId: unknown,
+  response: RegistrationResponseJSON,
+): Promise<boolean> {
+  const pending = takeBegun(db, challengeId, 'add', user, token)
+  if (!pending) return false
   const verification = await verifyRegistrationResponse({
     response,
     expectedChallenge: pending.challenge,
@@ -190,7 +272,9 @@ export async function finishAddPasskey(db: DB, rp: RelyingParty, user: User, cha
   }).catch(() => null)
   if (!verification?.verified) return false
   const { credential } = verification.registrationInfo
-  if (getPasskey(db, credential.id)) return false
+  // Nothing waits from here on, so of two finished at the same moment only one uses up the exception.
+  if (!stillSignedIn(db, user, token) || getPasskey(db, credential.id)) return false
+  if (pending.begun.recovered && !isRecovered(token)) return false
   insertPasskey(db, {
     id: credential.id,
     userId: user.id,
@@ -198,5 +282,6 @@ export async function finishAddPasskey(db: DB, rp: RelyingParty, user: User, cha
     counter: credential.counter,
     transports: credential.transports ?? [],
   })
+  recovered.delete(hashToken(token)) // used up only now, by the first passkey that is really made
   return true
 }

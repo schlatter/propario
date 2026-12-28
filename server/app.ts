@@ -182,6 +182,8 @@ export function createApp(db: DB, config: Config, version: string | null = null)
         200,
         {
           user: user ? { ...user, settings: users.getSettings(db, user.id) } : null,
+          // Tells a sign-in with the recovery key from any other when its answer got lost (src/session.tsx).
+          recovered: !!user && webauthn.isRecovered(token!),
           setupNeeded: setupToken !== null,
           imageFetch: config.imageFetch,
           version,
@@ -267,7 +269,9 @@ export function createApp(db: DB, config: Config, version: string | null = null)
         throw new HttpError(401, 'recovery-invalid')
       }
       users.audit('recovery-used', used.userId)
-      return send(res, 200, { recoveryKey: used.recoveryKey }, signIn(used.userId))
+      const session = users.createSession(db, used.userId)
+      webauthn.markRecovered(session)
+      return send(res, 200, { recoveryKey: used.recoveryKey }, { 'Set-Cookie': sessionCookie(session) })
     }
     if (path === '/api/auth/logout' && method === 'POST') {
       users.endSession(db, token)
@@ -276,6 +280,13 @@ export function createApp(db: DB, config: Config, version: string | null = null)
 
     // Everything below needs a session.
     const me = need()
+    /** Only with a fresh answer from one of the person's passkeys (server/webauthn.ts). */
+    const needProof = async (proof: unknown) => {
+      if (!proof) throw new HttpError(403, 'confirm-needed')
+      if (await webauthn.finishConfirm(db, rp, me, token!, proof)) return
+      users.audit('confirm-failed', me.id)
+      throw new HttpError(403, 'passkey-failed')
+    }
 
     // ---------- account ----------
     if (path === '/api/me' && method === 'PATCH') {
@@ -304,7 +315,13 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       users.audit('account-deleted', me.id)
       return send(res, 200, { ok: true }, signedOut)
     }
+    if (path === '/api/me/confirm' && method === 'POST') {
+      limit(`confirm:${me.id}`, 30, 600_000)
+      await readJson(req)
+      return send(res, 200, await webauthn.beginConfirm(db, rp, me, token!))
+    }
     if (path === '/api/me/recovery-key' && method === 'POST') {
+      await needProof((await readJson(req)).proof)
       users.audit('recovery-key-renewed', me.id)
       return send(res, 200, { recoveryKey: users.renewRecoveryKey(db, me.id) })
     }
@@ -314,10 +331,15 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       return send(res, 200, { ok: true }, signedOut)
     }
     if (path === '/api/passkeys' && method === 'GET') return send(res, 200, users.listPasskeys(db, me.id))
-    if (path === '/api/passkeys/begin' && method === 'POST') return send(res, 200, await webauthn.beginAddPasskey(db, rp, me))
+    if (path === '/api/passkeys/begin' && method === 'POST') {
+      const { proof } = await readJson(req)
+      const withoutProof = webauthn.isRecovered(token!)
+      if (!withoutProof) await needProof(proof)
+      return send(res, 200, await webauthn.beginAddPasskey(db, rp, me, token!, withoutProof))
+    }
     if (path === '/api/passkeys/finish' && method === 'POST') {
       const body = await readJson(req)
-      if (!(await webauthn.finishAddPasskey(db, rp, me, body.challengeId, body.response as RegistrationResponseJSON)))
+      if (!(await webauthn.finishAddPasskey(db, rp, me, token!, body.challengeId, body.response as RegistrationResponseJSON)))
         throw new HttpError(400, 'passkey-failed')
       users.audit('passkey-added', me.id)
       return send(res, 200, { ok: true })
