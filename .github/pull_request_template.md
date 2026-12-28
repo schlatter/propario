@@ -32,6 +32,7 @@ functions, and changes to stored data, the API or dependencies. Three to six lin
 </details>
 
 <!-- A screen changed? Drag a picture into each cell, at phone width, from the demo or with invented data.
+With write access, `gh pr create --attach` uploads them too (.claude/skills/verify/SKILL.md).
 None changed: delete this fold and write "No visible change: <reason>". -->
 
 ### Please look at

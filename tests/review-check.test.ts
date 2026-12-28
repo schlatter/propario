@@ -64,11 +64,8 @@ it.each([
   expect(passes(body)).toBe(false)
 })
 
-it('skips only Dependabot, and asks everybody but the maintainer for pictures', () => {
-  expect(workflow.match(/^ +(- )?if: .*$/gm)).toEqual([
-    "    if: github.event.pull_request.user.login != 'dependabot[bot]'",
-    '      - if: always() && github.event.pull_request.user.login != github.repository_owner',
-  ])
+it('skips only Dependabot, and asks everybody else for pictures too, the maintainer included', () => {
+  expect(workflow.match(/^ +(- )?if: .*$/gm)).toEqual(["    if: github.event.pull_request.user.login != 'dependabot[bot]'", '      - if: always()'])
 })
 
 let bin: string
