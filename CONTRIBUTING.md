@@ -44,6 +44,9 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 | Done        | merged                                     | by itself                                   |
 | Not planned | decided against; the last comment says why | the maintainer closes it                    |
 
+GitHub moves an issue to _In progress_ or _In review_ only for people with rights here. For a pull
+request from outside, the maintainer moves it to _In review_ when starting to look at it.
+
 - **Joining in:** start with a [good first issue](https://github.com/schlatter/propario/contribute):
   small, with where to look and when it is done. `help wanted` is larger. Comment on the issue and
   it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
@@ -66,6 +69,7 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
   and gets only the issue and the diff. An AI of another make finds other things, but you do not
   need a second one. Check what it finds, and fix or answer it. Once, on the finished change, is
   enough; when more than spelling or layout changed since, let it look at that part again.
+- **A draft is fine while you work:** press _Ready for review_ when you are done.
 - **The pull request shows what matters first:** who notices, the risk and what it touches, then the
   problem and the solution, for people first and then how it works. _Please look at_ is the place
   for where to start reading, doubts and questions. A label such as `bug` is not repeated in the
@@ -83,8 +87,7 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 - **Pull requests from outside:** the checks that read the description and the names of the changed
   files answer at once, in the version on `main`. The others wait for the maintainer's approval. The
   maintainer reads the whole diff before running any of it, `package.json`, `scripts/`, `.github/`
-  and `.claude/` first, and sets the issue's status, because GitHub moves it only for people with
-  rights here.
+  and `.claude/` first.
 - Never put personal data into issues, commits or tests: no real names, workbooks, exports or
   screenshots of private comparisons. Test fixtures use invented people and products.
 
