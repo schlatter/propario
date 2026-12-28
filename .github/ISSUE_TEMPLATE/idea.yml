@@ -1,26 +1,27 @@
 name: Idea
-description: Suggest an improvement.
+description: Something you would like to do with Propario. You do not need to know the code.
 labels: [enhancement]
 body:
   - type: textarea
-    id: problem
+    id: idea
     attributes:
-      label: Problem
-      description: Describe the situation first; the solution can follow. Propario stays small on purpose (see CONTRIBUTING.md).
+      label: Your idea
+      description: What would you like to be able to do? One or two sentences are enough.
     validations:
       required: true
-  - type: input
-    id: who
+  - type: textarea
+    id: when
     attributes:
-      label: Who notices, and how bad is it?
-      placeholder: People who compare on a phone. It costs time.
+      label: When would it help?
+      description: Describe a situation where this would help. If you have a workaround, tell us about it.
+      placeholder: I compare on my phone in the shop and …
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
-      label: Proposed solution
-      description: What people can do afterwards. Then, if you know, how it could work - the files or data it touches, and what else you thought of.
+      label: How it could work
+      description: Only if you have something in mind. A sketch with invented data or an example from another app helps too.
   - type: checkboxes
     id: before
     attributes:

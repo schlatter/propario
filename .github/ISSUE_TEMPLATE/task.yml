@@ -1,18 +1,18 @@
 name: Task
-description: A piece of work that is clear enough to build.
+description: 'For maintainers: work that is clear enough to build. Everybody else: Bug report or Idea.'
 body:
   - type: textarea
-    id: problem
+    id: why
     attributes:
-      label: Problem
-      description: What is missing or wrong? One or two sentences.
+      label: Why
+      description: What is wrong, missing or could be better? For a bug, say what can happen as a result.
     validations:
       required: true
   - type: input
     id: who
     attributes:
-      label: Who notices, and how bad is it?
-      placeholder: Everybody who restores a backup. Data can be lost.
+      label: Who benefits, and how?
+      placeholder: Everybody who restores a backup. Nothing is lost any more when it stops halfway.
     validations:
       required: true
   - type: textarea

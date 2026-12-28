@@ -54,8 +54,9 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
   the texts. A pull request from somebody else that touches one fails its check. If your change needs
   one, say so in the issue and the maintainer does that part. Except for Dependabot's updates, each
   change there gets a separate security review, and the pull request names its result.
-- **An idea of your own:** open an issue first and describe the problem. That saves you work if it
-  does not fit. `design first` means: drafts or a decision come before the code.
+- **An idea of your own:** open an issue first and say what you would like to do and when it would
+  help. That saves you work if it does not fit. `design first` means: drafts or a decision come
+  before the code.
 - **What does not fit:** accounts with e-mail or password, tracking, third-party scripts, a switch
   that turns a protection off, disguised requests or ways around a bot wall, a feature that only
   works with AI, a new dependency nobody asked for.
