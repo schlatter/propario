@@ -45,13 +45,16 @@ vulnerability never becomes an issue: [report it privately](SECURITY.md).
 | Not planned | decided against; the last comment says why | the maintainer closes it                    |
 
 GitHub moves an issue to _In progress_ or _In review_ only for people with rights here. For a pull
-request from outside, the maintainer moves it to _In review_ when starting to look at it.
+request from outside, the maintainer moves it to _In review_ when starting to look at it, and
+assigns who sent it if nobody is assigned yet. GitHub allows that only for somebody who opened the
+issue or commented on it, so leave a short comment there.
 
 - **Joining in:** start with a [good first issue](https://github.com/schlatter/propario/contribute):
-  small, with where to look and when it is done. `help wanted` is larger. Comment on the issue and
-  it is yours; if nothing happens for two weeks, it is free again. A small fix from outside may
-  come straight as a pull request; the maintainer adds the issue, and until then a check blocks the
-  merge.
+  small, with where to look and when it is done. `help wanted` is larger. Comment on an
+  open issue nobody is assigned to and it is yours: the maintainer assigns you, as GitHub does not
+  let you do it yourself. If nothing happens for two weeks, it is free again. A small fix from outside
+  may come straight as a pull request; the maintainer adds the issue, and until then a check blocks
+  the merge.
 - **Security files** are the maintainer's: the paths in [.github/CODEOWNERS](.github/CODEOWNERS),
   among them the server, sync, the dependencies and the workflows, and every file in the root except
   the texts. A pull request from somebody else that touches one fails its check. If your change needs
