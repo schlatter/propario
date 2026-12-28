@@ -79,6 +79,9 @@ switch turns a protection off, development included.
 ### Access
 
 - Passkeys only, with user verification (biometrics or device PIN). One-time recovery key.
+- A session alone cannot create a new passkey or recovery key: a passkey of the account confirms
+  each one. Only a session started with the recovery key may add one passkey without, within 15
+  minutes.
 - New accounts only through the one-time setup link (first account, printed to the server log)
   or an administrator's single-use invitation. An invitation may take one comparison along (to
   view or edit): only its owner can create such a link, whoever redeems it first gets that access,

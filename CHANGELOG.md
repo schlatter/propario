@@ -6,6 +6,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Security: a new passkey or recovery key needs a passkey you already have.** Being signed in is no
+  longer enough. After signing in with the recovery key you can add one passkey without, for 15 minutes.
+
 ## 0.40.1 — 2026-12-28
 
 - **Security: what people write into a shared comparison is checked more strictly.** Once a

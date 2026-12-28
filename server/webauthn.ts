@@ -142,12 +142,17 @@ export async function beginLogin(db: DB, rp: RelyingParty): Promise<{ options: P
 
 export async function finishLogin(db: DB, rp: RelyingParty, challengeId: unknown, response: AuthenticationResponseJSON): Promise<string | null> {
   const pending = takeChallenge(db, challengeId, 'login')
-  if (!pending || typeof response?.id !== 'string') return null
+  return pending && passkeyHolder(db, rp, pending.challenge, response)
+}
+
+/** Whose passkey answered the challenge; null when the answer is not valid. */
+async function passkeyHolder(db: DB, rp: RelyingParty, challenge: string, response: AuthenticationResponseJSON): Promise<string | null> {
+  if (typeof response?.id !== 'string') return null
   const passkey = getPasskey(db, response.id)
   if (!passkey) return null
   const verification = await verifyAuthenticationResponse({
     response,
-    expectedChallenge: pending.challenge,
+    expectedChallenge: challenge,
     expectedOrigin: rp.origin,
     expectedRPID: rp.id,
     requireUserVerification: true,
@@ -162,6 +167,45 @@ export async function finishLogin(db: DB, rp: RelyingParty, challengeId: unknown
   touchPasskey(db, passkey.id, verification.authenticationInfo.newCounter)
   return passkey.userId
 }
+
+// ---------- it is really you ----------
+
+/**
+ * A new passkey or recovery key outlives the session it was made in. So a session alone is not
+ * enough: an existing passkey confirms each one, once, and nothing stays unlocked afterwards.
+ */
+export async function beginConfirm(db: DB, rp: RelyingParty, user: User): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; challengeId: string }> {
+  const options = await generateAuthenticationOptions({
+    rpID: rp.id,
+    userVerification: 'required',
+    allowCredentials: listPasskeys(db, user.id).map((p) => ({ id: p.id, transports: p.transports as AuthenticatorTransport[] })),
+  })
+  return { options, challengeId: saveChallenge(db, 'confirm', options.challenge, { userId: user.id }) }
+}
+
+export async function finishConfirm(db: DB, rp: RelyingParty, user: User, proof: unknown): Promise<boolean> {
+  const { challengeId, response } = (proof ?? {}) as { challengeId?: unknown; response?: AuthenticationResponseJSON }
+  const pending = takeChallenge(db, challengeId, 'confirm')
+  if (!pending || (pending.payload as { userId: string }).userId !== user.id) return false
+  return (await passkeyHolder(db, rp, pending.challenge, response as AuthenticationResponseJSON)) === user.id
+}
+
+/**
+ * Sessions started with the recovery key: whoever lost every passkey has none to confirm with, so
+ * such a session may add one passkey without. In memory only: after a restart of the server the
+ * person signs in with the (new) recovery key again.
+ */
+const RECOVERED_MS = 15 * 60_000
+const recovered = new Map<string, number>()
+
+export function markRecovered(token: string, now = Date.now()): void {
+  for (const [hash, until] of recovered) if (until < now) recovered.delete(hash)
+  recovered.set(hashToken(token), now + RECOVERED_MS)
+}
+
+export const isRecovered = (token: string, now = Date.now()): boolean => (recovered.get(hashToken(token)) ?? 0) > now
+
+export const forgetRecovered = (token: string): void => void recovered.delete(hashToken(token))
 
 /** Another passkey for a signed-in account (a second device, or after using the recovery key). */
 export async function beginAddPasskey(db: DB, rp: RelyingParty, user: User): Promise<{ options: PublicKeyCredentialCreationOptionsJSON; challengeId: string }> {

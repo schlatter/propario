@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api'
 import { db } from '../db/db'
 import { useI18n } from '../i18n'
-import { confirmed, addPasskey, useMe, useSession } from '../session'
+import { confirmed, addPasskey, renewRecoveryKey, useMe, useSession } from '../session'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { CommitInput, Field } from '../ui/inputs'
@@ -33,6 +33,22 @@ export function AccountSection() {
   useEffect(() => {
     void loadPasskeys()
   }, [])
+
+  const explain = (e: unknown) => {
+    const name = (e as Error)?.name
+    const code = e instanceof ApiError ? e.code : ''
+    setError(
+      code === 'not-confirmed'
+        ? m.account.notConfirmed
+        : code === 'passkey-failed' || code === 'rate-limited'
+          ? m.auth.errors[code]
+          : name === 'NotAllowedError' || name === 'AbortError'
+            ? m.auth.errors.cancelled
+            : name === 'InvalidStateError'
+              ? m.account.passkeyDone
+              : m.auth.errors.generic,
+    )
+  }
 
   return (
     <>
@@ -85,18 +101,12 @@ export function AccountSection() {
             onClick={async () => {
               setError('')
               try {
-                await addPasskey()
+                const ready = () => confirm({ title: m.account.confirmedTitle, text: m.account.confirmedText, confirmLabel: m.account.createPasskey })
+                if (!(await addPasskey(ready))) return
                 toast(m.account.passkeyDone)
                 await loadPasskeys()
               } catch (e) {
-                const name = (e as Error)?.name
-                setError(
-                  name === 'NotAllowedError' || name === 'AbortError'
-                    ? m.auth.errors.cancelled
-                    : name === 'InvalidStateError'
-                      ? m.account.passkeyDone
-                      : m.auth.errors.generic,
-                )
+                explain(e)
               }
             }}
           >
@@ -120,7 +130,8 @@ export function AccountSection() {
               className="btn"
               onClick={async () => {
                 if (!(await confirm({ title: m.account.newRecovery, text: m.account.newRecoveryConfirm, confirmLabel: m.account.newRecovery }))) return
-                setRecoveryKey((await api<{ recoveryKey: string }>('/api/me/recovery-key', { method: 'POST', body: {} })).recoveryKey)
+                setError('')
+                await renewRecoveryKey().then(setRecoveryKey, explain)
               }}
             >
               {m.account.newRecovery}

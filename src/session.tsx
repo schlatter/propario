@@ -146,13 +146,39 @@ export async function signInWithRecoveryKey(key: string): Promise<string> {
   return (await api<{ recoveryKey: string }>('/api/auth/recover', { body: { key } })).recoveryKey
 }
 
-export async function addPasskey(): Promise<void> {
-  const { options, challengeId } = await api<{ options: Parameters<typeof startRegistration>[0]['optionsJSON']; challengeId: string }>('/api/passkeys/begin', {
+/** Confirms with a passkey of this account that it is really the person (server/webauthn.ts). */
+async function proveItsMe() {
+  const { options, challengeId } = await api<{ options: Parameters<typeof startAuthentication>[0]['optionsJSON']; challengeId: string }>('/api/me/confirm', {
     method: 'POST',
     body: {},
   })
-  const response = await startRegistration({ optionsJSON: options })
-  await api('/api/passkeys/finish', { body: { challengeId, response } })
+  const response = await startAuthentication({ optionsJSON: options }).catch(() => {
+    throw new ApiError(0, 'not-confirmed')
+  })
+  return { challengeId, response }
+}
+
+/**
+ * Adds a passkey; false when the person stopped in between. `ready` asks before the new passkey is
+ * made: browsers may want a tap for each of the two passkey windows, and people know which is which.
+ */
+export async function addPasskey(ready: () => Promise<boolean>): Promise<boolean> {
+  const begin = (body: object) => api<{ options: Parameters<typeof startRegistration>[0]['optionsJSON']; challengeId: string }>('/api/passkeys/begin', { body })
+  let begun
+  try {
+    begun = await begin({}) // enough right after signing in with the recovery key
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === 'confirm-needed')) throw e
+    begun = await begin({ proof: await proveItsMe() })
+    if (!(await ready())) return false
+  }
+  const response = await startRegistration({ optionsJSON: begun.options })
+  await api('/api/passkeys/finish', { body: { challengeId: begun.challengeId, response } })
+  return true
+}
+
+export async function renewRecoveryKey(): Promise<string> {
+  return (await api<{ recoveryKey: string }>('/api/me/recovery-key', { body: { proof: await proveItsMe() } })).recoveryKey
 }
 
 export { db }
