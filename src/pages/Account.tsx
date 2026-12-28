@@ -9,6 +9,7 @@ import { Glyph } from '../ui/Glyph'
 import { CommitInput, Field } from '../ui/inputs'
 import { InfoTip } from '../ui/InfoTip'
 import { InviteLink } from '../ui/InviteLink'
+import { useUsers } from '../users'
 import { RecoveryKeyNotice } from './Auth'
 
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -193,6 +194,8 @@ interface Invite {
   label: string
   expiresAt: number
   projectId: string | null
+  /** The guest it is meant for: their name comes from the guest list, as far as this person has it. */
+  guestId: string | null
 }
 
 /** Administrators invite people and remove accounts. */
@@ -203,6 +206,7 @@ export function MembersSection() {
   const toast = useToast()
   const [people, setPeople] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
+  const names = useUsers()
   const [label, setLabel] = useState('')
   const [link, setLink] = useState<string | null>(null)
   // Names of the comparisons invitations take along, as far as this person has them.
@@ -276,7 +280,7 @@ export function MembersSection() {
             {invites.map((i) => (
               <li key={i.id} className="row">
                 <span>
-                  {i.label || '—'}{' '}
+                  {i.label || (i.guestId && names.get(i.guestId)) || '—'}{' '}
                   <span className="muted">
                     {i.projectId && comparisons?.[i.projectId] && `· ${comparisons[i.projectId]} `}· {m.members.expires(fmt.date(iso(i.expiresAt)))}
                   </span>

@@ -2164,6 +2164,84 @@ test('Ada asks Joan, who swipes and duels on her phone without an account, and b
   await send([{ op: 'delete', kind: 'projects', id: project.id, projectId: project.id }])
 })
 
+test('Joan, asked as a guest, joins with what she said, and a page open elsewhere shows her name', async ({ browser }) => {
+  const { page } = ada
+  const headers = { origin: new URL(page.url()).origin }
+  const me = ((await (await page.request.get('/api/session')).json()) as { user: { id: string } }).user.id
+  const project = makeProject({ name: 'Floor lamp', notes: 'Our notes' })
+  const [alba, brisa] = ['Alba', 'Brisa'].map((model, order) => makeProduct(project.id, { model, order, votes: { [me]: 'like' } }))
+  const changes = [{ op: 'create', kind: 'projects', record: project }, ...[alba, brisa].map((record) => ({ op: 'create', kind: 'products', record }))]
+  expect((await page.request.post('/api/changes', { headers, data: { changes } })).ok()).toBe(true)
+  const made = await page.request.post(`/api/projects/${project.id}/guests`, { headers, data: { name: 'Joan' } })
+  const guestLink = ((await made.json()) as { link: string }).link
+  const asGuest = { ...headers, 'propario-guest': guestLink.split('#')[1] }
+  for (const data of [
+    { product: alba.id, vote: 'like' },
+    { product: brisa.id, vote: 'dislike' },
+    { duel: { seeds: [alba.id, brisa.id], results: [[brisa.id, alba.id]] } },
+  ])
+    expect((await page.request.put('/api/guest', { headers: asGuest, data })).ok()).toBe(true)
+
+  // Ada invites her from the guest's row, and reads there what changes.
+  await page.goto(`/p/${project.id}`)
+  await expect(page.getByRole('button', { name: /Joan \(guest\): I don’t like it/ }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Share comparison' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share comparison' })
+  await dialog.getByText('Ask for an opinion (1)').click()
+  const row = dialog.getByRole('listitem').filter({ hasText: 'link works until' })
+  await row.getByRole('button', { name: 'Invite to join: Joan' }).click()
+  await expect(row.getByText('They see the whole comparison')).toBeVisible()
+  await accessible(page, 'inviting a guest to join')
+  await row.getByLabel('Access').selectOption('Can edit')
+  await row.getByRole('button', { name: 'Create invitation' }).click()
+  const box = row.locator('.recovery-key.small-key')
+  const revoked = (await box.textContent())!.trim()
+  await expect(row.getByRole('button', { name: 'Copy link' })).toBeFocused()
+  await expect(row.getByText('Invited to join · Can edit')).toBeVisible()
+  await accessible(page, 'a guest invited to join')
+  // Taken back, the link goes too; the next one is for her.
+  await row.getByRole('button', { name: 'Revoke: Joan' }).click()
+  await expect(box).toHaveCount(0)
+  await expect(row.getByRole('button', { name: 'Invite to join: Joan' })).toBeFocused()
+  await row.getByRole('button', { name: 'Invite to join: Joan' }).click()
+  await row.getByRole('button', { name: 'Create invitation' }).click()
+  const link = (await box.textContent())!.trim()
+  expect(link).toMatch(/\/join\?invite=/)
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+
+  const context = await browser.newContext()
+  const joan = await context.newPage()
+  await passkeyDevice(context, joan)
+  await joan.goto(revoked)
+  await joan.getByLabel('Your name').fill('Joan')
+  await joan.getByRole('button', { name: 'Create passkey and join' }).click()
+  await expect(joan.getByText('This invitation link is invalid')).toBeVisible()
+  await joan.goto(link)
+  await expect(joan.getByText('What you said as a guest then stands under that name.')).toBeVisible()
+  await joan.getByLabel('Your name').fill('Joan')
+  await joan.getByRole('button', { name: 'Create passkey and join' }).click()
+  await joan.getByRole('button', { name: /saved it/ }).click()
+  await expect(joan).toHaveURL(new RegExp(`/p/${project.id}`))
+  await expect(joan.getByText('View only')).toBeVisible()
+  await joan.goto(`/p/${project.id}/compare?mode=duel`)
+  await expect(joan.getByText('Brisa').first()).toBeVisible()
+
+  // Ada's page was never loaded again: the guest is gone from it, and the name is there.
+  await expect(page.getByRole('button', { name: /· Joan: I don’t like it/ }).first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: /guest/ })).toHaveCount(0)
+  await page.goto(`/p/${project.id}/compare?mode=duel`)
+  await expect(page.getByRole('heading', { name: 'Result · Joan' })).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: /guest/ })).toHaveCount(0)
+  expect((await page.request.get('/api/guest', { headers: asGuest })).status()).toBe(404)
+  await joan.goto(guestLink)
+  await expect(joan.getByRole('heading', { name: 'This link does not work' })).toBeVisible()
+
+  const people = (await (await page.request.get('/api/users')).json()) as { id: string; name: string }[]
+  await page.request.delete(`/api/users/${people.find((p) => p.name === 'Joan')!.id}`, { headers })
+  await context.close()
+  await page.request.post('/api/changes', { headers, data: { changes: [{ op: 'delete', kind: 'projects', id: project.id, projectId: project.id }] } })
+})
+
 test('text typed while the server cannot be reached is not lost, in an open field or a closed one', async () => {
   const { page } = ada
   await go(page, 'Comparisons')

@@ -7,7 +7,7 @@ import * as ai from './ai.ts'
 import { newToken } from './crypto.ts'
 import { CSP } from './csp.ts'
 import { allow } from './ratelimit.ts'
-import { createGuest, guestOf, listGuests, readGuest, readGuestImage, removeGuest, renewGuest, saveGuest } from './guests.ts'
+import { createGuest, guestOf, listGuests, readGuest, readGuestImage, removeGuest, renewGuest, requireGuest, saveGuest } from './guests.ts'
 import { encodeFacts, fetchProductImage, ImageFetchError } from './product-image.ts'
 import { AccessError, applyChanges, listMembers, readImage, saveImage, requireOwner, setMember, sync, MAX_IMAGE_BYTES } from './store.ts'
 import * as users from './users.ts'
@@ -283,8 +283,9 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       if (!done) throw new HttpError(400, 'passkey-failed')
       if (done.isAdmin) setupToken = null
       users.audit('account-created', done.userId, done.isAdmin ? 'admin' : 'invited')
-      if (done.projectId) users.audit('shared', done.userId, 'invited')
-      return send(res, 200, { recoveryKey: done.recoveryKey, projectId: done.projectId }, signIn(done.userId))
+      if (done.joined) users.audit('shared', done.userId, 'invited')
+      if (done.joined?.guestId) users.audit('guest-joined', done.userId, `guest=${users.shortId(done.joined.guestId)}`)
+      return send(res, 200, { recoveryKey: done.recoveryKey, projectId: done.joined?.projectId ?? null }, signIn(done.userId))
     }
     if (path === '/api/auth/login/begin' && method === 'POST') {
       limit(`login:${ip}`, 30, 600_000)
@@ -465,13 +466,12 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       return send(res, 200, { ok: true })
     }
     if (path === '/api/invites' && method === 'GET') {
-      needAdmin()
-      return send(res, 200, users.listInvites(db))
+      return send(res, 200, users.listInvites(db, needAdmin().id))
     }
     if (path === '/api/invites' && method === 'POST') {
       const admin = needAdmin()
       const body = await readJson(req)
-      const label = typeof body.label === 'string' ? body.label.trim().slice(0, 60) : ''
+      let label = typeof body.label === 'string' ? body.label.trim().slice(0, 60) : ''
       let share: users.InviteShare | undefined
       if (body.projectId !== undefined) {
         const role = body.role
@@ -479,9 +479,17 @@ export function createApp(db: DB, config: Config, version: string | null = null)
         requireOwner(db, body.projectId, admin.id)
         share = { projectId: body.projectId, role }
       }
+      if (body.guestId !== undefined) {
+        if (!share || typeof body.guestId !== 'string') throw new HttpError(400, 'invalid')
+        requireGuest(db, admin.id, share.projectId, body.guestId)
+        share.guestId = body.guestId
+        // Notes are kept in clear, guests' names are not: the guest list says whose invitation it is.
+        label = ''
+      }
       const { id, token: invite } = users.createInvite(db, admin.id, label, Date.now(), share)
-      users.audit('invite-created', admin.id)
-      return send(res, 200, { id, link: `${config.origin}/join?invite=${invite}` })
+      users.audit('invite-created', admin.id, share?.guestId ? `guest=${users.shortId(share.guestId)}` : '')
+      // The link says that it is a guest's, so the join page can tell them what comes along; it decides nothing.
+      return send(res, 200, { id, link: `${config.origin}/join?invite=${invite}${share?.guestId ? '&guest=1' : ''}` })
     }
     const inviteMatch = path.match(/^\/api\/invites\/([0-9a-f-]{36})$/)
     if (inviteMatch && method === 'DELETE') {

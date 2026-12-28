@@ -246,19 +246,22 @@ export function forgetPerson(db: DB, userId: string): void {
        WHERE p.owner_id != ? AND r.kind IN ('projects', 'products')`,
     )
     .all(userId) as OwnedRow[]
-  takeOut(db, rows, userId)
+  moveEntries(db, rows, userId, null)
 }
 
 type OwnedRow = { kind: Kind; id: string; project_id: string; data: string }
 
-/** The same for a guest, in the one comparison they were asked about (server/guests.ts). */
-export function forgetGuest(db: DB, projectId: string, guestId: string): void {
+/**
+ * A guest's entries in the one comparison they were asked about (server/guests.ts): taken out, or
+ * with `heir`, the account they have now, put under its id.
+ */
+export function forgetGuest(db: DB, projectId: string, guestId: string, heir: string | null = null): void {
   const rows = db.prepare("SELECT kind, id, project_id, data FROM records WHERE project_id = ? AND kind IN ('projects', 'products')").all(projectId)
-  takeOut(db, rows as OwnedRow[], guestId)
+  moveEntries(db, rows as OwnedRow[], guestId, heir)
 }
 
-/** Takes one person's entries out of these records. */
-function takeOut(db: DB, rows: OwnedRow[], userId: string): void {
+/** Takes one person's entries out of these records, or puts them under another id. */
+function moveEntries(db: DB, rows: OwnedRow[], from: string, to: string | null): void {
   let seq = 0
   const touched = new Set<string>()
   for (const row of rows) {
@@ -266,9 +269,9 @@ function takeOut(db: DB, rows: OwnedRow[], userId: string): void {
     let changed = false
     for (const key of PERSONAL) {
       const entries = record[key] as Record<string, unknown> | undefined
-      if (entries && typeof entries === 'object' && Object.hasOwn(entries, userId)) {
-        const { [userId]: _gone, ...rest } = entries
-        record[key] = rest
+      if (entries && typeof entries === 'object' && Object.hasOwn(entries, from)) {
+        const { [from]: own, ...rest } = entries
+        record[key] = to ? { ...rest, [to]: own } : rest
         changed = true
       }
     }

@@ -9,6 +9,13 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Ask somebody for an opinion, without an account.** In _Share comparison_, enter a name and send the
   guest link. They swipe on any device, and duel as soon as two products are in the running; both show in
   the comparison as _Grace (guest)_. The link works for 14 days, and you can replace or remove it any time.
+- **Invite a guest to join, and their verdicts and duel come along.** Whoever owns the comparison and looks
+  after the instance finds _Invite to join_ in the guest's row. From then on they see the whole comparison,
+  and their verdicts count for which products are in the duels.
+- **Fixed: an open page keeps up with the others after you saved something.** It stopped asking for their
+  changes every few seconds until you came back to the window.
+- **Fixed: the name of somebody who has just joined shows beside their verdicts right away,** also in a page
+  that was already open.
 - **Fixed: _Update details_ no longer replaces the cheapest offer's price** with the linked shop
   page's price. While an offer has a price, the product keeps that offer's total, its date and its
   shop; everything else is still filled in.

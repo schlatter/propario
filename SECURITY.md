@@ -22,7 +22,8 @@ switch turns a protection off, development included.
   nobody can replace it as a whole. In a shared comparison a new product brings only the entries of
   who adds it; what the owner wrote or restored while alone in it stays when they share it.
 - A guest (`server/guests.ts`) is asked about one comparison without an account. Kept are a name, sealed,
-  their verdicts and their duel, until the owner removes them or the comparison is deleted; the link's
+  their verdicts and their duel, until the owner removes them, the comparison is deleted, or they join (the name goes, the rest is
+  then their account's); the link's
   token only as a hash, for 14 days. The owner is told what guests see, the guest who sees their
   verdicts and until when. The guest's page keeps nothing in the browser but the address in its history.
 - Pictures are re-encoded in the browser before upload (which drops EXIF/XMP metadata such as
@@ -90,7 +91,8 @@ switch turns a protection off, development included.
 - New accounts only through the one-time setup link (first account, printed to the server log)
   or an administrator's single-use invitation. An invitation may take one comparison along (to
   view or edit): only its owner can create such a link, whoever redeems it first gets that access,
-  and deleting the comparison deletes the invitation.
+  and deleting the comparison deletes the invitation. It may be meant for one guest of that comparison
+  (below); it then carries no note, as notes are kept in clear and guests' names are not.
 - **Guest links.** Whoever owns a comparison can ask one person for their opinion: one link is one guest
   in one comparison. It carries a random token of 256 bits after the `#`, which browsers send to no
   server; the page sends it in a header of its own, without a cookie or session. A proxy that logs request
@@ -107,6 +109,13 @@ switch turns a protection off, development included.
   - The owner can replace the link or remove the guest at any time. The token is checked again in the
     transaction that writes, so nothing is saved after that. Unknown, ended, replaced and removed links
     all get the same "not found".
+  - A guest link never leads to an account: it works as often as it is opened and may have been passed on.
+    The owner, if also administrator, may invite a guest to join with a link of its own that works once.
+    The account gets an id of its own, and in the transaction that makes it the guest's verdicts and duel go
+    to that id and the guest ends, with the link and every invitation meant for them (`guestJoined` in
+    `server/guests.ts`): all of it or nothing (`server/guest-joins.test.ts`). The owner is told before that
+    the person will see the whole comparison and that their verdicts then count for the line-up;
+    the join page tells the person that what they said comes along. From then on it is treated like any member's.
   - A guest's id is recognisable as one (UUID version 8). Copies, restored backups and downloaded files
     take no guest's entries along, whichever page or file they come from.
   - Only what guests need can be opened to the internet
@@ -226,10 +235,12 @@ A technical baseline, not a certification. Known limits:
 - The browser keeps a cached copy of what the person may see (IndexedDB, and pictures in its
   cache) for speed; signing out deletes both, and so does the next start after a session ended. Anyone with access to an unlocked, signed-in device sees what that person sees.
 - Whoever has a guest's link is that guest, the owner included. Passed on, it shows this comparison's
-  products and can change this one guest's verdicts, until it ends or is replaced.
+  products and can change this one guest's verdicts, until it ends or is replaced. Whoever first redeems a
+  guest's invitation to join gets that guest's verdicts with the account.
 - With few people, the line-up lets a guest guess: if only the owner has judged, it is what the owner
   likes or starred.
 - A guest's verdicts are part of what a member can ask their own AI about, as a letter like everyone's.
-  Snapshots of the whole instance made earlier still hold a removed guest's entries, encrypted.
+  Snapshots of the whole instance made earlier still hold a removed guest's entries, encrypted, and those of
+  one who joined under the guest's id.
 - Concurrent edits merge field by field; two people changing the same field at the same moment:
   the later one wins.

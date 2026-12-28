@@ -313,8 +313,18 @@ pictures and all fields, also imported ones but none that holds links, and which
 your goal, notes, comments, budget, requirements, offers, shop links, purchases, or who said what.
 If only you have judged so far, they can guess that the products in the duels are your choice.
 
+**Does a guest turn out to be somebody you want to decide with?** If you also look after the instance,
+choose **Invite to join** in their row, with the access, and send them that link; it works once, within
+14 days. When they have created their account, their verdicts and duel stand under it, and the guest and
+the guest link are gone. Two things change: they see the whole comparison, also your goal, notes,
+comments, budget and who said what, and their verdicts count for which products are in the duels. Once they
+have judged a product, what they do not like or have not judged drops out of the next duels unless somebody starred it; duels
+already begun stay as they are. Whoever opens the link first gets the verdicts too, so send it to them
+alone. From then on what they said is a member's like yours, also in copies and backups. Only this comparison comes along, not one they were asked about separately. Somebody who already
+has an account cannot join this way: share the comparison with them and remove the guest.
+
 **New link** gives the same guest another 14 days and stops the old link; their verdicts stay.
-**Remove** deletes the name, the link, the verdicts and the duel. Copies and downloaded backups never
+**Remove** deletes the name, the link, the verdicts and the duel, and ends an open invitation to join. Copies and downloaded backups never
 contain what guests said. If your instance is only reachable in a VPN, guests are outside it: see
 [self-hosting](self-hosting.md#guests-from-outside).
 

@@ -218,7 +218,7 @@ export function JoinPage() {
             }
           }}
         >
-          <p className="muted">{setup ? m.auth.joinSetup : m.auth.joinInvite}</p>
+          <p className="muted">{setup ? m.auth.joinSetup : params.has('guest') ? m.auth.joinGuest : m.auth.joinInvite}</p>
           <Field label={m.auth.yourName}>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="nickname" required autoFocus />
           </Field>

@@ -44,7 +44,7 @@ describe('an invitation that takes a comparison along', () => {
   const redeem = (token: string) => {
     const id = newId()
     createUser(db, { id, name: 'Hedy', isAdmin: false })
-    return { id, projectId: joinShared(db, hashToken(token), id) }
+    return { id, projectId: joinShared(db, hashToken(token), id)?.projectId ?? null }
   }
 
   it('gives the new account that comparison with its role, and nothing else', () => {

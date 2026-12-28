@@ -16,6 +16,8 @@ import { applyPatch, checkFields, IMAGE_PATH } from '../src/shared/records.ts'
  *   them as it refuses strangers. All they can do is in this file: read, one picture, save.
  * - They get a fixed list of fields (`GuestView`), built one by one, never a record as it is stored.
  * - They write their own verdicts and their own duel, under their own id, and nothing else.
+ * - A guest link never leads to an account. The owner may invite a guest to join, with a link of its
+ *   own that works once (`invites.guest_id`); what they said then goes to the new account.
  */
 
 export const GUEST_MS = 14 * 24 * 3600 * 1000
@@ -77,6 +79,21 @@ export function removeGuest(db: DB, userId: string, projectId: string, guestId: 
     if (!db.prepare('DELETE FROM guests WHERE id = ? AND project_id = ?').run(guestId, projectId).changes) throw new AccessError('not found')
     forgetGuest(db, projectId, guestId)
   })
+}
+
+/** Only the owner invites a guest to join, and only one asked about this comparison. */
+export function requireGuest(db: DB, userId: string, projectId: string, guestId: string): void {
+  requireOwner(db, projectId, userId)
+  if (!db.prepare('SELECT 1 FROM guests WHERE id = ? AND project_id = ?').get(guestId, projectId)) throw new AccessError('not found')
+}
+
+/**
+ * The guest has an account now: their verdicts and duel go to it, and the guest ends with the link and
+ * every invitation meant for them. Runs in the transaction that makes the account, so it is all or nothing.
+ */
+export function guestJoined(db: DB, projectId: string, guestId: string, userId: string): void {
+  if (!db.prepare('DELETE FROM guests WHERE id = ? AND project_id = ?').run(guestId, projectId).changes) throw new AccessError('not found')
+  forgetGuest(db, projectId, guestId, userId)
 }
 
 // ---------- the guest's side ----------

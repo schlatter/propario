@@ -11,6 +11,7 @@ import {
 } from '@simplewebauthn/server'
 import { tx, type DB } from './db.ts'
 import { hashToken, safeEqual } from './crypto.ts'
+import { guestJoined } from './guests.ts'
 import { changeMember, projectRole } from './store.ts'
 import { newId } from '../src/shared/ids.ts'
 import {
@@ -26,6 +27,7 @@ import {
   sessionUser,
   takeChallenge,
   touchPasskey,
+  type InviteShare,
   type User,
 } from './users.ts'
 
@@ -101,7 +103,7 @@ export async function finishRegistration(
   setupToken: string | null,
   challengeId: unknown,
   response: RegistrationResponseJSON,
-): Promise<{ userId: string; recoveryKey: string; isAdmin: boolean; projectId: string | null } | null> {
+): Promise<{ userId: string; recoveryKey: string; isAdmin: boolean; joined: InviteShare | null } | null> {
   const pending = takeChallenge(db, challengeId, 'register')
   if (!pending) return null
   const { userId, name, grant } = pending.payload as { userId: string; name: string; grant: Grant }
@@ -119,20 +121,24 @@ export async function finishRegistration(
   return tx(db, () => {
     const { allowed, isAdmin } = hashedGrantAllows(db, setupToken, grant)
     if (!allowed) return null
-    if (!isAdmin && !consumeInviteHash(db, grant.invite!)) return null
     if (getPasskey(db, credential.id)) return null
+    if (!isAdmin && !consumeInviteHash(db, grant.invite!)) return null
     const { recoveryKey } = createUser(db, { id: userId, name, isAdmin })
     insertPasskey(db, { id: credential.id, userId, publicKey: credential.publicKey, counter: credential.counter, transports: credential.transports ?? [] })
-    return { userId, recoveryKey, isAdmin, projectId: isAdmin ? null : joinShared(db, grant.invite!, userId) }
+    return { userId, recoveryKey, isAdmin, joined: isAdmin ? null : joinShared(db, grant.invite!, userId) }
   })
 }
 
-/** Gives a new account the comparison its invitation takes along, if the inviter still owns it. */
-export function joinShared(db: DB, inviteHash: string, userId: string): string | null {
+/**
+ * Gives a new account the comparison its invitation takes along, if the inviter still owns it, and what
+ * they said there as a guest. Call inside the account's transaction.
+ */
+export function joinShared(db: DB, inviteHash: string, userId: string): InviteShare | null {
   const share = inviteShare(db, inviteHash)
   if (!share || projectRole(db, share.projectId, share.createdBy) !== 'owner') return null
   changeMember(db, share.createdBy, share.projectId, userId, share.role)
-  return share.projectId
+  if (share.guestId) guestJoined(db, share.projectId, share.guestId, userId)
+  return share
 }
 
 /** No user name is asked for: the browser offers the passkeys it holds for this site. */

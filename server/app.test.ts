@@ -773,6 +773,36 @@ describe("a guest's link", () => {
     expect((await asGuest(token)).status).toBe(429)
   })
 
+  it('becomes an invitation only for an owner who looks after the instance, and only for a guest of that comparison', async () => {
+    const { ada, owner, project, id } = await invited()
+    const body = { projectId: project.id, role: 'viewer', guestId: id }
+    const status = async (b: object, headers: Record<string, string>) => (await post('/api/invites', b, headers)).status
+    expect(await status(body, {})).toBe(401)
+    expect(await status(body, owner)).toBe(403) // the owner, but not an administrator
+    const admin = newId()
+    createUser(db, { id: admin, name: 'Admin', isAdmin: true })
+    expect(await status(body, cookie(admin))).toBe(404) // an administrator, but not the owner
+    db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(ada)
+    const other = makeProject({ name: 'Lamp' })
+    applyChanges(db, ada, [{ op: 'create', kind: 'projects', record: other }])
+    expect(await status({ ...body, projectId: other.id }, owner)).toBe(404)
+    expect(await status({ ...body, guestId: newId() }, owner)).toBe(404)
+    expect(await status({ ...body, guestId: 7 }, owner)).toBe(400)
+    expect(await status({ ...body, guestId: null }, owner)).toBe(400)
+    expect(await status({ guestId: id }, owner)).toBe(400)
+    expect(db.prepare('SELECT count(*) AS n FROM invites').get()).toEqual({ n: 0 })
+
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const made = await post('/api/invites', { ...body, label: 'Hedy' }, owner)
+    const lines = log.mock.calls.join()
+    log.mockRestore()
+    expect(((await made.json()) as { link: string }).link).toMatch(/\/join\?invite=[\w-]+&guest=1$/)
+    expect(lines).toContain(`guest=${id.slice(0, 8)}`)
+    expect(lines).not.toContain('Hedy')
+    // Notes are kept in clear, so the guest's name is not taken as one.
+    expect(await (await api('/api/invites', { headers: owner })).json()).toMatchObject([{ projectId: project.id, role: 'viewer', guestId: id, label: '' }])
+  })
+
   it('logs what the owner did, without names', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     const { owner, guests, id, token } = await invited()
