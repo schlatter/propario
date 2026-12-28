@@ -53,6 +53,26 @@ describe('updating from the shop page', () => {
     expect(planFacts(p, { price: 949 }, []).patch).toEqual({})
     expect(planFacts(p, { price: 989 }, [], { refreshPrice: true }).patch).toEqual({})
   })
+
+  it('leaves the price of the cheapest offer alone, and still fills the rest', () => {
+    const offers = [
+      { id: 'a', shop: 'Shop A', price: 80, shipping: 5, date: '2026-12-20', url: '' },
+      { id: 'b', shop: 'Shop B', price: 100, shipping: 0, date: '2026-12-20', url: '' },
+    ]
+    const p = makeProduct('p', { price: 85, priceDate: '2026-12-20', retailer: 'Shop A', offers })
+    const plan = planFacts(p, { brand: 'Nordhaus', price: 100 }, [], { refreshPrice: true })
+    expect(plan.patch).toEqual({ brand: 'Nordhaus' })
+    expect(plan.filled).not.toContain('price')
+    // An empty price stays empty too: the offers own it, not the linked shop page.
+    expect(planFacts(makeProduct('p', { price: null, offers }), { price: 100 }, [], { refreshPrice: true }).patch).toEqual({})
+  })
+
+  it('takes the shop price as before when no offer has a price', () => {
+    const offers = [{ id: 'a', shop: 'Shop A', price: null, shipping: null, date: '2026-12-20', url: '' }]
+    const p = makeProduct('p', { price: 989, offers })
+    expect(planFacts(p, { price: 949 }, [], { refreshPrice: true }).patch).toEqual({ price: 949 })
+    expect(planFacts(makeProduct('p', { price: null, offers }), { price: 949 }, []).patch).toEqual({ price: 949 })
+  })
 })
 
 describe('a link shared from another app', () => {

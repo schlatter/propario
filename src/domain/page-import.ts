@@ -16,6 +16,7 @@ import type { Product, PropertyDef, PropertyValue } from '../db/types'
 import { norm, splitUnit } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
 import { isLego, legoField, legoUnit, setNumber } from './lego.ts'
+import { bestOffer } from './offers.ts'
 import { coerceValue, parseNumber, type Decimal } from './values.ts'
 
 export type Dimension = 'width' | 'height' | 'depth' | 'weight'
@@ -194,6 +195,8 @@ function withoutBrand(name: string, brand: string): string {
 /**
  * `refreshPrice`: on an explicit update the shop's current price replaces an older one – prices
  * change, and keeping them current is what updating is for. Everything else stays as entered.
+ * While an offer has a price, the product's price is the cheapest offer's total, so the shop
+ * page's price is left out entirely; everything else is still filled in.
  * `newOptions`: the facts are a set database's, so a theme a LEGO choice field does not offer yet
  * becomes a new choice instead of being left out. Never for a shop page: its words would pile up there.
  */
@@ -210,8 +213,9 @@ export function planFacts(p: Product, facts: ProductFacts, properties: PropertyD
 
   take('gtin', facts.gtin)
   take('mpn', facts.mpn)
-  take('price', facts.price)
-  if (opts.refreshPrice && facts.price !== undefined && p.price !== null && p.price !== undefined && Math.abs(facts.price - p.price) >= 0.01) {
+  const pricedOffer = bestOffer(p.offers) !== null
+  if (!pricedOffer) take('price', facts.price)
+  if (!pricedOffer && opts.refreshPrice && facts.price !== undefined && p.price !== null && p.price !== undefined && Math.abs(facts.price - p.price) >= 0.01) {
     patch.price = facts.price
     filled.push('price')
   }
