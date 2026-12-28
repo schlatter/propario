@@ -6352,6 +6352,25 @@ button.info-tip:hover .tip-text {
 /* A text or title with its ⓘ inside: the ⓘ's text hangs from it. */
 :is(p, h2, h3):has(> .info-tip) {
   position: relative;
+  anchor-scope: --tip;
+}
+/* At the end of a paragraph the ⓘ can stand far from where the paragraph begins: its text opens
+   right above the ⓘ, inside the paragraph's width, so the pointer gets onto it. A browser without
+   anchors shows it at the paragraph's start, as above. */
+@supports (anchor-scope: --tip) {
+  p > .info-tip {
+    anchor-name: --tip;
+  }
+  /* :where, so that a rule for one place (a head, a dialog) still decides above or below. */
+  :where(p > .info-tip) .tip-text {
+    position-anchor: --tip;
+    left: clamp(0px, anchor(center) - 140px, 100% - 280px);
+    bottom: calc(anchor(top) + 6px);
+  }
+  /* Held inside the paragraph, the text can stand to one side: the bridge reaches the ⓘ's middle. */
+  :where(p > .info-tip) .tip-text::before {
+    height: 18px;
+  }
 }
 /* A title with its ⓘ beside it, outside the title's name; the ⓘ's text hangs from this row. */
 .title-row {

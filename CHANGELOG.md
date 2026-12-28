@@ -14,6 +14,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
   shop; everything else is still filled in.
 - **Fixed: the ⓘ in the Fields table header shows its text again,** below the header, on a phone
   and on the desktop.
+- **Fixed: the ⓘ texts under _Troubleshooting_ (_Settings_) open right above their ⓘ** and stay open
+  when the mouse moves onto them.
 - **Fixed: a shop page with several products no longer gives one's name with another's price.**
   Name, price, GTIN and sizes come from the product the page is about. When that is not clear, the
   price stays empty. Prices saved earlier stay as they are.
