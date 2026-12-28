@@ -58,11 +58,11 @@ Only when the person ordered the pull request: an upload is public, and may stay
    ```
 
    ```sh
-   cd <scratchpad> && gh pr create -R schlatter/propario --head <branch> --title '…' --body-file pr.md --attach before.png --attach after.png
+   gh pr create -R schlatter/propario --head <branch> --title '…' --body-file <scratchpad>/pr.md --attach <scratchpad>/before.png --attach <scratchpad>/after.png
    ```
 
    An error can come after the pull request was opened: look for it before trying again. If a
-   picture is missing, run `gh pr edit <n> -R schlatter/propario --body-file pr.md` with every
+   picture is missing, run `gh pr edit <n> -R schlatter/propario --body-file <scratchpad>/pr.md` with every
    `--attach` again.
 
 4. **Check** that `gh pr view <n> -R schlatter/propario --json body` holds a
