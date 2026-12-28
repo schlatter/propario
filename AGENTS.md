@@ -74,7 +74,9 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
 1. Search open and closed issues. If there is none, open one with the sections of
    `.github/ISSUE_TEMPLATE/task.yml` and its label (`bug`, `enhancement`); one issue per change.
 2. Take it: `gh issue edit <n> --add-assignee @me`, then
-   `gh api -X PATCH repos/schlatter/propario/issues/<n> -f status="In progress"`.
+   `gh api -X PATCH repos/schlatter/propario/issues/<n> -f status="In progress"`. Before the
+   first push, name the branch `schlatter/<n>-<slug>`, such as `schlatter/193-offer-price`; without
+   an issue, `schlatter/<slug>`. Branch names are public: a security fix gets a neutral slug.
 3. Pull request with `Fixes #<n>`, the sections of `.github/pull_request_template.md` and the
    issue's label; GitHub does the rest. New ideas found on the way become an issue in the backlog,
    not part of the change.
