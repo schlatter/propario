@@ -281,7 +281,7 @@ export function createApp(db: DB, config: Config, version: string | null = null)
     /** Only with a fresh answer from one of the person's passkeys (server/webauthn.ts). */
     const needProof = async (proof: unknown) => {
       if (!proof) throw new HttpError(403, 'confirm-needed')
-      if (await webauthn.finishConfirm(db, rp, me, proof)) return
+      if (await webauthn.finishConfirm(db, rp, me, token!, proof)) return
       users.audit('confirm-failed', me.id)
       throw new HttpError(403, 'passkey-failed')
     }
@@ -315,7 +315,7 @@ export function createApp(db: DB, config: Config, version: string | null = null)
     }
     if (path === '/api/me/confirm' && method === 'POST') {
       limit(`confirm:${me.id}`, 30, 600_000)
-      return send(res, 200, await webauthn.beginConfirm(db, rp, me))
+      return send(res, 200, await webauthn.beginConfirm(db, rp, me, token!))
     }
     if (path === '/api/me/recovery-key' && method === 'POST') {
       await needProof((await readJson(req)).proof)
@@ -330,14 +330,14 @@ export function createApp(db: DB, config: Config, version: string | null = null)
     if (path === '/api/passkeys' && method === 'GET') return send(res, 200, users.listPasskeys(db, me.id))
     if (path === '/api/passkeys/begin' && method === 'POST') {
       const { proof } = await readJson(req)
-      if (!webauthn.isRecovered(token!)) await needProof(proof)
-      return send(res, 200, await webauthn.beginAddPasskey(db, rp, me))
+      const withoutProof = webauthn.isRecovered(token!)
+      if (!withoutProof) await needProof(proof)
+      return send(res, 200, await webauthn.beginAddPasskey(db, rp, me, token!, withoutProof))
     }
     if (path === '/api/passkeys/finish' && method === 'POST') {
       const body = await readJson(req)
-      if (!(await webauthn.finishAddPasskey(db, rp, me, body.challengeId, body.response as RegistrationResponseJSON)))
+      if (!(await webauthn.finishAddPasskey(db, rp, me, token!, body.challengeId, body.response as RegistrationResponseJSON)))
         throw new HttpError(400, 'passkey-failed')
-      webauthn.forgetRecovered(token!)
       users.audit('passkey-added', me.id)
       return send(res, 200, { ok: true })
     }

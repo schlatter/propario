@@ -2201,10 +2201,21 @@ test('a start that hangs or fails says where, reports it, and resetting the brow
 test('a passkey Ada has confirms a new recovery key and a new passkey', async () => {
   const { page, context } = ada
   await go(page, 'Settings')
-  await page.getByRole('button', { name: 'Create new recovery key' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Create new recovery key' }).click()
-  await expect(page.locator('.recovery-key')).toBeVisible()
-  recoveryKey = (await page.locator('.recovery-key').textContent())!.trim()
+  const key = page.locator('.recovery-key:not(.small-key)') // the other one is an invitation link
+  const renew = async () => {
+    await page.getByRole('button', { name: 'Create new recovery key' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Create new recovery key' }).click()
+  }
+  // A page that a proxy sends in place of the answer is no new key, and she is told.
+  await page.route('**/api/me/recovery-key', (route) => route.fulfill({ contentType: 'text/html', body: 'Sorry' }))
+  await renew()
+  await expect(page.getByRole('alert')).toContainText('No answer from the server')
+  await expect(key).toHaveCount(0)
+  await page.unroute('**/api/me/recovery-key')
+  await renew()
+  await expect(key).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  recoveryKey = (await key.textContent())!.trim()
   await page.getByRole('button', { name: /saved it/ }).click()
 
   await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
@@ -2212,6 +2223,12 @@ test('a passkey Ada has confirms a new recovery key and a new passkey', async ()
   const dialog = page.getByRole('dialog', { name: 'Confirmed' })
   await expect(dialog).toBeVisible()
   await accessible(page, 'new passkey')
+  // This device holds one already.
+  await dialog.getByRole('button', { name: 'Create passkey' }).click()
+  await expect(page.getByRole('alert')).toContainText('This device already has a passkey.')
+  await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await expect(dialog).toBeVisible()
   // The new one is made on another device.
   await takeAdasDevice()
   await passkeyDevice(context, page)

@@ -31,7 +31,7 @@ Propario has no passwords. You sign in with a **passkey** – your fingerprint, 
 On another device, sign in with the passkey from your phone, or add a passkey for that device
 under _Settings → Passkeys_; a passkey you already have confirms the new one. Lost your passkeys? Choose **Lost your passkey? Use your recovery
 key** on the sign-in page; the used key is replaced by a new one. Then add a passkey in Settings
-within 15 minutes; later, sign in with the new recovery key first.
+within 15 minutes. If that no longer works, sign in with the new recovery key once more.
 
 ## Comparisons
 

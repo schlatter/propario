@@ -7,6 +7,7 @@ import { confirmed, addPasskey, renewRecoveryKey, useMe, useSession } from '../s
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { CommitInput, Field } from '../ui/inputs'
+import { InfoTip } from '../ui/InfoTip'
 import { InviteLink } from '../ui/InviteLink'
 import { RecoveryKeyNotice } from './Auth'
 
@@ -28,26 +29,21 @@ export function AccountSection() {
   const [recoveryKey, setRecoveryKey] = useState<string | null>(null)
   const [confirmName, setConfirmName] = useState('')
   const [error, setError] = useState('')
+  const [recoveryError, setRecoveryError] = useState('')
 
   const loadPasskeys = () => api<Passkey[]>('/api/passkeys').then(setPasskeys)
   useEffect(() => {
     void loadPasskeys()
   }, [])
 
-  const explain = (e: unknown) => {
+  const explain = (e: unknown): string => {
     const name = (e as Error)?.name
     const code = e instanceof ApiError ? e.code : ''
-    setError(
-      code === 'not-confirmed'
-        ? m.account.notConfirmed
-        : code === 'passkey-failed' || code === 'rate-limited'
-          ? m.auth.errors[code]
-          : name === 'NotAllowedError' || name === 'AbortError'
-            ? m.auth.errors.cancelled
-            : name === 'InvalidStateError'
-              ? m.account.passkeyDone
-              : m.auth.errors.generic,
-    )
+    if (code === 'not-confirmed') return m.account.notConfirmed
+    if (code === 'renew-unknown') return m.account.renewUnknown
+    if (code === 'passkey-failed' || code === 'rate-limited') return m.auth.errors[code]
+    if (name === 'NotAllowedError' || name === 'AbortError') return m.auth.errors.cancelled
+    return name === 'InvalidStateError' ? m.account.passkeyExists : m.auth.errors.generic
   }
 
   return (
@@ -69,7 +65,10 @@ export function AccountSection() {
         </Field>
         <p className="muted small">{m.account.nameHint}</p>
 
-        <h3>{m.account.passkeys}</h3>
+        <div className="title-row">
+          <h3>{m.account.passkeys}</h3>
+          <InfoTip text={m.account.passkeysWhyHint} />
+        </div>
         <p className="muted small">{m.account.passkeysHint}</p>
         <ul className="plain-list">
           {passkeys.map((p, i) => (
@@ -106,7 +105,7 @@ export function AccountSection() {
                 toast(m.account.passkeyDone)
                 await loadPasskeys()
               } catch (e) {
-                explain(e)
+                setError(explain(e))
               }
             }}
           >
@@ -130,13 +129,18 @@ export function AccountSection() {
               className="btn"
               onClick={async () => {
                 if (!(await confirm({ title: m.account.newRecovery, text: m.account.newRecoveryConfirm, confirmLabel: m.account.newRecovery }))) return
-                setError('')
-                await renewRecoveryKey().then(setRecoveryKey, explain)
+                setRecoveryError('')
+                await renewRecoveryKey().then(setRecoveryKey, (e: unknown) => setRecoveryError(explain(e)))
               }}
             >
               {m.account.newRecovery}
             </button>
           </div>
+        )}
+        {recoveryError && (
+          <p role="alert" className="form-error">
+            {recoveryError}
+          </p>
         )}
 
         <div className="row" style={{ marginTop: 8 }}>

@@ -173,12 +173,20 @@ export async function addPasskey(ready: () => Promise<boolean>): Promise<boolean
     if (!(await ready())) return false
   }
   const response = await startRegistration({ optionsJSON: begun.options })
-  await api('/api/passkeys/finish', { body: { challengeId: begun.challengeId, response } })
+  confirmed(await api('/api/passkeys/finish', { body: { challengeId: begun.challengeId, response } }))
   return true
 }
 
+/** `renew-unknown`: no usable answer came back, so the old key may be gone without the new one being seen. */
 export async function renewRecoveryKey(): Promise<string> {
-  return (await api<{ recoveryKey: string }>('/api/me/recovery-key', { body: { proof: await proveItsMe() } })).recoveryKey
+  const proof = await proveItsMe()
+  try {
+    const { recoveryKey } = await api<{ recoveryKey?: string }>('/api/me/recovery-key', { body: { proof } })
+    if (recoveryKey) return recoveryKey
+  } catch (e) {
+    if (!(e instanceof ApiError && (e.code === 'offline' || e.status >= 500))) throw e
+  }
+  throw new ApiError(0, 'renew-unknown')
 }
 
 export { db }
