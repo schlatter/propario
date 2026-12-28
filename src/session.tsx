@@ -145,7 +145,7 @@ export async function signInWithPasskey(): Promise<void> {
 /** The recovery key in an answer, or null when it holds none, such as a page a proxy sends in its place. */
 function recoveryKeyIn(answer: { recoveryKey?: unknown } | null): string | null {
   const key = answer?.recoveryKey
-  return typeof key === 'string' && /^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/.test(key) ? key : null
+  return typeof key === 'string' && /^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){3}$/.test(key) ? key : null
 }
 
 /** The new recovery key; null when signed in, but the answer with the key got lost on its way. */
@@ -158,8 +158,8 @@ export async function signInWithRecoveryKey(key: string): Promise<string | null>
     failed = e
   }
   // Each key works once: when this answer or the one before got lost, only the session tells.
-  const session = await api<{ user?: SessionUser | null } | null>('/api/session').catch(() => null)
-  if (session?.user) return null
+  const session = await api<{ recovered?: boolean } | null>('/api/session').catch(() => null)
+  if (session?.recovered === true) return null
   throw failed
 }
 

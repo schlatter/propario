@@ -229,11 +229,6 @@ export function markRecovered(token: string, now = Date.now()): void {
 
 export const isRecovered = (token: string, now = Date.now()): boolean => (recovered.get(hashToken(token)) ?? 0) > now
 
-/** Uses it up: true once, for the first passkey that is really made. */
-function useRecovered(token: string): boolean {
-  return isRecovered(token) && recovered.delete(hashToken(token))
-}
-
 /** Another passkey for a signed-in account (a second device, or after using the recovery key). */
 export async function beginAddPasskey(
   db: DB,
@@ -279,7 +274,7 @@ export async function finishAddPasskey(
   const { credential } = verification.registrationInfo
   // Nothing waits from here on, so of two finished at the same moment only one uses up the exception.
   if (!stillSignedIn(db, user, token) || getPasskey(db, credential.id)) return false
-  if (pending.begun.recovered && !useRecovered(token)) return false
+  if (pending.begun.recovered && !isRecovered(token)) return false
   insertPasskey(db, {
     id: credential.id,
     userId: user.id,
@@ -287,5 +282,6 @@ export async function finishAddPasskey(
     counter: credential.counter,
     transports: credential.transports ?? [],
   })
+  recovered.delete(hashToken(token)) // used up only now, by the first passkey that is really made
   return true
 }

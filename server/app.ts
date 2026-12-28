@@ -182,6 +182,8 @@ export function createApp(db: DB, config: Config, version: string | null = null)
         200,
         {
           user: user ? { ...user, settings: users.getSettings(db, user.id) } : null,
+          // Tells a sign-in with the recovery key from any other when its answer got lost (src/session.tsx).
+          recovered: !!user && webauthn.isRecovered(token!),
           setupNeeded: setupToken !== null,
           imageFetch: config.imageFetch,
           version,

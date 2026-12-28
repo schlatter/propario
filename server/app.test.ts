@@ -635,6 +635,8 @@ describe('a new passkey or recovery key', () => {
     const back = (await post('/api/auth/recover', { key: ada.recoveryKey })).headers.get('set-cookie')!.split(';')[0]
     expect(await refused('/api/me/recovery-key', back, undefined)).toEqual([403, 'confirm-needed'])
     expect(await refused('/api/passkeys/begin', ada.cookie, undefined)).toEqual([403, 'confirm-needed'])
+    const recovered = async (cookie: string) => ((await (await api('/api/session', { headers: { cookie } })).json()) as { recovered: boolean }).recovered
+    expect([await recovered(back), await recovered(ada.cookie), await recovered('')]).toEqual([true, false, false])
     const [first, second, third] = [
       await asked('/api/passkeys/begin', back),
       await asked('/api/passkeys/begin', back),
