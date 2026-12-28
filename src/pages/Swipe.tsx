@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { setVote } from '../db/repo'
 import type { Product, Vote } from '../db/types'
@@ -6,7 +6,6 @@ import { cardFacts, displayName, formatValue } from '../domain/display'
 import { safeHref, hostOf } from '../domain/values'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
-import { isPicture, productImage } from '../images'
 import { meaning } from '../domain/page-import'
 import { Gallery } from './project/Gallery'
 import { FavoriteToggle } from './project/Verdict'
@@ -16,6 +15,7 @@ import { Glyph } from '../ui/Glyph'
 import { CheckStrip, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
+import { usePictures } from '../ui/pictures'
 
 /** Distance in px after which letting go counts as a vote. */
 const THRESHOLD = 110
@@ -29,6 +29,7 @@ export function SwipePage() {
   const { id } = useParams()
   const data = useProjectData(id)
   const { m } = useI18n()
+  const me = useMe()
   if (data === undefined) return <main aria-busy="true" />
   if (data === null)
     return (
@@ -38,12 +39,42 @@ export function SwipePage() {
         </div>
       </main>
     )
-  return <Deck data={data} />
+  return (
+    <Deck
+      data={data}
+      meId={me.id}
+      vote={(p, v) => setVote(p, me.id, v)}
+      top={
+        <Link to={`/p/${data.project.id}`} className="crumb">
+          <Glyph name="chevronLeft" /> {data.project.name}
+        </Link>
+      }
+      tools={(p) => <FavoriteToggle product={p} inDetails />}
+      after={() => <Done data={data} />}
+    />
+  )
 }
 
-function Deck({ data }: { data: ProjectData }) {
+/** The cards, for whoever judges: members (above) and guests (src/pages/Guest.tsx). */
+export function Deck({
+  data,
+  meId,
+  vote: save,
+  top,
+  tools,
+  after,
+}: {
+  data: ProjectData
+  meId: string
+  /** Saves a verdict, null takes it back; the card returns when it fails. */
+  vote: (p: Product, vote: Vote | null) => Promise<void>
+  top: ReactNode
+  /** On the picture, beside the button for all pictures. */
+  tools?: (p: Product) => ReactNode
+  /** Shown once all are judged; `takeBack` brings a card back. */
+  after: (takeBack: (p: Product) => void) => ReactNode
+}) {
   const { m } = useI18n()
-  const me = useMe()
   const { project, products } = data
   const [skipped, setSkipped] = useState<string[]>([])
   // Products voted in this visit, in order (for undo, and so a card never reappears while saving).
@@ -53,10 +84,11 @@ function Deck({ data }: { data: ProjectData }) {
   // Excluded products are already decided; the rest in table order, skipped ones last.
   const open = products.filter((p) => p.candidate !== 'excluded')
   const pending = useMemo(() => {
-    const todo = open.filter((p) => !p.votes?.[me.id] && !done.includes(p.id))
+    const todo = open.filter((p) => !p.votes?.[meId] && !done.includes(p.id))
     return [...todo.filter((p) => !skipped.includes(p.id)), ...todo.filter((p) => skipped.includes(p.id))]
-  }, [open, me.id, skipped, done])
+  }, [open, meId, skipped, done])
   const current = pending[0]
+  usePictures(pending[1]) // the next card's come along, so it does not start empty
   const voted = open.length - pending.length
 
   const decide = async (vote: Vote) => {
@@ -69,17 +101,19 @@ function Deck({ data }: { data: ProjectData }) {
     setDone((d) => [...d, id])
     setSkipped((s) => s.filter((x) => x !== id))
     setLeaving(null)
-    setVote(current, me.id, vote).catch((e: unknown) => {
+    save(current, vote).catch((e: unknown) => {
       setDone((d) => d.filter((x) => x !== id))
       throw e
     })
   }
   const skip = () => current && setSkipped((s) => [...s.filter((x) => x !== current.id), current.id])
+  const takeBack = (p: Product) => {
+    setDone((d) => d.filter((x) => x !== p.id))
+    return save(p, null)
+  }
   const undo = async () => {
     const last = products.find((p) => p.id === done[done.length - 1])
-    if (!last) return
-    setDone((d) => d.slice(0, -1))
-    await setVote(last, me.id, null)
+    if (last) await takeBack(last)
   }
 
   useEffect(() => {
@@ -100,9 +134,7 @@ function Deck({ data }: { data: ProjectData }) {
 
   return (
     <main className="swipe-page">
-      <Link to={`/p/${project.id}`} className="crumb">
-        <Glyph name="chevronLeft" /> {project.name}
-      </Link>
+      {top}
       {/* One line: the question and how far along – the card gets the screen. Others' verdicts stay
           out of sight here, so each judges for themselves. */}
       <div className="swipe-head">
@@ -117,7 +149,7 @@ function Deck({ data }: { data: ProjectData }) {
 
       {current ? (
         <>
-          <Card key={current.id} product={current} data={data} leaving={leaving} onVote={decide} />
+          <Card key={current.id} product={current} data={data} leaving={leaving} onVote={decide} tools={tools?.(current)} />
           <div className="swipe-actions">
             <button
               type="button"
@@ -166,7 +198,7 @@ function Deck({ data }: { data: ProjectData }) {
           </p>
         </>
       ) : (
-        <Done data={data} />
+        after((p) => void takeBack(p))
       )}
     </main>
   )
@@ -178,12 +210,24 @@ function cheer(m: Messages, voted: number, total: number) {
   return total > 5 && voted === Math.ceil(total / 2) ? m.swipe.half : ''
 }
 
-function Card({ product: p, data, leaving, onVote }: { product: Product; data: ProjectData; leaving: Vote | null; onVote: (v: Vote) => void }) {
+function Card({
+  product: p,
+  data,
+  leaving,
+  onVote,
+  tools,
+}: {
+  product: Product
+  data: ProjectData
+  leaving: Vote | null
+  onVote: (v: Vote) => void
+  tools?: ReactNode
+}) {
   const { m, fmt } = useI18n()
   const [dx, setDx] = useState(0)
   const start = useRef<{ x: number; id: number; onPicture: boolean } | null>(null)
   const [gallery, setGallery] = useState(false)
-  const pictures = [productImage(p), ...(p.images ?? []).filter(isPicture)].filter((x): x is string => !!x)
+  const pictures = usePictures(p)
   const href = safeHref(p.url)
   // Width × height × depth on one line, like in the details; then a few other fields.
   const dims = DIMS.map((d) => ({ d, prop: data.properties.find((prop) => meaning(prop.name) === d) }))
@@ -245,7 +289,7 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
           <img src={pictures[0]} alt="" draggable={false} />
         )}
         <span className="swipe-media-tools">
-          <FavoriteToggle product={p} inDetails />
+          {tools}
           {pictures.length > 0 && (
             <button type="button" className="btn sm swipe-zoom" onClick={() => setGallery(true)} aria-label={m.image.openGallery(pictures.length)}>
               <Glyph name="image" /> {pictures.length > 1 ? pictures.length : ''}
@@ -300,7 +344,9 @@ function Card({ product: p, data, leaving, onVote }: { product: Product; data: P
           </dl>
         )}
       </div>
-      {pictures.length > 0 && <Gallery pictures={pictures} name={displayName(p, m)} start={0} open={gallery} onClose={() => setGallery(false)} />}
+      {pictures.length > 0 && (
+        <Gallery pictures={pictures.filter((x) => x !== undefined)} name={displayName(p, m)} start={0} open={gallery} onClose={() => setGallery(false)} />
+      )}
     </article>
   )
 }

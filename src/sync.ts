@@ -19,6 +19,11 @@ import { debugLog } from './debug'
 
 export type Role = 'owner' | 'editor' | 'viewer'
 
+export interface Guest {
+  id: string
+  name: string
+}
+
 export interface SyncResult {
   /** The server's build, e.g. 0.2.0+4d837a1 (null in development). */
   version?: string | null
@@ -27,6 +32,8 @@ export interface SyncResult {
   projects: { id: string; role: Role }[]
   records: { kind: Kind; data: AnyRecord }[]
   deleted: { kind: Kind; id: string; projectId: string }[]
+  /** Everyone asked as a guest in these comparisons (server/guests.ts); absent in the demo. */
+  guests?: Guest[]
 }
 
 /** How changes reach the server; tests replace it with an in-process one. */
@@ -95,9 +102,27 @@ export function onSaving(fn: (n: number) => void): () => void {
   fn(saving)
   return () => void savingListeners.delete(fn)
 }
-const setSaving = (delta: number) => {
+/** Counts changes on their way; a guest's, saved in src/pages/Guest.tsx, too. */
+export const setSaving = (delta: number) => {
   saving += delta
   for (const fn of savingListeners) fn(saving)
+}
+
+// ---------- guests' names ----------
+
+/** Who was asked as a guest, from the last sync: kept while the page is open, never stored. */
+let guests: Guest[] = []
+const guestListeners = new Set<() => void>()
+export const guestsNow = () => guests
+export function onGuests(fn: () => void): () => void {
+  guestListeners.add(fn)
+  return () => void guestListeners.delete(fn)
+}
+function setGuests(next: Guest[]) {
+  // The same list keeps its identity: every verdict on screen is drawn again for a new one.
+  if (JSON.stringify(next) === JSON.stringify(guests)) return
+  guests = next
+  for (const fn of guestListeners) fn()
 }
 
 type Snapshot = { kind: Kind; id: string; record: AnyRecord | undefined }[]
@@ -242,6 +267,7 @@ async function doPull() {
     await database.meta.put({ key: 'seq', value: r.seq })
     if (r.version) await database.meta.put({ key: 'serverVersion', value: r.version })
   })
+  setGuests(r.guests ?? [])
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -265,6 +291,7 @@ export function startSync(intervalMs = 8000): () => void {
   return () => {
     stopped = true
     clearTimeout(timer)
+    setGuests([]) // signed out: the next person may not know them
     window.removeEventListener('focus', onFocus)
     document.removeEventListener('visibilitychange', onFocus)
   }

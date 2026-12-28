@@ -74,6 +74,8 @@ export function renameUser(db: DB, id: string, name: string): void {
  */
 export function deleteUser(db: DB, id: string): void {
   tx(db, () => {
+    // Only an account: an administrator must not take a guest's verdicts out of others' comparisons.
+    if (!getUser(db, id)) return
     forgetPerson(db, id)
     db.prepare('DELETE FROM users WHERE id = ?').run(id)
   })
@@ -313,4 +315,6 @@ export function purgeExpired(db: DB, now = Date.now()): void {
   db.prepare('DELETE FROM sessions WHERE seen_at < ? OR created_at < ?').run(now - SESSION_IDLE_MS, now - SESSION_MAX_MS)
   db.prepare('DELETE FROM challenges WHERE expires_at < ?').run(now)
   db.prepare('DELETE FROM invites WHERE expires_at < ? OR used_at IS NOT NULL').run(now)
+  // A guest's link ends, their verdicts stay until the owner removes them (server/guests.ts).
+  db.prepare('UPDATE guests SET hash = NULL WHERE expires_at <= ? AND hash IS NOT NULL').run(now)
 }

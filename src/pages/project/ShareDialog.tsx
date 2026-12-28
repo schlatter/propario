@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { useI18n } from '../../i18n'
 import { useMe } from '../../session'
@@ -7,6 +7,7 @@ import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { Field } from '../../ui/inputs'
 import { InviteLink } from '../../ui/InviteLink'
+import { GuestLinks, ShareWay } from './GuestLinks'
 
 type Access = 'none' | 'viewer' | 'editor'
 
@@ -27,6 +28,11 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
       setAccess(Object.fromEntries(members.filter((x) => x.role !== 'owner').map((x) => [x.userId, x.role as Access])))
     })
   }, [open, projectId, me.id])
+  // The browser would focus the first button, the title's ⓘ, whose text then covers the dialog.
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (open) title.current?.focus()
+  }, [open])
 
   const change = async (userId: string, value: Access) => {
     await api(`/api/projects/${projectId}/members`, { method: 'PUT', body: { userId, role: value === 'none' ? null : value } })
@@ -37,7 +43,9 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
     <Modal open={open} onClose={onClose} labelledBy="share-title">
       <div className="dialog">
         <div className="title-row">
-          <h2 id="share-title">{m.share.title}</h2>
+          <h2 id="share-title" ref={title} tabIndex={-1}>
+            {m.share.title}
+          </h2>
           {/* What each role may: a viewer judges for themselves, an editor changes the contents too. */}
           <InfoTip text={m.share.rolesHint} />
         </div>
@@ -60,6 +68,7 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
             ))}
           </ul>
         )}
+        {open && <GuestLinks projectId={projectId} />}
         {/* New accounts are the instance's matter: only who looks after it can invite. */}
         {me.isAdmin && open && <InviteSomeone projectId={projectId} />}
         <div className="dialog-actions">
@@ -96,11 +105,8 @@ function InviteSomeone({ projectId }: { projectId: string }) {
   }, [load])
 
   return (
-    <section className="stack share-invite" aria-labelledby="invite-title">
-      <div className="title-row">
-        <h3 id="invite-title">{m.share.inviteTitle}</h3>
-        <InfoTip text={m.share.inviteHint} />
-      </div>
+    <ShareWay title={m.share.inviteTitle} text={m.share.inviteText}>
+      <p className="small">{m.share.inviteOnce}</p>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -159,6 +165,6 @@ function InviteSomeone({ projectId }: { projectId: string }) {
           </ul>
         </>
       )}
-    </section>
+    </ShareWay>
   )
 }

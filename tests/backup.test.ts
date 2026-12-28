@@ -19,7 +19,7 @@ import {
   updateProject,
 } from '../src/db/repo'
 import { inlineImages, rehostImages, unreadPictures } from '../src/images'
-import { newId } from '../src/shared/ids'
+import { newGuestId, newId } from '../src/shared/ids'
 import { useTransport, type SyncResult } from '../src/sync'
 import { applyChanges, setMember, sync } from '../server/store.ts'
 import { testServer } from './helpers/server'
@@ -146,6 +146,22 @@ describe('backup', () => {
     expect(b!.project.rankings).toEqual({
       [who]: { seeds: [copy, gone], results: [[copy, gone]], past: [{ until: '2026-12-05', seeds: [copy], results: [], out: [copy] }] },
     })
+  })
+
+  it('takes no guest along, into a copy or a file', async () => {
+    const { project, product } = await seed()
+    const [ada, guest] = [newId(), newGuestId()]
+    const other = await addProduct(project.id, { model: 'Other' })
+    const duel = { seeds: [product.id, other.id], results: [[product.id, other.id]] as [string, string][] }
+    await db.projects.update(project.id, { rankings: { [ada]: duel, [guest]: duel } })
+    await db.products.update(product.id, { votes: { [ada]: 'like', [guest]: 'dislike' } })
+    const copy = (await loadBundle((await duplicateProject(project.id, 'Copy'))!))!
+    expect(copy.products[0].votes).toEqual({ [ada]: 'like' })
+    expect(Object.keys(copy.project.rankings!)).toEqual([ada])
+    for (const file of [await exportAll(), await exportProject(project.id)]) {
+      expect(JSON.stringify(file)).toContain(ada)
+      expect(JSON.stringify(file)).not.toContain(guest)
+    }
   })
 
   it('starts a new comparison like an old one: its fields, requirements and budget, none of its products or decisions', async () => {

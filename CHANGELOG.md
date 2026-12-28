@@ -6,6 +6,9 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Ask somebody for an opinion, without an account.** In _Share comparison_, enter a name and send the
+  guest link. They swipe on any device, and duel as soon as two products are in the running; both show in
+  the comparison as _Grace (guest)_. The link works for 14 days, and you can replace or remove it any time.
 - **Fixed: the ⓘ in the Fields table header shows its text again,** below the header, on a phone
   and on the desktop.
 - **Fixed: a shop page with several products no longer gives one's name with another's price.**

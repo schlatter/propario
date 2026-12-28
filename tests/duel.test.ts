@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { aliveIds, begin, decide, joint, KEPT, path, places, restart, startOrder, tournament, undo } from '../src/domain/duel'
+import { aliveIds, begin, decide, joint, KEPT, lineUp, path, places, restart, startOrder, tournament, undo } from '../src/domain/duel'
 import { makeProduct } from '../src/db/factories'
 import type { Ranking } from '../src/db/types'
+import { newGuestId, newId } from '../src/shared/ids'
 
 const letters = (n: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i))
 
@@ -150,5 +151,28 @@ describe('duels as a knockout tournament', () => {
       [b.id, 1],
       [a.id, 2],
     ])
+  })
+})
+
+describe('the line-up with guests', () => {
+  it('stays as it is whatever a guest says, and does not tell stars from thumbs by its order', () => {
+    const [ada, grace, guest] = [newId(), newId(), newGuestId()]
+    const all = { [ada]: 'like', [grace]: 'like' } as const
+    const products = [
+      makeProduct('p', { votes: all }),
+      makeProduct('p', { favorites: { [ada]: true }, votes: { [ada]: 'neutral' } }),
+      makeProduct('p', { votes: { [ada]: 'like' } }),
+    ]
+    const ids = (list: typeof products) => lineUp(list).map((p) => p.id)
+    const before = ids(products)
+    expect(before).toEqual([products[0].id, products[1].id])
+    expect(startOrder(products, ada)).toEqual([products[1].id, products[0].id])
+    for (const vote of ['like', 'neutral', 'dislike'] as const) {
+      const judged = products.map((p, i) => (i === 1 ? p : { ...p, votes: { ...p.votes, [guest]: vote } }))
+      expect(ids(judged)).toEqual(before)
+      expect(startOrder(judged, ada)).toEqual(startOrder(products, ada))
+    }
+    // A guest alone brings nothing into the duels.
+    expect(lineUp([makeProduct('p', { votes: { [guest]: 'like' } })])).toEqual([])
   })
 })

@@ -11,9 +11,15 @@ export function readTheme(): Theme {
   return 'system'
 }
 
-export function applyTheme(t: Theme) {
+/** Shows a theme without keeping it: opening the app stores nothing. */
+export function showTheme(t: Theme) {
   if (t === 'system') document.documentElement.removeAttribute('data-theme')
   else document.documentElement.setAttribute('data-theme', t)
+}
+
+/** Shows a theme and keeps the choice for this browser. */
+export function applyTheme(t: Theme) {
+  showTheme(t)
   try {
     localStorage.setItem(KEY, t)
   } catch {

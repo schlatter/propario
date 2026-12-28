@@ -18,6 +18,8 @@ import { HomePage } from './pages/Home'
 import { ProjectPage } from './pages/Project'
 import { ComparePage } from './pages/Compare'
 import { SwipePage } from './pages/Swipe'
+import { GuestPage } from './pages/Guest'
+import { isGuestPage } from './guest'
 import { BackupPage } from './pages/Backup'
 import { SharePage } from './pages/Share'
 import { SettingsPage } from './pages/Settings'
@@ -36,11 +38,20 @@ export function App() {
     <I18nProvider>
       <ToastProvider>
         <ConfirmProvider>
-          <SessionProvider>
+          {isGuestPage() ? (
+            // Before any session starts: a guest's link has nothing to do with who is signed in here.
             <Router>
-              <Gate />
+              <SaveErrors />
+              <Saving />
+              <GuestPage />
             </Router>
-          </SessionProvider>
+          ) : (
+            <SessionProvider>
+              <Router>
+                <Gate />
+              </Router>
+            </SessionProvider>
+          )}
         </ConfirmProvider>
       </ToastProvider>
     </I18nProvider>

@@ -2,7 +2,7 @@
  * Schema migrations, applied in order. Append new ones; never edit a released migration.
  *
  * Record contents (`records.data`, `images.data`, `users.settings`, `users.ai`) are encrypted at rest when
- * DATA_KEY is set (see crypto.ts). In clear stay ids, the owning project, a change counter, roles, times,
+ * DATA_KEY is set (see crypto.ts), and so are guests' names (`guests.name`). In clear stay ids, the owning project, a change counter, roles, times,
  * picture types, passkeys' public parts, and what people see before they sign in or as an
  * administrator: display names and the notes on invitations.
  */
@@ -94,4 +94,15 @@ export const migrations: string[] = [
   // An invitation may take a comparison along; deleting the comparison takes the invitation.
   `ALTER TABLE invites ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE CASCADE;
   ALTER TABLE invites ADD COLUMN role TEXT CHECK (role IN ('viewer', 'editor'));`,
+  // Guests (server/guests.ts): one person asked about one comparison, without an account. The name is
+  // sealed; hash: the link's token, null once the link has ended.
+  `CREATE TABLE guests (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    hash TEXT UNIQUE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX guests_project ON guests(project_id);`,
 ]

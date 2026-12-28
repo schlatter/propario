@@ -34,13 +34,17 @@
 /src/diagnostics.ts @schlatter
 /src/domain/ai-export.ts @schlatter
 /src/domain/csv.ts @schlatter
+/src/domain/duel.ts @schlatter
 /src/domain/shared-page.ts @schlatter
 /src/domain/values.ts @schlatter
+/src/domain/verdict.ts @schlatter
 /src/export/ @schlatter
+/src/guest.ts @schlatter
 /src/images.ts @schlatter
 /src/import/excel.ts @schlatter
 /src/import/read-file.ts @schlatter
 /src/page-reader.js @schlatter
+/src/pages/Guest.tsx @schlatter
 /src/service-worker.js @schlatter
 /src/session.tsx @schlatter
 /src/shared/ @schlatter
@@ -49,6 +53,9 @@
 # The tests that guard all this
 /e2e/global-setup.ts @schlatter
 /tests/ai-export.test.ts @schlatter
+/tests/backup.test.ts @schlatter
+/tests/guest.test.ts @schlatter
+/tests/guest-page.test.ts @schlatter
 /tests/helpers/ @schlatter
 /tests/issue-check.test.ts @schlatter
 /tests/product-image.test.ts @schlatter

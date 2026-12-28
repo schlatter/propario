@@ -7,7 +7,7 @@ import { isTournament } from '../domain/duel'
 import { db, newId, nowIso, type AppDB } from './db'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from './factories'
 import type { Condition, Offer, Priority, Product, Project, PropertyDef, Requirement, Review, Vote } from './types'
-import { sanitize, type Change } from '../shared/records.ts'
+import { sanitize, withoutGuests, type Change } from '../shared/records.ts'
 import { commit, pull, rolesOf, setLocalRole } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
@@ -78,6 +78,8 @@ export function onlyProducts(b: ProjectBundle, ids: ReadonlySet<string>): Projec
  * (property values, conditions, manual checks, decision).
  */
 export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {}): ProjectBundle {
+  // Nobody asked a guest about the copy (server/guests.ts); the server would not take their entries either.
+  b = { ...b, project: withoutGuests(b.project), products: b.products.map(withoutGuests) }
   const now = nowIso()
   const projectId = newId()
   const propMap = new Map(b.properties.map((p) => [p.id, newId()]))

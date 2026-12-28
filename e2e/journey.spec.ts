@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { deflateSync } from 'node:zlib'
 import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
+import { makeProduct, makeProject, makeProperty } from '../src/db/factories.ts'
 
 /**
  * One story, told in order, through the real UI with real WebAuthn ceremonies (Chromium's
@@ -1998,6 +1999,7 @@ test('Ada invites Hedy from the comparison, who joins and has it right away', as
   await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
   await page.getByRole('button', { name: 'Share comparison' }).click()
   const dialog = page.getByRole('dialog', { name: 'Share comparison' })
+  await dialog.getByText('Invite someone to join').click()
   await dialog.getByLabel('For whom (optional)').fill('Hedy')
   await dialog.getByRole('button', { name: 'Create invitation' }).click()
   const link = (await dialog.locator('.recovery-key.small-key').textContent())!.trim()
@@ -2015,6 +2017,151 @@ test('Ada invites Hedy from the comparison, who joins and has it right away', as
   await expect(hedy).toHaveURL(/\/p\//)
   await expect(hedy.getByText('View only')).toBeVisible()
   await context.close()
+})
+
+test('Ada asks Joan, who swipes and duels on her phone without an account, and both show in the comparison', async ({ browser }) => {
+  const { page } = ada
+  const headers = { origin: new URL(page.url()).origin }
+  const me = ((await (await page.request.get('/api/session')).json()) as { user: { id: string } }).user.id
+  const project = makeProject({ name: 'Reading chair', notes: 'Our secret notes' })
+  const width = makeProperty(project.id, { name: 'Width', type: 'number', unit: 'cm' })
+  const send = async (changes: object[]) => expect((await page.request.post('/api/changes', { headers, data: { changes } })).ok()).toBe(true)
+  await send([
+    { op: 'create', kind: 'projects', record: project },
+    { op: 'create', kind: 'properties', record: width },
+  ])
+  const upload = await page.request.post(`/api/images?project=${project.id}`, { headers: { ...headers, 'content-type': 'image/png' }, data: png(60, 40) })
+  const image = ((await upload.json()) as { path: string }).path
+  const [alba, brisa, cosy] = ['Alba', 'Brisa', 'Cosy'].map((model, order) =>
+    makeProduct(project.id, {
+      model,
+      order,
+      price: 100 + order,
+      image: order ? '' : image,
+      values: { [width.id]: 70 + order },
+      votes: order < 1 ? { [me]: 'like' } : {},
+    }),
+  )
+  await send([alba, brisa, cosy].map((record) => ({ op: 'create', kind: 'products', record })))
+
+  // The owner's side: a name, a link, and what a guest sees said beside it.
+  await page.goto(`/p/${project.id}`)
+  await page.getByRole('button', { name: 'Share comparison' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share comparison' })
+  await expect(dialog.locator('.tip-text').first()).toBeHidden()
+  await dialog.getByText('Ask for an opinion').click()
+  await dialog.getByLabel('Their name').fill('Joan')
+  await dialog.getByRole('button', { name: 'Create guest link' }).click()
+  const box = dialog.locator('.recovery-key.small-key')
+  const link = (await box.textContent())!.trim()
+  await accessible(page, 'share dialog with a guest')
+
+  // Joan's side: only what docs/self-hosting.md says to open is asked for.
+  const context = await browser.newContext()
+  const joan = await context.newPage()
+  const open = /^\/(guest|api\/guest(\/.*)?|assets\/.*|favicon\.svg)$/
+  const outside: string[] = []
+  context.on('request', (r) => {
+    const { protocol, pathname } = new URL(r.url())
+    if (protocol.startsWith('http') && !open.test(pathname)) outside.push(pathname)
+  })
+  await joan.goto(link)
+  await expect(joan.getByRole('heading', { name: 'Hello Joan' })).toBeVisible()
+  await expect(joan.getByText('Everyone in this comparison sees your verdicts and duels, as Joan (guest).')).toBeVisible()
+  await accessible(joan, 'guest welcome')
+  await joan.getByRole('button', { name: 'Start' }).click()
+  await expect(joan.locator('.swipe-media img')).toHaveAttribute('src', /^blob:/)
+  await expect(joan.getByRole('button', { name: 'Favourite' })).toHaveCount(0)
+  await accessible(joan, 'guest card')
+  // What the ⓘ says stands on the screen, not above it.
+  await joan.locator('.guest-top .info-tip').click()
+  await expect(joan.locator('.guest-top .tip-text')).toBeInViewport({ ratio: 1 })
+  await joan.keyboard.press('Escape')
+
+  // A verdict that cannot be saved comes back, and the page says so.
+  await joan.route('**/api/guest', (route) => (route.request().method() === 'PUT' ? route.abort() : route.continue()))
+  await joan.getByRole('button', { name: 'I like it' }).click()
+  await expect(joan.getByText('the change was not saved')).toBeVisible()
+  await expect(joan.locator('.swipe-count')).toHaveText(/^0\/3/)
+  await expect(joan.locator('.swipe-card')).toHaveAttribute('aria-label', 'Alba')
+  await joan.unroute('**/api/guest')
+  for (const [verdict, count] of [
+    ['I don’t like it', /^1\/3/],
+    ['I like it', /2\/3/],
+  ] as const) {
+    await joan.getByRole('button', { name: verdict, exact: true }).click()
+    await expect(joan.locator('.swipe-count')).toHaveText(count)
+  }
+  await joan.getByRole('button', { name: 'I like it', exact: true }).click()
+
+  // One product is in the running: she is told to come back. Taken back, a card is there again.
+  await expect(joan.getByText('Come back with this link until')).toBeVisible()
+  await joan.getByRole('button', { name: 'Undo: Cosy' }).click()
+  await expect(joan.locator('.swipe-card')).toHaveAttribute('aria-label', 'Cosy')
+  await joan.getByRole('button', { name: 'Neutral' }).click()
+  await expect(joan.getByText('Come back with this link until')).toBeVisible()
+  await accessible(joan, 'guest done, no duel yet')
+
+  // Ada stars another; back with the same link, the duel is there.
+  await send([{ op: 'patch', kind: 'products', id: cosy.id, projectId: project.id, patch: { favorites: { [me]: true } } }])
+  await joan.reload()
+  await joan.getByRole('button', { name: 'On to duels' }).click()
+  await expect(joan.getByText('Final · Duel 1 of 1')).toBeVisible()
+  await expect(joan.locator('.duel-choices .duel-name')).toHaveText(['Alba', 'Cosy'])
+  await accessible(joan, 'guest duel')
+  await joan.locator('.duel-choices .btn').last().click()
+  await expect(joan.getByText('Thank you, that was all!')).toBeVisible()
+  await accessible(joan, 'guest result')
+  const text = await joan.locator('body').innerText()
+  for (const hidden of ['secret', 'Ada', 'Joint ranking']) expect(text).not.toContain(hidden)
+  expect(outside).toEqual([])
+  // Her browser keeps nothing of it.
+  const kept = await joan.evaluate(async () => [
+    localStorage.length,
+    sessionStorage.length,
+    (await indexedDB.databases()).length,
+    (await caches.keys()).length,
+    (await navigator.serviceWorker.getRegistrations()).length,
+  ])
+  expect(kept).toEqual([0, 0, 0, 0, 0])
+  expect(await context.cookies()).toEqual([])
+
+  // Both show in the comparison under her name.
+  await page.goto(`/p/${project.id}`)
+  await expect(page.getByRole('button', { name: /Joan \(guest\): I don’t like it/ }).first()).toBeVisible()
+  await page.goto(`/p/${project.id}/compare?mode=duel`)
+  await expect(page.getByRole('heading', { name: 'Result · Joan (guest)' })).toBeVisible()
+
+  // A new link stops the old one, also in a page that is still open; the verdicts stay.
+  await page.goto(`/p/${project.id}`)
+  await page.getByRole('button', { name: 'Share comparison' }).click()
+  await dialog.getByText('Ask for an opinion (1)').click()
+  await dialog.getByLabel('Their name').fill('joan')
+  await expect(dialog.getByRole('button', { name: 'Create guest link' })).toBeDisabled()
+  await expect(dialog.getByText('Joan already has a link.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'New link: Joan' }).click()
+  await page.getByRole('dialog', { name: 'New link for Joan?' }).getByRole('button', { name: 'New link' }).click()
+  await expect(box).toBeVisible()
+  const next = (await box.textContent())!.trim()
+  expect(next).not.toBe(link)
+  await joan.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(joan.getByRole('heading', { name: 'This link does not work' })).toBeVisible()
+  await accessible(joan, 'guest link ended')
+  // The new one opened in the same tab: only what stands after the # changes.
+  await joan.goto(next)
+  await expect(joan.getByText('Your duels are done too. Thank you!')).toBeVisible()
+
+  // Removed, nothing of hers is left.
+  await dialog.getByRole('button', { name: 'Remove: Joan' }).click()
+  await page.getByRole('dialog', { name: 'Remove Joan?' }).getByRole('button', { name: 'Remove' }).click()
+  await expect(dialog.getByRole('button', { name: 'Remove: Joan' })).toHaveCount(0)
+  await expect(box).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.getByRole('button', { name: /guest/ })).toHaveCount(0)
+  await joan.reload()
+  await expect(joan.getByRole('heading', { name: 'This link does not work' })).toBeVisible()
+  await context.close()
+  await send([{ op: 'delete', kind: 'projects', id: project.id, projectId: project.id }])
 })
 
 test('text typed while the server cannot be reached is not lost, in an open field or a closed one', async () => {

@@ -8,6 +8,7 @@ updates and getting someone back in.
 - [Start](#start)
 - [Your address and HTTPS](#your-address-and-https)
 - [The first account and invitations](#the-first-account-and-invitations)
+- [Guests from outside](#guests-from-outside)
 - [Configuration](#configuration)
 - [Backups](#backups)
 - [Updates](#updates)
@@ -74,6 +75,51 @@ The setup link from `docker compose logs app` works once and creates the first a
 account looks after the instance: under _Settings → People on this instance_ it creates
 invitation links (each works once and expires after 14 days), sees open invitations and can
 remove accounts. Everyone else signs up through such a link with their own passkey.
+
+## Guests from outside
+
+Whoever owns a comparison can ask somebody without an account for their opinion, with a guest link
+(_Share comparison_). A guest needs to reach your instance. On one that is public, nothing is left to
+do. **On a private one you do not have to open anything;** guest links then only work inside your VPN.
+
+To let guests in and keep the rest private, open these paths to the internet and nothing else:
+
+| Path                         | For                                           |
+| ---------------------------- | --------------------------------------------- |
+| `/guest`                     | the page                                      |
+| `/api/guest`, `/api/guest/*` | the data; each request needs the link's token |
+| `/assets/*`, `/favicon.svg`  | the app's files, the same for everyone        |
+
+The hostname stays the one in `ORIGIN`: the server refuses to save anything that comes from another
+address. It has to resolve publicly, so its name is no longer private. With Caddy, for a VPN that
+uses `10.8.0.0/24`:
+
+```caddyfile
+propario.example.org {
+	@closed {
+		not remote_ip 10.8.0.0/24
+		not path /guest /api/guest /api/guest/* /assets/* /favicon.svg
+	}
+	respond @closed 404
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+Set `ADDRESS_HEADER`, so the limit on failed tries counts per visitor. Try it from a phone outside
+the VPN: a guest link opens, and your start page answers 404. The part of a link after the `#` is the
+key. It is never part of an address a server sees; the page sends it in the header `Propario-Guest`. Keep it out of your proxy's logs. Caddy writes request headers with an error even when it logs no
+requests, so this goes into its global options at the top of the Caddyfile, and the same `format` into
+the `log` of the site if you have one:
+
+```caddyfile
+{
+	log {
+		format filter {
+			request>headers>Propario-Guest delete
+		}
+	}
+}
+```
 
 ## Configuration
 

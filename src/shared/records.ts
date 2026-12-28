@@ -22,7 +22,7 @@ import {
   type PropertyDef,
   type Requirement,
 } from '../db/types.ts'
-import { UUID } from './ids.ts'
+import { isGuestId, UUID } from './ids.ts'
 import { SCALE_RANGE } from './review-scales.ts'
 
 export const KINDS = ['projects', 'products', 'properties', 'requirements'] as const
@@ -45,6 +45,17 @@ const DEEP = new Set(['values', 'checks', 'votes', 'favorites', 'rankings', 'vie
 
 /** Fields where each person writes only their own entry, keyed by account. */
 export const PERSONAL = ['votes', 'favorites', 'rankings'] as const
+
+/** The record without what guests said in it: a copy never takes that along (server/guests.ts). */
+export function withoutGuests<T extends object>(record: T): T {
+  const r = record as Record<string, unknown>
+  const better: Record<string, unknown> = {}
+  for (const key of PERSONAL) {
+    const entries = Object.entries((r[key] as object | undefined) ?? {})
+    if (entries.some(([id]) => isGuestId(id))) better[key] = Object.fromEntries(entries.filter(([id]) => !isGuestId(id)))
+  }
+  return Object.keys(better).length ? { ...record, ...better } : record
+}
 
 export function applyPatch<T extends object>(record: T, patch: Record<string, unknown>): T {
   const next = { ...record } as Record<string, unknown>

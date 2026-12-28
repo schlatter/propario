@@ -287,10 +287,36 @@ and choose for each person **Can view** or **Can edit**; **No access** takes it 
 looks, swipes and duels: their verdicts, stars and rankings are their own, and they count in the
 joint ranking. **Can edit** also changes products, requirements and the decision. Only people with an account on your instance can be chosen – the person
 who looks after the instance invites them under _Settings → People on this instance_. If that is
-you, you can do both at once: under **Invite someone new** in _Share comparison_, choose the
+you, you can do both at once: under **Invite someone to join** in _Share comparison_, choose the
 access and create a link. Whoever opens it first creates an account and has the comparison right
 away; the link works once, for 14 days, and can be revoked there until then. A
 comparison shared for viewing shows _View only_.
+
+**Which link for whom?** Both are in _Share comparison_:
+
+|         | **Ask for an opinion** (guest link)         | **Invite someone to join**             |
+| ------- | ------------------------------------------- | -------------------------------------- |
+| For     | a friend who should only say what they like | people you decide with again and again |
+| Needs   | nothing, the link is enough                 | an account with a passkey              |
+| May     | swipe and duel in this one comparison       | what you choose: view or edit          |
+| Made by | whoever owns the comparison                 | whoever looks after the instance       |
+| Works   | 14 days, however often it is opened         | once, within 14 days                   |
+
+**With a guest link,** open _Ask for an opinion_, enter the person's name, create the link and send it to them alone: whoever has
+it is that person. They swipe, and once two products are in the running (your favourites and what
+everyone with an account likes) they duel; until then the page asks them to come back later. Their
+verdicts and duel appear as _Grace (guest)_ and count in the joint ranking, but do not change which
+products are in the duels.
+
+Guests see the comparison's name and, of each product that is not excluded, its name, brand, price,
+pictures and all fields, also imported ones but none that holds links, and which products are in the duels. They do not see
+your goal, notes, comments, budget, requirements, offers, shop links, purchases, or who said what.
+If only you have judged so far, they can guess that the products in the duels are your choice.
+
+**New link** gives the same guest another 14 days and stops the old link; their verdicts stay.
+**Remove** deletes the name, the link, the verdicts and the duel. Copies and downloaded backups never
+contain what guests said. If your instance is only reachable in a VPN, guests are outside it: see
+[self-hosting](self-hosting.md#guests-from-outside).
 
 ## Importing tables and working with your AI
 

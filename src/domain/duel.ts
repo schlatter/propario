@@ -8,8 +8,9 @@
  * played. A tournament keeps its draw: a product excluded or deleted meanwhile gives its
  * opponent a walkover; one added later takes part after a new start.
  */
-import type { Product, Ranking } from '../db/types'
-import { isFavorite } from './verdict'
+import type { Product, Ranking } from '../db/types.ts'
+import { isGuestId } from '../shared/ids.ts'
+import { isFavorite } from './verdict.ts'
 
 /** Who stands on one side of a match: a product, nobody (bye), or not known yet. */
 export type Slot = string | null | undefined
@@ -162,15 +163,20 @@ export function joint(finished: Tournament[], fallback: string[]): Standing[] {
 /**
  * What goes into the duels – the narrow choice, so a decision comes fast: products someone
  * starred, and products everyone who gave verdicts in this comparison likes (with two people:
- * both). Nothing excluded. The same for everyone; one's own stars first, then the others',
- * then the liked ones, table order within.
+ * both). Nothing excluded. The same for everyone, in the order given, which does not tell why a
+ * product is in. A guest's verdicts change nothing here: one asked for their opinion must not push
+ * the others' products out, or find out by trying what they said (server/guests.ts).
  */
-export function startOrder(products: Product[], userId: string): string[] {
-  const voters = new Set(products.flatMap((p) => Object.keys(p.votes ?? {})))
+export function lineUp(products: Product[]): Product[] {
+  const voters = new Set(products.flatMap((p) => Object.keys(p.votes ?? {})).filter((id) => !isGuestId(id)))
   const likedByAll = (p: Product) => voters.size > 0 && [...voters].every((id) => p.votes?.[id] === 'like')
+  return products.filter((p) => p.candidate !== 'excluded' && (isFavorite(p) || likedByAll(p)))
+}
+
+/** The line-up as one person's draw seeds it: one's own stars first, then the others', then the liked ones. */
+export function startOrder(products: Product[], userId: string): string[] {
   const weight = (p: Product) => (isFavorite(p, userId) ? 0 : isFavorite(p) ? 1 : 2)
-  return products
-    .filter((p) => p.candidate !== 'excluded' && (isFavorite(p) || likedByAll(p)))
+  return lineUp(products)
     .map((p, i) => ({ id: p.id, w: weight(p), i }))
     .sort((a, b) => a.w - b.w || a.i - b.i)
     .map((x) => x.id)

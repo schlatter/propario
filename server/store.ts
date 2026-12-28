@@ -11,6 +11,7 @@ import {
   repair,
   sharedPart,
   tooLarge,
+  withoutGuests,
   type AnyRecord,
   type Change,
   type Kind,
@@ -101,7 +102,7 @@ export function keyProblem(db: DB, dataDir: string, production: boolean): string
   }
 }
 
-function nextSeq(db: DB): number {
+export function nextSeq(db: DB): number {
   return (db.prepare('UPDATE counter SET seq = seq + 1 WHERE id = 1 RETURNING seq').get() as { seq: number }).seq
 }
 
@@ -109,26 +110,34 @@ export function currentSeq(db: DB): number {
   return (db.prepare('SELECT seq FROM counter WHERE id = 1').get() as { seq: number }).seq
 }
 
-function readRecord<T = AnyRecord>(db: DB, kind: Kind, id: string): { projectId: string; record: T } | null {
+export function readRecord<T = AnyRecord>(db: DB, kind: Kind, id: string): { projectId: string; record: T } | null {
   const row = db.prepare('SELECT project_id, data FROM records WHERE kind = ? AND id = ?').get(kind, id) as { project_id: string; data: string } | undefined
   return row ? { projectId: row.project_id, record: JSON.parse(open(aad(kind, id), row.data)) as T } : null
 }
 
-function writeRecord(db: DB, kind: Kind, record: AnyRecord, projectId: string, seq: number): void {
+export function writeRecord(db: DB, kind: Kind, record: AnyRecord, projectId: string, seq: number): void {
   db.prepare(
     'INSERT INTO records (kind, id, project_id, seq, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT (kind, id) DO UPDATE SET seq = excluded.seq, data = excluded.data',
   ).run(kind, record.id, projectId, seq, seal(aad(kind, record.id), JSON.stringify(record)))
 }
 
+/** A comparison's records of one kind, complete also when an older version wrote them. */
+export function projectRecords<T extends object>(db: DB, kind: Kind, projectId: string): T[] {
+  const rows = db.prepare('SELECT id, data FROM records WHERE kind = ? AND project_id = ?').all(kind, projectId) as { id: string; data: string }[]
+  return rows.map((r) => repair(kind, JSON.parse(open(aad(kind, r.id), r.data)) as T))
+}
+
 /** A comparison's "last changed" moves with every change inside it. */
-function touchProject(db: DB, projectId: string, seq: number, at: string): void {
+export function touchProject(db: DB, projectId: string, seq: number, at: string): void {
   const current = readRecord(db, 'projects', projectId)
   if (current) writeRecord(db, 'projects', { ...current.record, updatedAt: at } as AnyRecord, projectId, seq)
 }
 
 const maxFor = (role: Role) => (role === 'owner' ? OWNER_MAX_JSON : undefined)
 
-const shared = (db: DB, projectId: string) => !!db.prepare('SELECT 1 FROM members WHERE project_id = ? LIMIT 1').get(projectId)
+/** Whether anybody but the owner has a say in it: members, or guests with a link (server/guests.ts). */
+const shared = (db: DB, projectId: string) =>
+  !!db.prepare('SELECT 1 FROM members WHERE project_id = ? UNION ALL SELECT 1 FROM guests WHERE project_id = ? LIMIT 1').get(projectId, projectId)
 
 /** A star from before stars were personal: it counts for everyone who has not chosen (src/domain/verdict.ts). */
 const oldStar = (r: Record<string, unknown>) => r.favorite === true || r.candidate === 'favorite'
@@ -167,7 +176,8 @@ export function applyChanges(db: DB, userId: string, changes: unknown): number {
     const touched = new Set<string>()
     for (const c of changes as Change[]) {
       if (c.op === 'create') {
-        const r = repair(c.kind, c.record) as AnyRecord & { projectId?: string } // complete, whoever sent it
+        // Complete, whoever sent it; a copy takes no guest's entries along, wherever it comes from.
+        const r = withoutGuests(repair(c.kind, c.record)) as AnyRecord & { projectId?: string }
         if (c.kind === 'projects') {
           if (db.prepare('SELECT 1 FROM projects WHERE id = ?').get(r.id)) throw new AccessError('project exists', 409)
           db.prepare('INSERT INTO projects (id, owner_id) VALUES (?, ?)').run(r.id, userId)
@@ -235,7 +245,20 @@ export function forgetPerson(db: DB, userId: string): void {
       `SELECT r.kind, r.id, r.project_id, r.data FROM records r JOIN projects p ON p.id = r.project_id
        WHERE p.owner_id != ? AND r.kind IN ('projects', 'products')`,
     )
-    .all(userId) as { kind: Kind; id: string; project_id: string; data: string }[]
+    .all(userId) as OwnedRow[]
+  takeOut(db, rows, userId)
+}
+
+type OwnedRow = { kind: Kind; id: string; project_id: string; data: string }
+
+/** The same for a guest, in the one comparison they were asked about (server/guests.ts). */
+export function forgetGuest(db: DB, projectId: string, guestId: string): void {
+  const rows = db.prepare("SELECT kind, id, project_id, data FROM records WHERE project_id = ? AND kind IN ('projects', 'products')").all(projectId)
+  takeOut(db, rows as OwnedRow[], guestId)
+}
+
+/** Takes one person's entries out of these records. */
+function takeOut(db: DB, rows: OwnedRow[], userId: string): void {
   let seq = 0
   const touched = new Set<string>()
   for (const row of rows) {
@@ -264,7 +287,11 @@ export interface SyncResult {
   projects: { id: string; role: Role }[]
   records: { kind: Kind; data: AnyRecord }[]
   deleted: { kind: Kind; id: string; projectId: string }[]
+  /** Everyone asked as a guest in these comparisons: always complete, so their verdicts have a name. */
+  guests: { id: string; name: string }[]
 }
+
+export const guestAad = (id: string) => `guest:${id}`
 
 /** Everything the user may see that changed after `since`. The project list is always complete. */
 export function sync(db: DB, userId: string, since: number): SyncResult {
@@ -277,7 +304,10 @@ export function sync(db: DB, userId: string, since: number): SyncResult {
   const deleted: SyncResult['deleted'] = []
   const rows = db.prepare('SELECT kind, id, data FROM records WHERE project_id = ? AND seq > ?')
   const gone = db.prepare('SELECT kind, id, project_id FROM tombstones WHERE project_id = ? AND seq > ?')
+  const guests: SyncResult['guests'] = []
+  const asked = db.prepare('SELECT id, name FROM guests WHERE project_id = ? ORDER BY created_at')
   for (const p of projects) {
+    for (const g of asked.all(p.id) as { id: string; name: string }[]) guests.push({ id: g.id, name: open(guestAad(g.id), g.name) })
     for (const r of rows.all(p.id, from) as { kind: Kind; id: string; data: string }[]) {
       records.push({ kind: r.kind, data: JSON.parse(open(aad(r.kind, r.id), r.data)) as AnyRecord })
     }
@@ -286,7 +316,7 @@ export function sync(db: DB, userId: string, since: number): SyncResult {
         deleted.push({ kind: t.kind, id: t.id, projectId: t.project_id })
     }
   }
-  return { seq, full, projects, records, deleted }
+  return { seq, full, projects, records, deleted, guests }
 }
 
 // ---------- sharing ----------

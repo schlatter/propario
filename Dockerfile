@@ -28,6 +28,7 @@ COPY package.json ./
 COPY server ./server
 COPY src/shared ./src/shared
 COPY src/db/factories.ts src/db/types.ts ./src/db/
+COPY src/domain/duel.ts src/domain/verdict.ts ./src/domain/
 COPY --from=build --chown=node:node /app/data /data
 USER node
 VOLUME /data

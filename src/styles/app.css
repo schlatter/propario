@@ -178,7 +178,8 @@ h1 {
   font-size: clamp(26px, 3.2vw, 34px);
 }
 /* Takes the focus after moving to a page (src/ui/PageHeading.tsx); it is no control, so no ring. */
-h1:focus {
+h1:focus,
+h2[tabindex='-1']:focus {
   outline: none;
 }
 h2 {
@@ -2782,16 +2783,38 @@ table.map {
 .panel .title-row > h3 {
   margin: 0;
 }
-.share-invite {
-  padding-top: 12px;
+/* The two ways to let somebody in, folded one under the other. */
+.share-way {
   border-top: 1px solid var(--line);
 }
-.share-invite :is(.btn, .input, .select),
+.share-way > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.share-way > summary::before {
+  content: '▸';
+  content: '▸' / '';
+}
+.share-way[open] > summary::before {
+  content: '▾';
+  content: '▾' / '';
+}
+.share-way[open] {
+  padding-bottom: 12px;
+}
+.share-way :is(.btn, .input, .select),
 .invite-box .btn {
   min-height: 44px;
 }
-.share-invite :is(h3, h4) {
+.share-way :is(h3, h4) {
   margin: 0;
+}
+.share-link {
+  flex: 1 0 100%;
 }
 .invite-box {
   padding: 16px 16px;
@@ -3134,6 +3157,70 @@ table.map {
   .swipe-progress i {
     transition: none;
   }
+}
+
+/* ---------- A guest's page (Guest.tsx) and links (GuestLinks.tsx) ---------- */
+/* Below the bar, not a screen of its own. */
+.topbar ~ .auth {
+  min-height: 80dvh;
+}
+/* What the comparison is and the way between cards and duels, where members have the way back. */
+.guest-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.guest-top .btn {
+  flex: none;
+}
+/* Guests come with a phone in their hand. */
+.guest .btn {
+  min-height: 44px;
+}
+.guest-result {
+  max-width: 760px;
+}
+.guest-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.guest-done {
+  align-items: center;
+  text-wrap: balance;
+}
+.guest-own {
+  margin: 0;
+  font-size: 16px;
+}
+.guest-verdict {
+  flex-wrap: nowrap;
+}
+.guest-product,
+.share-guest-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guest-vote {
+  display: inline-flex;
+  color: var(--muted);
+}
+.guest-vote.like {
+  color: var(--brand-text);
+}
+.guest-vote.dislike {
+  color: var(--fail);
+}
+.share-guest {
+  align-items: flex-end;
+}
+.share-guest > :first-child {
+  flex: 1 1 160px;
 }
 
 /* ---------- Top bar slot and navigation row ---------- */
@@ -8287,6 +8374,8 @@ table.list-table {
 }
 .page-head .tip-text,
 .find-ask-head .tip-text,
+.guest-top .tip-text,
+.share-way .tip-text,
 .dialog-head .tip-text,
 dialog .title-row .tip-text {
   bottom: auto;
@@ -8295,6 +8384,8 @@ dialog .title-row .tip-text {
 /* Hanging below, its bridge to the ⓘ is above it. */
 .page-head .tip-text::before,
 .find-ask-head .tip-text::before,
+.guest-top .tip-text::before,
+.share-way .tip-text::before,
 .dialog-head .tip-text::before,
 dialog .title-row .tip-text::before {
   top: auto;

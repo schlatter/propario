@@ -18,4 +18,15 @@ export function newId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
+/**
+ * A guest's id (server/guests.ts) says by itself that it is one: UUID version 8, where accounts have
+ * version 4. So the line-up, a copy and an old backup can tell a guest's entries from a person's,
+ * also after the guest was removed and nobody has a list of them any more.
+ */
+export function newGuestId(): string {
+  const id = newId()
+  return `${id.slice(0, 14)}8${id.slice(15)}`
+}
+export const isGuestId = (id: string) => UUID.test(id) && id[14] === '8'
+
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

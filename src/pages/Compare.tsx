@@ -1,10 +1,10 @@
 import { isFavorite, statusOf } from '../domain/verdict'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import type { Product, PropertyDef } from '../db/types'
+import type { Product, PropertyDef, Ranking } from '../db/types'
 import { updateProject } from '../db/repo'
 import { aliveIds, begin, decide, isTournament, restart as replace, startOrder, tournament, undo as takeBack } from '../domain/duel'
-import { DuelResults, PastTournaments, RestartButton, roundName } from './project/Tournament'
+import { DuelResults, OwnResult, PastTournaments, RestartButton, roundName } from './project/Tournament'
 import { Gallery } from './project/Gallery'
 import { SizeCompare } from './project/SizeCompare'
 import { FavoriteToggle, VerdictCell } from './project/Verdict'
@@ -15,13 +15,14 @@ import { directionOf, rank, type Better } from '../domain/ranking'
 import { hostOf, isTyped, safeHref, todayIso } from '../domain/values'
 import { useI18n } from '../i18n'
 import { useMe } from '../session'
-import { isPicture, productImage } from '../images'
 import { Glyph } from '../ui/Glyph'
 import { Menu } from '../ui/Menu'
 import { Confetti } from '../ui/Confetti'
 import { CheckMark, PriorityTag, Stars, Verdict, YesNo } from '../ui/Marks'
-import { useProjectData } from './project/useProjectData'
+import { useProjectData, type ProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
+import { productImage } from '../images'
+import { usePictures } from '../ui/pictures'
 
 interface Row {
   key: string
@@ -41,31 +42,71 @@ export function ComparePage() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const data = useProjectData(id)
-  const { m, fmt } = useI18n()
+  const { m } = useI18n()
   const me = useMe()
+  if (data === undefined) return <main aria-busy="true" />
+  if (data === null)
+    return (
+      <main>
+        <div className="empty">{m.common.notFound}</div>
+      </main>
+    )
+  return (
+    <Comparison
+      data={data}
+      meId={me.id}
+      duelMode={params.get('mode') === 'duel'}
+      chosen={(params.get('ids') ?? '').split(',').filter(Boolean)}
+      choose={(ids) => setParams({ ids: ids.join(',') })}
+      saveDuel={(r) => updateProject(data.project.id, { rankings: { [me.id]: r } })}
+    />
+  )
+}
+
+/** Side by side and the duels, for whoever looks: members (above) and guests (src/pages/Guest.tsx). */
+export function Comparison({
+  data,
+  meId,
+  duelMode,
+  chosen = [],
+  choose: setIds = () => {},
+  saveDuel,
+  guest,
+}: {
+  data: ProjectData
+  meId: string
+  duelMode: boolean
+  /** The products side by side, outside the duels. */
+  chosen?: string[]
+  choose?: (ids: string[]) => void
+  saveDuel: (r: Ranking) => Promise<void>
+  /** A guest duels only: with the line-up the server names, without what needs an account. */
+  guest?: { lineUp: string[]; top: ReactNode; /** All is judged and saved: they may close the page. */ done: boolean }
+}) {
+  const { m, fmt } = useI18n()
   const [onlyDiff, setOnlyDiff] = useState(false)
   /** Duels put off during this visit, by their two products; they come back after the others. */
   const [putOffs, setPutOffs] = useState<string[]>([])
   /** The last duel of this visit crowned a winner. */
   const [won, setWon] = useState(false)
-  const [gallery, setGallery] = useState<{ product: Product; at: number } | null>(null)
-  const duelMode = params.get('mode') === 'duel'
+  const [gallery, setGallery] = useState<Product | null>(null)
+  const galleryPictures = usePictures(gallery)
   // In a duel the two products come first; the drawing to scale is one click away and stays as left.
   const [sizeOpen, setSizeOpen] = useState(!duelMode)
 
   // Duels: a knockout tournament over the narrow choice – what someone starred and what everyone
   // likes (src/domain/duel.ts).
-  const eligible = data ? startOrder(data.products, me.id) : []
-  const stored = data?.project.rankings?.[me.id]
+  const eligible = guest ? guest.lineUp : startOrder(data.products, meId)
+  const stored = data.project.rankings?.[meId]
   const mine = begin(stored, eligible)
-  const board = data && mine.seeds.length > 1 ? tournament(mine, aliveIds(data.products)) : null
+  const board = mine.seeds.length > 1 ? tournament(mine, aliveIds(data.products)) : null
   const keyOf = (x: { a?: string | null; b?: string | null }) => `${x.a} ${x.b}`
   const waiting = board ? [...board.open].sort((x, y) => putOffs.indexOf(keyOf(x)) - putOffs.indexOf(keyOf(y))) : []
   const match = duelMode ? waiting[0] : undefined
   const pair = match?.a && match.b ? { left: match.a, right: match.b } : null
-  const save = (r: typeof mine) => data && void updateProject(data.project.id, { rankings: { [me.id]: r } })
+  const save = (r: typeof mine) => void saveDuel(r)
   const choose = (side: 'left' | 'right') => {
-    if (!data || !pair) return
+    if (!pair) return
     const next = side === 'left' ? decide(mine, pair.left, pair.right) : decide(mine, pair.right, pair.left)
     setWon(tournament(next, aliveIds(data.products)).finished)
     save(next)
@@ -79,11 +120,12 @@ export function ComparePage() {
   const restart = () => {
     setPutOffs([])
     setWon(false)
-    if (data) save(replace(mine, eligible, aliveIds(data.products), todayIso()))
+    save(replace(mine, eligible, aliveIds(data.products), todayIso()))
   }
   /** Chosen for the duels since the draw: they take part after a new start. */
   const late = mine.results.length ? eligible.filter((x) => !mine.seeds.includes(x)).length : 0
-  const results = data && (
+  const canRestart = mine.results.length ? restart : undefined
+  const results = (
     <>
       {stored && !isTournament(stored) && !mine.results.length && <p className="muted small">{m.duel.before}</p>}
       {late > 0 && (
@@ -91,11 +133,12 @@ export function ComparePage() {
           <p className="muted small">
             <span className="warn-dot" aria-hidden="true" /> {m.duel.late(late)}
           </p>
-          <RestartButton onRestart={restart} />
+          <RestartButton onRestart={restart} hint={guest && m.guest.restartHint} />
         </div>
       )}
-      {board && <DuelResults data={data} meId={me.id} mine={board} onRestart={mine.results.length ? restart : undefined} />}
-      <PastTournaments data={data} meId={me.id} />
+      {board && guest && <OwnResult data={data} meId={meId} mine={board} onRestart={canRestart} restartHint={m.guest.restartHint} />}
+      {board && !guest && <DuelResults data={data} meId={meId} mine={board} onRestart={canRestart} />}
+      {!guest && <PastTournaments data={data} meId={meId} />}
     </>
   )
   // ← → choose in a duel, Backspace takes the last choice back.
@@ -114,42 +157,40 @@ export function ComparePage() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (data === undefined) return <main aria-busy="true" />
-  if (data === null)
-    return (
-      <main>
-        <div className="empty">{m.common.notFound}</div>
-      </main>
-    )
-
-  const ids = duelMode ? (pair ? [pair.left, pair.right] : []) : (params.get('ids') ?? '').split(',').filter(Boolean)
+  const ids = duelMode ? (pair ? [pair.left, pair.right] : []) : chosen
   const products = ids.map((x) => data.products.find((p) => p.id === x)).filter((p): p is Product => !!p)
   // A product's column grows to 360 px at most, and the whole page with it: on a wide screen the
   // drawing, the table and the choices share one width, the values close to their names.
   const compareWidth = COMPARE_ROWHEAD + COMPARE_MAX_COL * products.length + 2
   const back = `/p/${data.project.id}`
+  const top = guest?.top ?? (
+    <Link to={back} className="crumb">
+      <Glyph name="chevronLeft" /> {data.project.name}
+    </Link>
+  )
   /** Products of the comparison not yet side by side, the ones still in the running first. */
   const others = data.products.filter((p) => !ids.includes(p.id)).sort((a, b) => Number(a.candidate === 'excluded') - Number(b.candidate === 'excluded'))
 
   if (duelMode && products.length < 2) {
+    const takeBackLast = mine.results.length > 0 && (
+      <button type="button" className="btn" onClick={undo}>
+        {m.duel.undo}
+      </button>
+    )
     return (
-      <main className="wide">
-        <Link to={back} className="crumb">
-          <Glyph name="chevronLeft" /> {data.project.name}
-        </Link>
+      <main className={guest ? 'guest-result' : 'wide'}>
+        {top}
         <div className="page-head">
           <PageHeading title={m.duel.open} of={data.project.name} />
         </div>
-        <p className="muted" style={{ marginBottom: 12 }}>
-          {board?.finished ? m.duel.done : m.duel.tooFew}
+        <p className={guest ? undefined : 'muted'} style={{ marginBottom: 12 }}>
+          {!board?.finished ? m.duel.tooFew : guest?.done && !late ? m.guest.finished : m.duel.done}
         </p>
         {won && board?.finished && <Confetti />}
-        {mine.results.length > 0 && (
-          <button type="button" className="btn" onClick={undo}>
-            {m.duel.undo}
-          </button>
-        )}
+        {!guest && takeBackLast}
         {results}
+        {/* A guest is done here; whoever changes their mind finds the way back at the end. */}
+        {guest && takeBackLast}
       </main>
     )
   }
@@ -167,7 +208,7 @@ export function ComparePage() {
     )
   }
 
-  const rows: { group: string; rows: Row[] }[] = [
+  const all: { group: string; rows: Row[] }[] = [
     {
       group: m.product.basics,
       rows: [
@@ -193,7 +234,7 @@ export function ComparePage() {
               .map(({ about, s }) => m.review.summary(m.review.about[about], s.score!, s.sources))
               .join(' · '),
         ),
-        simple('candidate', m.field.candidate, (p) => `${m.candidate[statusOf(p)]}${isFavorite(p, me.id) ? ` ★` : ''}`),
+        simple('candidate', m.field.candidate, (p) => `${m.candidate[statusOf(p)]}${isFavorite(p, meId) ? ` ★` : ''}`),
         numeric(
           'rating',
           m.field.rating,
@@ -261,6 +302,9 @@ export function ComparePage() {
       ],
     },
   ]
+
+  /** A guest sees prices and fields; the rest is not theirs to see (server/guests.ts). */
+  const rows = guest ? [{ ...all[0], rows: all[0].rows.filter((r) => r.key === 'price') }, all[1]] : all
 
   function simple(key: string, label: string, get: (p: Product) => string): Row {
     const values = products.map(get)
@@ -331,7 +375,7 @@ export function ComparePage() {
         prop.id,
         label,
         (p) => (typeof p.values[prop.id] === 'number' && isTyped(prop, p.values[prop.id]) ? (p.values[prop.id] as number) : null),
-        prop.type === 'rating' ? 'higher' : directionOf(prop, data!.rules),
+        prop.type === 'rating' ? 'higher' : directionOf(prop, data.rules),
         (n) => (prop.type === 'number' ? formatValue(prop, n, m, fmt) : `${fmt.number(n)}${unit}`),
         (p) => formatValue(prop, p.values[prop.id], m, fmt),
       )
@@ -355,9 +399,7 @@ export function ComparePage() {
 
   return (
     <main className="wide compare-page" style={{ maxWidth: `calc(${compareWidth}px + 2 * var(--gutter))` }}>
-      <Link to={back} className="crumb">
-        <Glyph name="chevronLeft" /> {data.project.name}
-      </Link>
+      {top}
       <div className="page-head">
         <PageHeading title={duelMode ? m.duel.open : m.compare.title} of={data.project.name} />
         {!duelMode && <span className="count">{products.length}</span>}
@@ -380,7 +422,7 @@ export function ComparePage() {
                   className={p.candidate === 'excluded' ? 'is-excluded' : ''}
                   onClick={() => {
                     close()
-                    setParams({ ids: [...ids, p.id].join(',') })
+                    setIds([...ids, p.id])
                   }}
                 >
                   {displayName(p, m)}
@@ -409,7 +451,7 @@ export function ComparePage() {
           </div>
         </div>
       )}
-      <SizeCompare products={products} data={data} open={sizeOpen} onToggle={setSizeOpen} />
+      {!guest && <SizeCompare products={products} data={data} open={sizeOpen} onToggle={setSizeOpen} />}
       <div className={`compare-wrap${duelMode ? ' duel' : ''}`}>
         <table className={`compare${duelMode ? ' duel' : ''}`}>
           {!duelMode && (
@@ -428,18 +470,7 @@ export function ComparePage() {
                 const img = productImage(p)
                 return (
                   <th key={p.id} scope="col" className={p.candidate === 'excluded' ? 'is-excluded' : undefined}>
-                    {img && (
-                      // The pictures decide a lot: a tap shows them large, all of them.
-                      <button
-                        type="button"
-                        className="head-pic"
-                        onClick={() => setGallery({ product: p, at: 0 })}
-                        aria-label={m.image.openGallery(picturesOf(p).length)}
-                      >
-                        <img className="head-img" src={img} alt="" referrerPolicy="no-referrer" />
-                        {picturesOf(p).length > 1 && <span className="head-count">{picturesOf(p).length}</span>}
-                      </button>
-                    )}
+                    {img && <HeadPicture product={p} onOpen={() => setGallery(p)} />}
                     {p.brand && <div className="muted small">{p.brand}</div>}
                     {duelMode && !img && !href ? (
                       // Names alone: the name is the tile, and a tap on it chooses.
@@ -468,7 +499,7 @@ export function ComparePage() {
                             className="icon-btn sm"
                             aria-label={m.compare.remove}
                             title={m.compare.remove}
-                            onClick={() => setParams({ ids: ids.filter((x) => x !== p.id).join(',') })}
+                            onClick={() => setIds(ids.filter((x) => x !== p.id))}
                           >
                             <Glyph name="close" />
                           </button>
@@ -477,10 +508,12 @@ export function ComparePage() {
                     )}
                     {href && <div className="muted small">{hostOf(p.url)}</div>}
                     {/* Star and verdict as in the product table: seen and set right here. */}
-                    <div className="head-verdict">
-                      <FavoriteToggle product={p} inDetails />
-                      <VerdictCell product={p} inDetails />
-                    </div>
+                    {!guest && (
+                      <div className="head-verdict">
+                        <FavoriteToggle product={p} inDetails />
+                        <VerdictCell product={p} inDetails />
+                      </div>
+                    )}
                     {data.project.decisionProductId === p.id && (
                       <span className="pill fav" style={{ marginTop: 6 }}>
                         {m.project.decision}
@@ -554,10 +587,20 @@ export function ComparePage() {
       )}
       {duelMode && results}
       {gallery && (
-        <Gallery pictures={picturesOf(gallery.product)} name={displayName(gallery.product, m)} start={gallery.at} open onClose={() => setGallery(null)} />
+        <Gallery pictures={galleryPictures.filter((x) => x !== undefined)} name={displayName(gallery, m)} start={0} open onClose={() => setGallery(null)} />
       )}
     </main>
   )
 }
 
-const picturesOf = (p: Product) => [productImage(p), ...(p.images ?? []).filter(isPicture)].filter((x): x is string => !!x)
+/** The pictures decide a lot: a tap shows them large, all of them. */
+function HeadPicture({ product, onOpen }: { product: Product; onOpen: () => void }) {
+  const { m } = useI18n()
+  const pictures = usePictures(product)
+  return (
+    <button type="button" className="head-pic" onClick={onOpen} aria-label={m.image.openGallery(pictures.length)}>
+      <img className="head-img" src={pictures[0]} alt="" referrerPolicy="no-referrer" />
+      {pictures.length > 1 && <span className="head-count">{pictures.length}</span>}
+    </button>
+  )
+}

@@ -6,11 +6,15 @@ import { CHECKABLE, evaluate, summarize, BLOCKING, withBudget, type CheckResult,
 import { withCalculated } from '../../domain/formula'
 import { useI18n } from '../../i18n'
 
-export interface ProjectData {
+/** A comparison's records, each kind in table order. */
+export interface Comparison {
   project: Project
   products: Product[]
   properties: PropertyDef[]
   requirements: Requirement[]
+}
+
+export interface ProjectData extends Comparison {
   /** What products are checked against: the requirements and, when set, the budget as a must. */
   rules: Requirement[]
   propMap: Map<string, PropertyDef>
@@ -21,7 +25,6 @@ export interface ProjectData {
 
 /** Live view of one project; `undefined` while loading, `null` if it does not exist. */
 export function useProjectData(id: string | undefined): ProjectData | null | undefined {
-  const { m, fmt } = useI18n()
   const raw = useLiveQuery(async () => {
     if (!id) return null
     const project = await db.projects.get(id)
@@ -34,9 +37,14 @@ export function useProjectData(id: string | undefined): ProjectData | null | und
     return { project, products, properties, requirements }
   }, [id])
 
+  return useShown(raw)
+}
+
+/** The records with everything the pages work out from them. */
+export function useShown<T extends Comparison | null | undefined>(raw: T): ProjectData | Exclude<T, Comparison> {
+  const { m, fmt } = useI18n()
   return useMemo(() => {
-    if (raw === undefined) return undefined
-    if (raw === null) return null
+    if (!raw) return raw as Exclude<T, Comparison>
     // Calculated fields are filled in here, for every view; what is saved starts from the stored record.
     const products = withCalculated(raw.products, raw.properties)
     const propMap = new Map(raw.properties.map((p) => [p.id, p]))

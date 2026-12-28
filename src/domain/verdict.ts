@@ -6,7 +6,7 @@
  * - each person's verdict: thumbs up, neutral, thumbs down (`votes`, keyed by account).
  * Records from before 0.12 kept a favourite as status 'favorite': that reads as checked + star.
  */
-import { VOTES, type Product, type Status, type Vote } from '../db/types'
+import { VOTES, type Product, type Status, type Vote } from '../db/types.ts'
 
 export const statusOf = (p: Pick<Product, 'candidate'>): Status => (p.candidate === 'favorite' ? 'checked' : p.candidate)
 

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type DB } from './db.ts'
 import { useKey } from './crypto.ts'
 import { accessibleProjects, applyChanges, collectGarbage, listMembers, projectRole, readImage, requireOwner, saveImage, setMember, sync } from './store.ts'
-import { createInvite, createUser, deleteUser, inviteValid } from './users.ts'
+import { createGuest, guestOf, GUEST_MS, listGuests, readGuest, readGuestImage, removeGuest, renewGuest, saveGuest } from './guests.ts'
+import { createInvite, createUser, deleteUser, inviteValid, purgeExpired } from './users.ts'
 import { joinShared } from './webauthn.ts'
 import { hashToken } from './crypto.ts'
 import { makeProduct, makeProject, makeProperty } from '../src/db/factories.ts'
@@ -538,5 +539,320 @@ describe('changes and sync', () => {
       expect(r.data).not.toContain('secret note')
       expect(r.data).not.toContain('Küchenschrank')
     }
+  })
+})
+
+describe('a guest, asked about one comparison without an account', () => {
+  /** Ada's comparison with four products: two liked by her, one she has not judged, one excluded. */
+  function asked() {
+    const project = makeProject({ name: 'Sideboard', description: 'the goal', notes: 'our notes', budget: 900 })
+    const field = makeProperty(project.id, { name: 'Width', type: 'number', unit: 'cm', better: 'lower' })
+    const picture = `/api/images/${newId()}`
+    const make = (model: string, order: number, extra: Partial<Product> = {}) =>
+      makeProduct(project.id, { brand: 'Nordlund', model, price: 500 + order, order, values: { [field.id]: 100 + order }, ...extra })
+    const products = [
+      make('Liked', 0, {
+        votes: { [ada]: 'like' },
+        url: 'https://shop.example/liked',
+        retailer: 'Shop',
+        comments: 'said Ada',
+        imageUrl: 'https://shop.example/a.png',
+      }),
+      make('Starred', 1, { favorites: { [ada]: true }, votes: { [ada]: 'neutral' }, image: picture }),
+      make('Open', 2, { values: { [field.id]: 102, [newId()]: 'left over' } }),
+      make('Excluded', 3, { candidate: 'excluded', exclusionReason: 'too dark', votes: { [ada]: 'dislike' } }),
+    ]
+    applyChanges(db, ada, [
+      { op: 'create', kind: 'projects', record: project },
+      { op: 'create', kind: 'properties', record: field },
+      ...products.map((record): Change => ({ op: 'create', kind: 'products', record })),
+    ])
+    const { id, token } = createGuest(db, ada, project.id, 'Hedy')
+    const [liked, starred, open, excluded] = products
+    return { project, field, liked, starred, open, excluded, id, token }
+  }
+  const view = (token: string) => readGuest(db, guestOf(db, token)!)
+  const stored = (kind: 'products' | 'projects', id: string) =>
+    sync(db, ada, 0).records.find((r) => r.kind === kind && r.data.id === id)!.data as Product & Project
+  const everything = () => JSON.stringify(sync(db, ada, 0))
+
+  it('sees exactly the allowed fields', () => {
+    const { project, field, liked, starred, open, id, token } = asked()
+    const product = (p: Product, pictures: string[] = []) => ({
+      id: p.id,
+      brand: p.brand,
+      model: p.model,
+      price: p.price,
+      pictures,
+      values: { [field.id]: p.values[field.id] },
+    })
+    expect(view(token)).toEqual({
+      id,
+      name: 'Hedy',
+      expiresAt: expect.any(Number),
+      comparison: project.name,
+      fields: [{ id: field.id, name: 'Width', type: 'number', unit: 'cm', formula: null }],
+      products: [product(liked), product(starred, [starred.image.slice('/api/images/'.length)]), product(open)],
+      lineUp: [liked.id, starred.id],
+      votes: {},
+      duel: null,
+    })
+  })
+
+  it('gets the line-up in table order, which does not tell who starred what', () => {
+    const { liked, starred, open, project, token } = asked()
+    // Everyone with a verdict must like it: Ada's neutral one is in by her star, and the first by her thumb.
+    applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: open.id, projectId: project.id, patch: { favorites: { [ada]: true } } }])
+    expect(view(token).lineUp).toEqual([liked.id, starred.id, open.id])
+  })
+
+  it('is not shown a field of links: an import keeps further shop links there', () => {
+    const { project, field, liked, token } = asked()
+    const links = makeProperty(project.id, { name: 'Also at', type: 'url' })
+    applyChanges(db, ada, [
+      { op: 'create', kind: 'properties', record: links },
+      { op: 'patch', kind: 'products', id: liked.id, projectId: project.id, patch: { values: { [links.id]: 'https://shop.example/secret' } } },
+    ])
+    expect(stored('products', liked.id).values[links.id]).toBe('https://shop.example/secret')
+    expect(view(token).fields.map((f) => f.id)).toEqual([field.id])
+    expect(JSON.stringify(view(token))).not.toContain('secret')
+  })
+
+  it('gets products at the same place in one order, whichever was saved last', () => {
+    const { project, liked, starred, token } = asked()
+    applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: starred.id, projectId: project.id, patch: { order: 0 } }])
+    const ids = [liked.id, starred.id].sort()
+    expect(view(token).lineUp).toEqual(ids)
+    for (const id of ids) {
+      saveGuest(db, token, { product: id, vote: 'like' })
+      expect(view(token).lineUp).toEqual(ids)
+    }
+  })
+
+  it('goes on with the duels that are there: a second window that is behind overwrites none', () => {
+    const { project, liked, starred, open, token } = asked()
+    applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: open.id, projectId: project.id, patch: { favorites: { [ada]: true } } }])
+    const seeds = view(token).lineUp
+    const [a, b, c] = [liked.id, starred.id, open.id]
+    const play = (...results: string[][]) => saveGuest(db, token, { duel: { seeds, results } })
+    // Two at once, as after an answer that was lost.
+    expect(play([b, c], [a, b])).toBe('saved')
+    expect(play([c, b])).toBe('changed')
+    expect(play([b, c], [b, a])).toBe('changed')
+    expect(view(token).duel!.results).toEqual([
+      [b, c],
+      [a, b],
+    ])
+    expect(play([b, c], [a, b])).toBe('saved') // the same again
+    expect(play([b, c])).toBe('saved') // the last one taken back
+    expect(play([b, c], [b, a])).toBe('saved')
+    expect(play()).toBe('saved') // started over
+    expect(play([c, b])).toBe('saved')
+  })
+
+  it('judges and duels under their own id, and the line-up stays as it is', () => {
+    const { project, liked, starred, open, id, token } = asked()
+    const before = view(token).lineUp
+    expect(before).toEqual([liked.id, starred.id])
+    for (const p of [liked, starred]) expect(saveGuest(db, token, { product: p.id, vote: 'dislike' })).toBe('saved')
+    expect(saveGuest(db, token, { product: open.id, vote: 'like' })).toBe('saved')
+    expect(view(token)).toMatchObject({ lineUp: before, votes: { [liked.id]: 'dislike', [starred.id]: 'dislike', [open.id]: 'like' } })
+    expect(stored('products', liked.id)).toMatchObject({ votes: { [ada]: 'like', [id]: 'dislike' }, candidate: 'open' })
+
+    const duel = { seeds: before, results: [[starred.id, liked.id]] }
+    expect(saveGuest(db, token, { duel })).toBe('saved')
+    expect(stored('projects', project.id).rankings).toEqual({ [id]: duel })
+    expect(view(token).duel).toEqual(duel)
+    // Everyone in the comparison learns the name; a stranger does not.
+    expect(sync(db, ada, 0).guests).toEqual([{ id, name: 'Hedy' }])
+    expect(sync(db, mallory, 0).guests).toEqual([])
+    // Taken back: gone, not kept as empty.
+    saveGuest(db, token, { duel: { seeds: before, results: [] } })
+    saveGuest(db, token, { product: open.id, vote: null })
+    expect(stored('projects', project.id).rankings).toEqual({})
+    expect(stored('products', open.id).votes).toEqual({})
+  })
+
+  it('starts a duel only with the line-up of this moment, and keeps the draw', () => {
+    const { project, liked, starred, open, token } = asked()
+    const seeds = [liked.id, starred.id]
+    const start = (s: string[], results: string[][] = [[s[0], s[1]]]) => saveGuest(db, token, { duel: { seeds: s, results } })
+    expect(start([starred.id, liked.id])).toBe('changed')
+    expect(start([liked.id, starred.id, open.id])).toBe('changed')
+    expect(start(seeds)).toBe('saved')
+    // A product starred later does not change a draw that was played.
+    applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: open.id, projectId: project.id, patch: { favorites: { [ada]: true } } }])
+    expect(start([...seeds, open.id])).toBe('changed')
+    expect(start(seeds, [])).toBe('saved')
+    expect(start(seeds)).toBe('changed')
+    expect(start([...seeds, open.id])).toBe('saved')
+    // One excluded meanwhile leaves it too.
+    applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: liked.id, projectId: project.id, patch: { candidate: 'excluded' } }])
+    expect(view(token).products.map((p) => p.id)).toEqual([starred.id, open.id])
+    expect(start([...seeds, open.id])).toBe('saved')
+  })
+
+  it('writes nothing else: no star, no text, no excluded or foreign product, no odd duel', () => {
+    const { excluded, liked, starred, token } = asked()
+    const foreign = seedProject(grace).product
+    const before = sync(db, ada, 0).seq
+    for (const p of [excluded, foreign]) expect(saveGuest(db, token, { product: p.id, vote: 'like' })).toBe('changed')
+    const seeds = [liked.id, starred.id]
+    const bad: Record<string, unknown>[] = [
+      {},
+      { product: liked.id },
+      { product: liked.id, vote: 'love' },
+      { product: liked.id, vote: { like: true } },
+      { product: 7, vote: 'like' },
+      { product: liked.id, favorite: true },
+      { duel: null },
+      { duel: [] },
+      { duel: { seeds, results: [], past: [] } },
+      { duel: { seeds, results: [[liked.id, excluded.id]] } },
+      { duel: { seeds: [liked.id, liked.id], results: [] } },
+      { duel: { seeds, results: Array.from({ length: 9 }, () => seeds) } },
+      { duel: { seeds: ['a', 'b'], results: [['a', 'b']] } },
+      { duel: { order: seeds, settled: 0, next: 0 } },
+    ]
+    for (const body of bad) expect(() => saveGuest(db, token, body), JSON.stringify(body)).toThrow('a verdict on a product, or a duel')
+    expect(sync(db, ada, 0).seq).toBe(before)
+  })
+
+  it('sees a picture only while a product in the running uses it', () => {
+    const { project, starred, token } = asked()
+    const [used, other] = [saveImage(db, ada, project.id, PNG), saveImage(db, ada, project.id, PNG)].map((p) => p.slice('/api/images/'.length))
+    const patch = (fields: Record<string, unknown>) =>
+      applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: starred.id, projectId: project.id, patch: fields }])
+    patch({ images: [`/api/images/${used}`] })
+    const read = (id: string) => readGuestImage(db, guestOf(db, token)!, id)
+    expect(read(used)).toMatchObject({ type: 'image/png', bytes: PNG })
+    expect(read(other)).toBeNull()
+    patch({ candidate: 'excluded' })
+    expect(read(used)).toBeNull()
+    // Another comparison's picture, even when a product names it.
+    const foreign = seedProject(grace)
+    const theirs = saveImage(db, grace, foreign.project.id, PNG)
+    patch({ candidate: 'open', images: [theirs] })
+    expect(read(theirs.slice('/api/images/'.length))).toBeNull()
+  })
+
+  it('is nobody to everything that needs an account', () => {
+    const { project, liked, id } = asked()
+    expect(accessibleProjects(db, id)).toEqual([])
+    expect(projectRole(db, project.id, id)).toBeNull()
+    expect(sync(db, id, 0)).toMatchObject({ projects: [], records: [], guests: [] })
+    expect(() => applyChanges(db, id, [{ op: 'patch', kind: 'products', id: liked.id, projectId: project.id, patch: { votes: { [id]: 'like' } } }])).toThrow(
+      'not found',
+    )
+    expect(() => setMember(db, ada, project.id, id, 'viewer')).toThrow('not found')
+  })
+
+  it('only the owner asks, renews, lists and removes', () => {
+    const { project, id } = asked()
+    setMember(db, ada, project.id, grace, 'editor')
+    for (const [who, problem] of [
+      [grace, 'only the owner'],
+      [mallory, 'not found'],
+      [id, 'not found'],
+    ]) {
+      expect(() => createGuest(db, who, project.id, 'Eve')).toThrow(problem)
+      expect(() => listGuests(db, who, project.id)).toThrow(problem)
+      expect(() => renewGuest(db, who, project.id, id)).toThrow(problem)
+      expect(() => removeGuest(db, who, project.id, id)).toThrow(problem)
+    }
+    // Nor through a comparison of one's own.
+    const own = seedProject(mallory).project
+    expect(() => renewGuest(db, mallory, own.id, id)).toThrow('not found')
+    expect(() => removeGuest(db, mallory, own.id, id)).toThrow('not found')
+    expect(listGuests(db, ada, project.id)).toMatchObject([{ id, name: 'Hedy', open: true }])
+    // Nobody speaks for a guest, not even the owner.
+    expect(() =>
+      applyChanges(db, ada, [{ op: 'patch', kind: 'projects', id: project.id, projectId: project.id, patch: { rankings: { [id]: null } } }]),
+    ).toThrow('own rankings only')
+  })
+
+  it('a new link stops the old one at once and keeps the verdicts', () => {
+    const { project, liked, id, token } = asked()
+    saveGuest(db, token, { product: liked.id, vote: 'like' })
+    const next = renewGuest(db, ada, project.id, id).token
+    expect(guestOf(db, token)).toBeNull()
+    expect(() => saveGuest(db, token, { product: liked.id, vote: null })).toThrow('not found')
+    expect(view(next).votes).toEqual({ [liked.id]: 'like' })
+  })
+
+  it('a link ends after 14 days: only its token goes', () => {
+    const { project, liked, id, token } = asked()
+    saveGuest(db, token, { product: liked.id, vote: 'like' })
+    const [now, later] = [Date.now(), Date.now() + GUEST_MS + 1000]
+    expect(guestOf(db, token, later)).toBeNull()
+    expect(() => saveGuest(db, token, { product: liked.id, vote: null }, later)).toThrow('not found')
+    purgeExpired(db, now)
+    expect(guestOf(db, token)).not.toBeNull()
+    purgeExpired(db, later)
+    expect(guestOf(db, token, now)).toBeNull()
+    expect(listGuests(db, ada, project.id)).toMatchObject([{ id, name: 'Hedy', open: false }])
+    expect(stored('products', liked.id).votes).toMatchObject({ [id]: 'like' })
+  })
+
+  it('removed: no name, link, verdict or duel is left, and a save on its way is refused', () => {
+    const { project, liked, starred, id, token } = asked()
+    saveGuest(db, token, { product: liked.id, vote: 'like' })
+    saveGuest(db, token, { duel: { seeds: [liked.id, starred.id], results: [[liked.id, starred.id]] } })
+    const other = createGuest(db, ada, project.id, 'Joan')
+    saveGuest(db, other.token, { product: liked.id, vote: 'neutral' })
+    const before = sync(db, ada, 0).seq
+    removeGuest(db, ada, project.id, id)
+    expect(() => saveGuest(db, token, { product: liked.id, vote: 'like' })).toThrow('not found')
+    expect(everything()).not.toContain(id)
+    expect(everything()).not.toContain('Hedy')
+    expect(stored('products', liked.id).votes).toEqual({ [ada]: 'like', [other.id]: 'neutral' })
+    expect(db.prepare('SELECT id FROM guests').all()).toEqual([{ id: other.id }])
+    // The members' devices learn it with their next sync.
+    expect(
+      sync(db, ada, before)
+        .records.map((r) => r.data.id)
+        .sort(),
+    ).toEqual([liked.id, project.id].sort())
+  })
+
+  it('a copy takes no guest along: not duplicated, not from a stale page or an old backup', () => {
+    const { liked, starred, project, id, token } = asked()
+    saveGuest(db, token, { product: liked.id, vote: 'like' })
+    saveGuest(db, token, { duel: { seeds: [liked.id, starred.id], results: [[liked.id, starred.id]] } })
+    const source = stored('projects', project.id)
+    const product = stored('products', liked.id)
+    const copy = () => {
+      const to = { ...source, id: newId() }
+      const p = { ...product, id: newId(), projectId: to.id }
+      applyChanges(db, ada, [
+        { op: 'create', kind: 'projects', record: to },
+        { op: 'create', kind: 'products', record: p },
+      ])
+      expect(stored('projects', to.id).rankings).toEqual({})
+      expect(stored('products', p.id).votes).toEqual({ [ada]: 'like' })
+    }
+    copy()
+    removeGuest(db, ada, project.id, id)
+    copy() // when nobody has a list of guests any more
+  })
+
+  it('a comparison with a guest counts as shared; deleted, it takes them along', () => {
+    const { project, token } = asked()
+    const p = makeProduct(project.id, { votes: { [ada]: 'like', [grace]: 'like' } })
+    applyChanges(db, ada, [{ op: 'create', kind: 'products', record: p }])
+    expect(stored('products', p.id).votes).toEqual({ [ada]: 'like' })
+    applyChanges(db, ada, [{ op: 'delete', kind: 'projects', id: project.id, projectId: project.id }])
+    expect(guestOf(db, token)).toBeNull()
+    expect(db.prepare('SELECT id FROM guests').all()).toEqual([])
+  })
+
+  it("the name is sealed, the token only a hash, and an administrator's account removal does not reach a guest", () => {
+    const { liked, id, token } = asked()
+    saveGuest(db, token, { product: liked.id, vote: 'like' })
+    const row = JSON.stringify(db.prepare('SELECT * FROM guests').all())
+    expect(row).not.toContain('Hedy')
+    expect(row).not.toContain(token)
+    deleteUser(db, id)
+    expect(view(token).votes).toEqual({ [liked.id]: 'like' })
   })
 })

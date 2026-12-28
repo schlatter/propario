@@ -7,10 +7,12 @@ import * as ai from './ai.ts'
 import { newToken } from './crypto.ts'
 import { CSP } from './csp.ts'
 import { allow } from './ratelimit.ts'
+import { createGuest, guestOf, listGuests, readGuest, readGuestImage, removeGuest, renewGuest, saveGuest } from './guests.ts'
 import { encodeFacts, fetchProductImage, ImageFetchError } from './product-image.ts'
 import { AccessError, applyChanges, listMembers, readImage, saveImage, requireOwner, setMember, sync, MAX_IMAGE_BYTES } from './store.ts'
 import * as users from './users.ts'
 import * as webauthn from './webauthn.ts'
+import { GUEST_HEADER } from '../src/shared/guest-view.ts'
 
 /**
  * The HTTP side of Propario: security headers on every response, sessions, the CSRF check and
@@ -19,6 +21,11 @@ import * as webauthn from './webauthn.ts'
 
 /** Writes one account may send in ten minutes (`/api/changes`). */
 export const CHANGES_PER_10_MIN = 3000
+/** What one guest may save in ten minutes, and load: the page once in a while and each picture. */
+export const GUEST_SAVES_PER_10_MIN = 600
+export const GUEST_READS_PER_10_MIN = 3000
+/** Links that open nothing, per address in ten minutes. */
+export const GUEST_TRIES_PER_10_MIN = 60
 
 export type Next = () => void
 
@@ -32,6 +39,17 @@ export function securityHeaders(res: ServerResponse, https: boolean, csp = CSP):
   // AR in the room (Model3D.tsx): the browser shows the camera itself; the page gets no camera picture.
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=(), xr-spatial-tracking=(self)')
   if (https) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
+}
+
+/**
+ * The address asked for, or null when its path means another one than it says: with `.` or `..` in
+ * it, with `//host/` or `\\` at its start. No browser sends one, and a proxy that opens only what
+ * guests need (docs/self-hosting.md) might let `/api/guest/../sync` or `//assets/api/sync` pass,
+ * which both mean `/api/sync` here.
+ */
+function plainAddress(target: string): URL | null {
+  const url = URL.parse(target, 'http://local')
+  return url?.pathname === target.split(/[?#]/)[0] ? url : null
 }
 
 /** An address from a shop as a header; left out when long, as a proxy may refuse the whole answer for it. */
@@ -155,6 +173,29 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       const origin = req.headers.origin
       const site = req.headers['sec-fetch-site']
       if (origin !== config.origin || (site && site !== 'same-origin')) throw new HttpError(403, 'cross-site')
+    }
+
+    // ---------- a guest's link (server/guests.ts) ----------
+    // Before everything else and apart from it: the token is the only key, a session changes nothing.
+    if (path === '/api/guest' || path.startsWith('/api/guest/')) {
+      const key = String(req.headers[GUEST_HEADER] ?? '')
+      const guest = guestOf(db, key)
+      if (!guest) {
+        limit(`guest-tries:${ip}`, GUEST_TRIES_PER_10_MIN, 600_000)
+        throw new AccessError('not found')
+      }
+      if (path === '/api/guest' && method === 'PUT') {
+        limit(`guest-saves:${guest.id}`, GUEST_SAVES_PER_10_MIN, 600_000)
+        if (saveGuest(db, key, await readJson(req)) === 'changed') throw new HttpError(409, 'changed')
+        return send(res, 200, { ok: true })
+      }
+      limit(`guest-reads:${guest.id}`, GUEST_READS_PER_10_MIN, 600_000)
+      if (path === '/api/guest' && method === 'GET') return send(res, 200, readGuest(db, guest))
+      const picture = path.match(/^\/api\/guest\/images\/([0-9a-f-]{36})$/)
+      const img = picture && method === 'GET' ? readGuestImage(db, guest, picture[1]) : null
+      if (!img) throw new AccessError('not found')
+      res.writeHead(200, { 'Content-Type': img.type, 'Content-Length': img.bytes.length, 'Cache-Control': 'private, no-store' })
+      return void res.end(img.bytes)
     }
 
     const signIn = (userId: string) => ({ 'Set-Cookie': sessionCookie(users.createSession(db, userId)) })
@@ -469,6 +510,31 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       users.audit(body.role ? 'shared' : 'unshared', me.id)
       return send(res, 200, { ok: true })
     }
+    // Guests are the owner's (server/guests.ts); the link is shown this one time.
+    const guestLink = (token: string) => `${config.origin}/guest#${token}`
+    const guestsMatch = path.match(/^\/api\/projects\/([0-9a-f-]{36})\/guests(?:\/([0-9a-f-]{36})(\/link)?)?$/)
+    if (guestsMatch) {
+      const [, project, guest, link] = guestsMatch
+      const log = (event: string, id: string) => users.audit(event, me.id, `guest=${users.shortId(id)}`)
+      if (!guest && method === 'GET') return send(res, 200, listGuests(db, me.id, project))
+      if (!guest && method === 'POST') {
+        const name = users.cleanName((await readJson(req)).name)
+        if (!name) throw new HttpError(400, 'name')
+        const { id, token } = createGuest(db, me.id, project, name)
+        log('guest-invited', id)
+        return send(res, 200, { id, link: guestLink(token) })
+      }
+      if (guest && link && method === 'POST') {
+        const { token } = renewGuest(db, me.id, project, guest)
+        log('guest-link-renewed', guest)
+        return send(res, 200, { id: guest, link: guestLink(token) })
+      }
+      if (guest && !link && method === 'DELETE') {
+        removeGuest(db, me.id, project, guest)
+        log('guest-removed', guest)
+        return send(res, 200, { ok: true })
+      }
+    }
 
     // ---------- images ----------
     if (path === '/api/images' && method === 'POST') {
@@ -511,12 +577,10 @@ export function createApp(db: DB, config: Config, version: string | null = null)
   return {
     setupLink: () => (setupToken ? `${config.origin}/join?setup=${setupToken}` : null),
     handle(req, res, next) {
-      let url: URL
-      try {
-        url = new URL(req.url || '/', 'http://local')
-      } catch {
-        // A target such as `//` passes Node's parser but no URL parser; outside route()'s catch
-        // the throw would stop the whole server.
+      const url = plainAddress(req.url || '/')
+      if (!url) {
+        // Also what passes Node's parser but no URL parser, such as `//`: thrown here, outside
+        // route()'s catch, it would stop the whole server.
         securityHeaders(res, https, CSP)
         return send(res, 400, { error: 'bad-request' })
       }

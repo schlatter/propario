@@ -1,15 +1,17 @@
 // @vitest-environment node
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { isoCBOR } from '@simplewebauthn/server/helpers'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { addressHeader, CHANGES_PER_10_MIN, createApp } from './app.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addressHeader, CHANGES_PER_10_MIN, createApp, GUEST_READS_PER_10_MIN, GUEST_SAVES_PER_10_MIN, GUEST_TRIES_PER_10_MIN } from './app.ts'
 import { useTransport } from './ai.ts'
 import { openDatabase, type DB } from './db.ts'
 import { loadConfig } from './env.ts'
 import { useKey } from './crypto.ts'
-import { resetRateLimits } from './ratelimit.ts'
+import { allow, resetRateLimits } from './ratelimit.ts'
+import { applyChanges, saveImage } from './store.ts'
 import {
   cleanName,
   consumeInvite,
@@ -28,6 +30,7 @@ import {
   useRecoveryKey,
 } from './users.ts'
 import { beginAddPasskey, finishAddPasskey, finishConfirm, isRecovered, markRecovered, registrationGrant, relyingParty } from './webauthn.ts'
+import { makeProduct, makeProject } from '../src/db/factories.ts'
 import { newId } from '../src/shared/ids.ts'
 
 describe('the address of a shop in a header', () => {
@@ -662,5 +665,162 @@ describe('a new passkey or recovery key', () => {
     expect(isRecovered('a', 14 * 60_000)).toBe(true)
     expect(isRecovered('a', 15 * 60_000)).toBe(false)
     expect(isRecovered('b', 0)).toBe(false)
+  })
+})
+
+describe("a guest's link", () => {
+  const cookie = (id: string) => ({ cookie: `propario=${createSession(db, id)}` })
+  /** Ada's comparison with one product, and Hedy asked about it, all over HTTP. */
+  async function invited() {
+    const ada = newId()
+    createUser(db, { id: ada, name: 'Ada', isAdmin: false })
+    const project = makeProject({ name: 'Sideboard' })
+    const product = makeProduct(project.id, { model: 'Lowboard' })
+    applyChanges(db, ada, [
+      { op: 'create', kind: 'projects', record: project },
+      { op: 'create', kind: 'products', record: product },
+    ])
+    const owner = cookie(ada)
+    const guests = `/api/projects/${project.id}/guests`
+    const made = (await (await post(guests, { name: 'Hedy' }, owner)).json()) as { id: string; link: string }
+    const token = made.link.split('#')[1]
+    return { ada, owner, project, product, guests, id: made.id, link: made.link, token }
+  }
+  const asGuest = (token: string, path = '/api/guest', init: RequestInit = {}) => api(path, { ...init, headers: { 'propario-guest': token, ...init.headers } })
+  const save = (token: string, body: unknown, headers: Record<string, string> = {}) =>
+    asGuest(token, '/api/guest', { method: 'PUT', headers: { 'content-type': 'application/json', origin: base, ...headers }, body: JSON.stringify(body) })
+
+  it('opens without a cookie, sets none, is never cached, and saves a verdict', async () => {
+    const { ada, project, product, link, token } = await invited()
+    expect(link).toBe(`${base}/guest#${token}`)
+    const res = await asGuest(token)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('set-cookie')).toBeNull()
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+    expect(await res.json()).toMatchObject({ comparison: 'Sideboard', name: 'Hedy', votes: {} })
+    expect((await save(token, { product: product.id, vote: 'like' })).status).toBe(200)
+    expect(await (await asGuest(token)).json()).toMatchObject({ votes: { [product.id]: 'like' } })
+    expect((await save(token, { product: newId(), vote: 'like' })).status).toBe(409)
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    const image = saveImage(db, ada, project.id, png)
+    applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { image } }])
+    const shown = await asGuest(token, image.replace('/api/images/', '/api/guest/images/'))
+    expect([shown.status, shown.headers.get('cache-control')]).toEqual([200, 'private, no-store'])
+    expect((await save(token, { product: product.id, vote: 'love' })).status).toBe(400)
+    expect((await save(token, { product: product.id, vote: 'like' }, { origin: 'https://evil.example' })).status).toBe(403)
+  })
+
+  it('opens nothing that needs an account: every such route refuses the token, as header, cookie or bearer', async () => {
+    const { project, guests, id, token } = await invited()
+    const source = readFileSync(new URL('./app.ts', import.meta.url), 'utf8')
+    const below = source.slice(source.indexOf('// Everything below needs a session.'))
+    // Every fixed path after the sign-in check in app.ts, so a new route is asked too.
+    const fixed = [...below.matchAll(/path === '(\/api\/[^']+)' && method === '(\w+)'/g)].map((m) => [m[2], m[1]])
+    expect(fixed.length).toBeGreaterThanOrEqual(20)
+    const routes = [
+      ...fixed,
+      ['DELETE', `/api/passkeys/abc`],
+      ['DELETE', `/api/users/${id}`],
+      ['DELETE', `/api/invites/${newId()}`],
+      ['GET', `/api/images/${newId()}`],
+      ['GET', `/api/projects/${project.id}/members`],
+      ['PUT', `/api/projects/${project.id}/members`],
+      ['GET', guests],
+      ['POST', guests],
+      ['POST', `${guests}/${id}/link`],
+      ['DELETE', `${guests}/${id}`],
+    ]
+    for (const [method, path] of routes) {
+      const res = await api(path, {
+        method,
+        headers: { 'content-type': 'application/json', origin: base, 'propario-guest': token, cookie: `propario=${token}`, authorization: `Bearer ${token}` },
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      })
+      expect(res.status, `${method} ${path}`).toBe(401)
+    }
+  })
+
+  it('unknown, replaced, ended and removed links answer alike, and a session does not help', async () => {
+    const { owner, guests, id, token } = await invited()
+    const answers: string[] = []
+    const refused = async (t: string) => {
+      const res = await asGuest(t, '/api/guest', { headers: owner })
+      answers.push(`${res.status} ${await res.text()}`)
+      expect((await save(t, { product: newId(), vote: 'like' })).status).toBe(404)
+      expect((await asGuest(t, `/api/guest/images/${newId()}`)).status).toBe(404)
+    }
+    await refused('')
+    await refused('unknown')
+    const next = ((await (await post(`${guests}/${id}/link`, {}, owner)).json()) as { link: string }).link.split('#')[1]
+    await refused(token)
+    db.prepare('UPDATE guests SET expires_at = 1').run()
+    await refused(next)
+    expect((await api(`${guests}/${id}`, { method: 'DELETE', headers: { origin: base, ...owner } })).status).toBe(200)
+    await refused(next)
+    expect(new Set(answers)).toEqual(new Set(['404 {"error":"not-found"}']))
+  })
+
+  it('limits failed tries per address without locking out a good link, and what one guest saves', async () => {
+    const { product, token } = await invited()
+    for (let i = 0; i < GUEST_TRIES_PER_10_MIN; i++) allow('guest-tries:127.0.0.1', GUEST_TRIES_PER_10_MIN, 600_000)
+    for (let i = 0; i < GUEST_TRIES_PER_10_MIN; i++) allow('guest-tries:::ffff:127.0.0.1', GUEST_TRIES_PER_10_MIN, 600_000)
+    expect((await asGuest('unknown')).status).toBe(429)
+    expect((await asGuest(token)).status).toBe(200)
+    const { id } = (await (await asGuest(token)).json()) as { id: string }
+    for (let i = 0; i < GUEST_SAVES_PER_10_MIN; i++) allow(`guest-saves:${id}`, GUEST_SAVES_PER_10_MIN, 600_000)
+    expect((await save(token, { product: product.id, vote: 'like' })).status).toBe(429)
+    for (let i = 0; i < GUEST_READS_PER_10_MIN; i++) allow(`guest-reads:${id}`, GUEST_READS_PER_10_MIN, 600_000)
+    expect((await asGuest(token)).status).toBe(429)
+  })
+
+  it('logs what the owner did, without names', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const { owner, guests, id, token } = await invited()
+    await post(`${guests}/${id}/link`, {}, owner)
+    await api(`${guests}/${id}`, { method: 'DELETE', headers: { origin: base, ...owner } })
+    const lines = log.mock.calls.map((c) => String(c[0]))
+    log.mockRestore()
+    expect(lines.map((l) => l.split(' ')[2])).toEqual(['guest-invited', 'guest-link-renewed', 'guest-removed'])
+    for (const line of lines) {
+      expect(line).not.toContain('Hedy')
+      expect(line).not.toContain(token)
+      expect(line).not.toContain('Sideboard')
+    }
+    expect((await post(guests, { name: ' ' }, owner)).status).toBe(400)
+  })
+})
+
+describe('an address whose path means another one than it says', () => {
+  /** As a proxy passes it on: fetch would resolve it itself. */
+  const raw = (path: string) =>
+    new Promise<number>((resolve, reject) => {
+      const { hostname, port } = new URL(base)
+      http
+        .get({ hostname, port, path }, (res) => {
+          res.resume()
+          resolve(res.statusCode!)
+        })
+        .on('error', reject)
+    })
+
+  it.each([
+    '/api/guest/../sync',
+    '/api/guest/%2e%2E/sync',
+    '/assets/../api/sync',
+    '/api/guest\\..\\sync',
+    '/api/guest/.%2e',
+    '/./api/sync',
+    '//assets/api/session',
+    '/\\assets/api/session',
+    '///assets/api/session',
+    '//assets/healthz',
+    '//',
+    'http://assets/api/session',
+  ])('refuses %s', async (path) => {
+    expect(await raw(path)).toBe(400)
+  })
+  it('takes dots that are part of a name or a query', async () => {
+    for (const path of ['/favicon.svg', '/assets/index..js', '/.well-known/x', '/share?url=https://shop.example/a/../b'])
+      expect(await raw(path), path).toBe(200)
   })
 })

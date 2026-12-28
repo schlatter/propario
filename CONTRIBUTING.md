@@ -123,7 +123,7 @@ raise `.nvmrc` and `engines` in the same pull request.
 ## How the code is organised
 
 ```
-server/        Node server: HTTP, passkeys, sessions, access rules, sync, pictures
+server/        Node server: HTTP, passkeys, sessions, access rules, guests, sync, pictures
                (plain TypeScript that Node runs directly)
 src/shared/    record shapes, validation and merge rules used by browser and server
 src/db/        browser cache (Dexie), repository functions, backups

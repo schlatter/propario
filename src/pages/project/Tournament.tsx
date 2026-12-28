@@ -26,11 +26,40 @@ export function roundName(m: Messages, t: Tournament, match: Match) {
   return stage(m, t, at < 0 ? 'third' : at)
 }
 
-export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData; meId: string; mine: Tournament; onRestart?: () => void }) {
-  const { m, fmt } = useI18n()
+interface Mine {
+  data: ProjectData
+  meId: string
+  mine: Tournament
+  onRestart?: () => void
+}
+
+/** One's own tournament and what everyone's together say. */
+export function DuelResults(props: Mine) {
+  const { data, meId } = props
   const users = useUsers()
   /** The decision is shared: a viewer duels for themselves but does not make it. */
   const canDecide = useLiveQuery(async () => (await rolesOf())[data.project.id] !== 'viewer', [data.project.id], false)
+  const others = everyone(data.project.rankings, data.products)
+    .filter(([id]) => id !== meId)
+    .map(([id, t]) => ({ id, name: users.get(id) ?? '?', t }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return <Results {...props} others={others} canDecide={canDecide} />
+}
+
+/** A guest's own tournament (src/pages/Guest.tsx): nobody else's, no decision, no way into the comparison. */
+export const OwnResult = (props: Mine & { restartHint: string }) => <Results {...props} others={[]} canDecide={false} guest />
+
+function Results({
+  data,
+  meId,
+  mine,
+  onRestart,
+  restartHint,
+  others,
+  canDecide,
+  guest = false,
+}: Mine & { restartHint?: string; others: { id: string; name: string; t: Tournament }[]; canDecide: boolean; guest?: boolean }) {
+  const { m, fmt } = useI18n()
   const [shown, setShown] = useState(meId)
   const byId = new Map(data.products.map((p) => [p.id, p]))
   const name = (id: string) => {
@@ -38,10 +67,6 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
     return p ? p.model || displayName(p, m) : '?'
   }
 
-  const others = everyone(data.project.rankings, data.products)
-    .filter(([id]) => id !== meId)
-    .map(([id, t]) => ({ id, name: users.get(id) ?? '?', t }))
-    .sort((a, b) => a.name.localeCompare(b.name))
   const people = [...(mine.done ? [{ id: meId, name: m.duel.you, t: mine }] : []), ...others]
   if (!people.length) return null
   const view = people.find((x) => x.id === shown) ?? people[0]
@@ -67,7 +92,11 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
     <section className="ranking" aria-labelledby="ranking-title">
       {mine.finished && <Podium t={mine} name={name} />}
       <div className="row">
-        <h2 id="ranking-title">{together ? m.duel.jointTitle : m.duel.resultTitle}</h2>
+        <h2 id="ranking-title">
+          {together ? m.duel.jointTitle : m.duel.resultTitle}
+          {/* Only someone else has played, such as a guest: whose result it is must be said. */}
+          {people.length === 1 && view.id !== meId && ` · ${view.name}`}
+        </h2>
         <span className="spacer" />
       </div>
       {canDecide && top.length > 0 && (
@@ -135,7 +164,7 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
         </>
       )}
 
-      <JointFlow />
+      {!guest && <JointFlow />}
 
       {people.length > 1 && (
         <div className="seg ranking-people" role="group" aria-label={m.duel.whose}>
@@ -153,7 +182,7 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
       {/* One's own winner stands on the podium already; someone else's is named above their tree. */}
       <Tree t={view.t} name={name} winner={view.id !== meId || !mine.finished} />
 
-      {own.length > 0 && (
+      {own.length > 0 && !guest && (
         <>
           <h3>{m.duel.whyTitle}</h3>
           <div className="ranking-scroll">
@@ -182,13 +211,13 @@ export function DuelResults({ data, meId, mine, onRestart }: { data: ProjectData
         </>
       )}
 
-      {onRestart && <RestartButton onRestart={onRestart} className="ranking-restart" />}
+      {onRestart && <RestartButton onRestart={onRestart} hint={restartHint} className="ranking-restart" />}
     </section>
   )
 }
 
 /** Starts one's own tournament over, after asking: the duels begin again. */
-export function RestartButton({ onRestart, className }: { onRestart: () => void; className?: string }) {
+export function RestartButton({ onRestart, className, hint }: { onRestart: () => void; className?: string; hint?: string }) {
   const { m } = useI18n()
   const confirm = useConfirm()
   return (
@@ -196,7 +225,7 @@ export function RestartButton({ onRestart, className }: { onRestart: () => void;
       type="button"
       className={`btn${className ? ` ${className}` : ''}`}
       onClick={() =>
-        void confirm({ title: m.duel.restart, text: m.duel.restartHint, confirmLabel: m.duel.restart }).then((ok) => {
+        void confirm({ title: m.duel.restart, text: hint ?? m.duel.restartHint, confirmLabel: m.duel.restart }).then((ok) => {
           if (ok) onRestart()
         })
       }

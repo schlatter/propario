@@ -2,13 +2,13 @@ import { useI18n } from '../i18n'
 import { useToast } from './Dialog'
 import { Glyph } from './Glyph'
 
-/** A fresh invitation link, shown this one time, to send on. */
-export function InviteLink({ link }: { link: string }) {
+/** A fresh link for one person, shown this one time, to send on: an invitation unless `text` says otherwise. */
+export function InviteLink({ link, text }: { link: string; text?: string }) {
   const { m } = useI18n()
   const toast = useToast()
   return (
     <div className="invite-box stack" role="status">
-      <p>{m.members.inviteCreated}</p>
+      <p>{text ?? m.members.inviteCreated}</p>
       <output className="recovery-key small-key">{link}</output>
       <div>
         <button

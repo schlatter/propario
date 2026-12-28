@@ -4,11 +4,13 @@ import { normalizeProduct, normalizeProject } from './factories'
 import { deleteProject, deleteProjects, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
 import { SCHEMA_VERSION, type BackupFile } from './types'
 import { inlineImages } from '../images'
+import { withoutGuests } from '../shared/records.ts'
 import { rolesOf } from '../sync'
 
 /**
  * Backups are complete JSON files: everything the person may see, images included (as data
- * URLs), so a backup restores on any Propario instance.
+ * URLs), so a backup restores on any Propario instance. What guests said is not in it: the owner can
+ * remove a guest, and nobody could take them out of a file.
  */
 
 export async function exportAll(database: AppDB = db): Promise<BackupFile> {
@@ -24,9 +26,9 @@ export async function exportAll(database: AppDB = db): Promise<BackupFile> {
     kind: 'full',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: nowIso(),
-    projects,
+    projects: projects.map(withoutGuests),
     properties,
-    products: await inlineImages(products),
+    products: await inlineImages(products.map(withoutGuests)),
     requirements,
     settings,
   }
@@ -42,9 +44,9 @@ export async function exportProject(projectId: string, database: AppDB = db, onl
     kind: 'project',
     schemaVersion: SCHEMA_VERSION,
     exportedAt: nowIso(),
-    projects: [b.project],
+    projects: [withoutGuests(b.project)],
     properties: b.properties,
-    products: await inlineImages(b.products),
+    products: await inlineImages(b.products.map(withoutGuests)),
     requirements: b.requirements,
   }
 }
