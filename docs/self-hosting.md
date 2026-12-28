@@ -24,6 +24,9 @@ updates and getting someone back in.
 
 ## Start
 
+These commands build the image from the source. For a released image, change `compose.yaml` as
+described below before you run `docker compose up -d`.
+
 ```sh
 git clone https://github.com/schlatter/propario.git && cd propario
 echo "DATA_KEY=$(openssl rand -base64 32)" >> .env   # once
@@ -36,8 +39,8 @@ Without it the server does not start; if it is lost, the data cannot be read any
 copy somewhere safe and apart from your backups. Create it **once**: a different key does not
 open the data written before, and the server then refuses to start and says so.
 
-`docker compose up -d` builds the image from the source. To run a released image instead,
-replace `build: .` and `image: propario` in `compose.yaml` with one fixed version:
+To run a released image instead of building it, replace `build: .` and `image: propario` in
+`compose.yaml` with one fixed version:
 `image: ghcr.io/schlatter/propario:0.x.y`. For `0.x.y`, here and below, take the number of the
 [newest release](https://github.com/schlatter/propario/releases/latest), without the `v`. The image
 runs on amd64 and arm64 (a Raspberry Pi 4 or 5 with a 64-bit system, ARM servers). To check that an
