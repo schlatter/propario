@@ -252,20 +252,27 @@ for fixes. 1.0 is a deliberate decision, not a count.
   refactoring alone are no release; they travel with the next one.
 - **Making one:** in a pull request, raise `version` in `package.json`, turn _Unreleased_ into
   the dated entry (`## 0.x.y — YYYY-MM-DD`), and add at most four short lines per language to
-  `src/releases.ts` – people see them once after the update. Merge it, then publish it with
-  `scripts/release-tag.sh`, from whichever branch or worktree you are in. It reads `origin/main`
-  in a throwaway checkout (nothing is switched, local work stays as it is), checks that the
-  version has no tag yet and a dated CHANGELOG entry, shows the notes, asks, and pushes the
-  annotated tag `v0.x.y` (only maintainers may push version tags). If a condition above cannot be
-  met – an outside service not called for real yet – say so before answering _y_. With the GitHub CLI it waits
-  for the release run and prints the release's address. GitHub deletes a merged pull request's
-  branch; `git fetch --prune` drops it here. An urgent fix may raise the patch version in its own
-  pull request: one merge, one command.
+  `src/releases.ts` – people see them once after the update.
+- **Its notes:** the dated entry opens with one or two sentences on what the version brings. Its
+  points follow under `### After updating` (what people have to do), `### Security`, `### New` (also
+  what works differently now) and `### Fixed`, in this order and only those it needs. The most
+  important point comes first, and none repeats its heading (no "Fixed:" under _Fixed_). The pull
+  request, if it changes nothing else, has a template of its own,
+  [release.md](.github/PULL_REQUEST_TEMPLATE/release.md): it starts with these notes, as
+  `scripts/release-notes.sh v0.x.y` prints them, so everybody reads what will be published.
+- **Publishing it:** merge the pull request, then run `scripts/release-tag.sh`, from whichever
+  branch or worktree you are in. It reads `origin/main` in a throwaway checkout (nothing is
+  switched, local work stays as it is), checks that the version has no tag yet and a dated
+  CHANGELOG entry, shows the notes, asks, and pushes the annotated tag `v0.x.y` (only maintainers
+  may push version tags). If a condition above cannot be met – an outside service not called for
+  real yet – say so before answering _y_. With the GitHub CLI it waits for the release run and
+  prints the release's address. GitHub deletes a merged pull request's branch; `git fetch --prune`
+  drops it here. An urgent fix may raise the patch version in its own
+  pull request, with the normal template and its review: one merge, one command.
 - **What the tag does:** `.github/workflows/release.yml` checks that tag, `package.json` and
-  CHANGELOG agree (`scripts/release-notes.sh v0.x.y` shows the notes beforehand), pushes the
-  image `ghcr.io/schlatter/propario:0.x.y` (and `latest`) and publishes the GitHub release with
-  the CHANGELOG entry. Releases cannot be changed afterwards – a mistake is fixed by the next
-  version.
+  CHANGELOG agree, pushes the image `ghcr.io/schlatter/propario:0.x.y` (and `latest`) and
+  publishes the GitHub release with the CHANGELOG entry. Releases cannot be changed afterwards – a
+  mistake is fixed by the next version.
 - **Which version is running:** _Settings_ shows it, e.g. `0.17.3+6d8dab7` – the release and the
   commit it was built from. Container builds have no Git history; the build argument
   `PROPARIO_COMMIT` passes the commit.

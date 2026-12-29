@@ -106,6 +106,7 @@ describe('security files', () => {
     '<!-- Security review: fine -->',
     'No Security review: later',
     read('.github/pull_request_template.md'),
+    read('.github/PULL_REQUEST_TEMPLATE/release.md'),
   ])('does not take %j as the result of the review', (body) => {
     expect(check(['server/store.ts'], { body }).ok).toBe(false)
   })

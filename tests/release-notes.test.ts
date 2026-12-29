@@ -52,6 +52,58 @@ describe('release notes', () => {
     expect(notes('v0.17.3', '0.17.3').stdout).toBe('- Changed: the room view.\n')
   })
 
+  const printed = (entry: string) => {
+    writeFileSync(
+      join(repo, 'CHANGELOG.md'),
+      changelog.replace(/- Added: duels[^]*?black\./, () => entry),
+    )
+    return notes('v0.18.0')
+  }
+
+  it('breaks no line within a sentence', () => {
+    const entry = `Ask for an opinion,
+without an account.
+
+### New
+
+- **Guests
+  can duel** - on any
+  device.
+  - Also
+    on a phone.
+- Second point.
+1. Sign in
+   again.`
+    expect(printed(entry)).toMatchObject({
+      ok: true,
+      stdout: `Ask for an opinion, without an account.
+
+### New
+
+- **Guests can duel** - on any device.
+  - Also on a phone.
+- Second point.
+1. Sign in again.
+`,
+    })
+  })
+
+  it.each([
+    ['points', '- One\n-\tTwo\n* Three\n1) Four'],
+    ['headings', '### New\nText\n\nFixed\n---\nText'],
+    ['a quote', '> One\n> Two'],
+    ['a table', '| A | B |\n| - | - |\n| 1 | 2 |'],
+    ['a table without outer lines', 'A | B\n--- | ---\n1 | 2'],
+    ['code', '```sh\ndocker compose pull\ndocker compose up -d\n```\nText'],
+    ['code in a point', '1. Run\n   ```sh\n   docker compose pull\n   docker compose up -d\n   ```'],
+    ['code between tildes', '~~~\none\ntwo\n~~~'],
+    ['code with a fence in it', '````md\n```\none\n```\ntwo\nthree\n````'],
+    ['indented code', 'Text\n\n    one\n    two'],
+    ['chosen line breaks', 'One  \ntwo\\\nthree'],
+  ])('leaves %s as they are', (_, entry) => {
+    expect(printed(entry)).toMatchObject({ ok: true, stdout: `${entry}\n` })
+  })
+
   it('refuses a version that package.json does not carry', () => {
     expect(notes('v0.18.0', '0.17.3')).toMatchObject({ ok: false, stderr: expect.stringContaining('package.json says 0.17.3') })
   })

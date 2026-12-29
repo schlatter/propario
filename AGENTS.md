@@ -78,8 +78,10 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
    first push, name the branch `schlatter/<n>-<slug>`, such as `schlatter/193-offer-price`; without
    an issue, `schlatter/<slug>`. Branch names are public: a security fix gets a neutral slug.
 3. Pull request with `Fixes #<n>`, the sections of `.github/pull_request_template.md` and the
-   issue's label; GitHub does the rest. New ideas found on the way become an issue in the backlog,
-   not part of the change.
+   issue's label; GitHub does the rest. Only a release that changes nothing but the version
+   and its texts takes `.github/PULL_REQUEST_TEMPLATE/release.md` instead: it starts with the output
+   of `scripts/release-notes.sh`. New ideas found on the way become an issue in the backlog, not
+   part of the change.
 4. Its text answers `How I tried it` (say whether you or the person did), `AI used` and
    `Independent review` with what really happened. Every change except a version-only one gets such a review: by
    the reviewers named below, or for one they do not cover by a fresh read-only agent that gets only
@@ -122,7 +124,7 @@ container changes: `docker build .`. A change users notice gets a line under _Un
 complete and verified – tried in a browser, outside services called for real at least once – it
 ships; what is finished at the same time ships together. Fixes for bugs and security ship at once
 as a patch. Docs, tests and refactoring alone are no release. A release raises `version` in `package.json`, dates its
-CHANGELOG entry, adds at most four lines per language to `src/releases.ts`, is merged as a pull
-request; `scripts/release-tag.sh` then tags `origin/main` and pushes the annotated tag, which
+CHANGELOG entry and groups it under headings ("Its notes" in `CONTRIBUTING.md`), adds at most four
+lines per language to `src/releases.ts`, is merged as a pull request; `scripts/release-tag.sh` then tags `origin/main` and pushes the annotated tag, which
 publishes image and release (`.github/workflows/release.yml`). See "Releases" in
 `CONTRIBUTING.md`. Commit only when asked.

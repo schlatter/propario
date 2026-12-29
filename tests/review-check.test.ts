@@ -141,3 +141,12 @@ it('refuses the template as it comes, and asks for the same lines', () => {
   expect(checkPictures(filled)).toMatchObject(screenshotWarning)
   expect(checkPictures(filled.replace(/^\| +\| +\|$/m, `| ${picture} | ${picture} |`))).toMatchObject({ status: 0, stdout: '' })
 })
+
+it('refuses the release template as it comes, and takes it filled in', () => {
+  const template = read('.github/PULL_REQUEST_TEMPLATE/release.md')
+  expect(passes(template)).toBe(false)
+  const tried = template.replace('**How I tried it:**', '**How I tried it:** `npm run verify`; "What\'s new" in the demo.')
+  const ai = tried.replace('**AI used:**', '**AI used:** Claude Code, Opus 5.6')
+  expect(passes(ai)).toBe(false)
+  expect(passes(ai.replace('**Security review:**', '**Security review:** not needed, version only'))).toBe(true)
+})

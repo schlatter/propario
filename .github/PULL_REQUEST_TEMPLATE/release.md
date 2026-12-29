@@ -1,0 +1,21 @@
+<!-- Only for a pull request that changes nothing but the version and its texts. A fix that raises the version
+itself takes the normal template. Title: "0.42.0: <what people can do now>".
+Replace this comment with the output of `scripts/release-notes.sh v0.x.y`, unchanged. The GitHub release will start
+with the same. When CHANGELOG.md changes afterwards, paste it again. -->
+
+---
+
+### Release check
+
+No issue: release
+
+- **How I tried it:**
+- **Not tried:**
+- **AI used:**
+- **Security review:**
+
+<!-- Answer on the same line; checks ask for all but "Not tried".
+How I tried it: `npm run verify`, and where you looked at "What's new", if it has an entry.
+Not tried: what in this release nobody has tried for real, such as on a phone or with an outside service. Nothing: delete the line.
+AI used: "none", or the tool and its model with the version, such as "Claude Code, Opus 5.6".
+Security review: "not needed, version only". -->

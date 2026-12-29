@@ -28,3 +28,7 @@ it('skips only Dependabot', () => {
 it('refuses the template as it comes', () => {
   expect(passes(read('.github/pull_request_template.md'))).toBe(false)
 })
+
+it('takes the reason that the release template gives', () => {
+  expect(passes(read('.github/PULL_REQUEST_TEMPLATE/release.md'))).toBe(true)
+})
