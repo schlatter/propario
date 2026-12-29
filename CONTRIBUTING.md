@@ -92,9 +92,11 @@ issue or commented on it, so leave a short comment there.
   takes them at phone and desktop width, light and dark, in both languages
   ([how](.claude/skills/verify/SKILL.md)); one or two that show the change are enough.
 - **Pull requests from outside:** the checks that read the description and the names of the changed
-  files answer at once, in the version on `main`. The others wait for the maintainer's approval. The
-  maintainer reads the whole diff before running any of it, `package.json`, `scripts/`, `.github/`
-  and `.claude/` first.
+  files answer at once, in the version on `main`. The others wait for the maintainer's approval
+  until one of yours is merged; after that they start by themselves. They run in your version, so
+  green alone proves nothing: the maintainer reads the whole diff, up to the last commit, before
+  approving a run, running any of it on their own machine or merging. `package.json`, `scripts/`,
+  `.github/` and `.claude/` come first.
 - Never put personal data into issues, commits or tests: no real names, workbooks, exports or
   screenshots of private comparisons. Test fixtures use invented people and products.
 

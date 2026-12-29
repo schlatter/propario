@@ -226,6 +226,11 @@ what those need themselves.
   GitHub blocks the event the three use (`pull_request_target`) in public repositories; a policy in
   the settings allows them this event and no other, and `tests/supply-chain.test.ts` refuses it
   everywhere else.
+- All checks but those three wait for the maintainer's approval only until somebody has a first
+  change merged here (a setting of the repository). After that, code nobody has read yet may run on
+  GitHub's machines, with a token that can only read and without secrets. So green from these checks
+  proves nothing until the maintainer has read the diff, up to the last commit. Before this
+  repository ever gets a runner of its own, everybody outside needs the approval again.
 - Each released image carries a signed provenance attestation (Sigstore, via GitHub): which
   workflow built it, from which commit. `gh attestation verify` checks it
   ([docs/self-hosting.md](docs/self-hosting.md)).
