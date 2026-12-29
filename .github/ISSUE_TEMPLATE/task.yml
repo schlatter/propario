@@ -27,7 +27,7 @@ body:
     attributes:
       label: Done when
       description: Two to four points anyone can check.
-      placeholder: '- [ ] …'
+      placeholder: '- …'
     validations:
       required: true
   - type: textarea
