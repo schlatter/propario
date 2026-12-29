@@ -437,12 +437,49 @@ export const removePicture = (p: Product, path: string) =>
     }
   })
 
-/** Sets one of the product's pictures as its dimension drawing (null: none), with where its front and side are; a form read from it comes along. */
-export const setDrawing = (p: Product, drawing: Drawing | null, shape?: ShapePart[]) => changePictures(p, () => ({ drawing, ...(shape ? { shape } : {}) }))
+/** Whether the product still has a picture: it may have been removed while something was read from it. */
+const has = (p: Product, path: string) => p.image === path || !!p.images?.includes(path)
+/** A form read from a drawing is taken only while none is set. */
+const newShape = (p: Product, shape?: ShapePart[]) => (shape?.length && !p.shape?.length ? { shape } : {})
 
-/** Marks a picture as the product's front, side or back (null: no view), cut to `crop` (null: automatically). */
-export const setPictureView = (p: Product, path: string, view: PictureView | null, crop: Crop | null, quad?: Corner[]) =>
-  changePictures(p, (c) => ({ views: markView(c.views, path, view, crop, quad) }) as Partial<Product>)
+/**
+ * Sets one of the product's pictures as its dimension drawing (null: none), with where its front and
+ * side are; a form read from it comes along. False when the product no longer has the picture.
+ */
+export async function setDrawing(p: Product, drawing: Drawing | null, shape?: ShapePart[]): Promise<boolean> {
+  let there = true
+  await changePictures(p, (c) => {
+    there = !drawing || has(c, drawing.src)
+    return there ? { drawing, ...newShape(c, shape) } : null
+  })
+  return there
+}
+
+/** Sets where the drawing `path` shows the front or the side. A photo marked for that side gives way to it. */
+export const setDrawingPart = (p: Product, path: string, side: 'front' | 'side', part: Crop, shape?: ShapePart[]) =>
+  changePictures(p, (c) =>
+    c.drawing?.src === path
+      ? {
+          drawing: { ...c.drawing, [side]: part },
+          ...newShape(c, shape),
+          ...(c.views?.[side] ? ({ views: { [side]: null } } as unknown as Partial<Product>) : {}),
+        }
+      : null,
+  )
+
+/** Takes a picture out of 3D: every side it is marked for, and a drawing's views. It stays the drawing. */
+export const clearFrom3D = (p: Product, path: string) =>
+  changePictures(p, (c) => {
+    const views = viewsWithout(c.views, path)
+    return {
+      ...(Object.keys(views).length ? ({ views } as unknown as Partial<Product>) : {}),
+      ...(c.drawing?.src === path ? { drawing: { ...c.drawing, front: null, side: null } } : {}),
+    }
+  })
+
+/** Marks a picture as the product's front, side or back, with that side's corners in it. */
+export const setPictureView = (p: Product, path: string, view: PictureView, crop: Crop, quad: Corner[]) =>
+  changePictures(p, (c) => (has(c, path) ? ({ views: markView(c.views, path, view, crop, quad) } as Partial<Product>) : null))
 
 /** Adds a further picture from a shop page – best effort: without room it is left out. */
 async function addImageFromBlob(p: Product, blob: Blob): Promise<void> {

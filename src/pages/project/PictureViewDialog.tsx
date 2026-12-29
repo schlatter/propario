@@ -1,372 +1,197 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { PICTURE_VIEWS, type Corner, type Crop, type PictureView, type Product } from '../../db/types'
 import { boxQuad, quadBox, type Quad } from '../../domain/rectify'
-import { formFromProfiles, profileSteps } from '../../domain/form'
 import { viewsOf } from '../../domain/pictures'
 import type { Size } from '../../domain/size'
 import { useI18n } from '../../i18n'
-import { setDrawing, setPictureView } from '../../images'
+import { clearFrom3D, setDrawingPart, setPictureView } from '../../images'
 import { Modal } from '../../ui/Dialog'
-import { looksDrawn, readDrawing, readRows, useMeasured } from './useMeasured'
+import { InfoTip } from '../../ui/InfoTip'
+import { picturesOf, usedIn3D, usesOf } from '../../ui/pictures'
+import { PictureMarks, pictureWords } from './Gallery'
+import { formOf, measureOnce, useMeasured } from './useMeasured'
 
 const WHOLE: Crop = { x: 0, y: 0, w: 1, h: 1 }
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
-/** The box between two corners, as shares of the picture. */
-const between = (a: { x: number; y: number }, b: { x: number; y: number }): Crop => ({
-  x: Math.min(a.x, b.x),
-  y: Math.min(a.y, b.y),
-  w: Math.abs(a.x - b.x),
-  h: Math.abs(a.y - b.y),
-})
-const round = (c: Crop): Crop => {
-  const r = (n: number) => Math.round(n * 1000) / 1000
-  const x = r(c.x)
-  const y = r(c.y)
-  return { x, y, w: Math.min(r(c.w), 1 - x), h: Math.min(r(c.h), 1 - y) }
+const r3 = (n: number) => Math.round(n * 1000) / 1000
+/** The box round the corners, never past the picture's edge once rounded. */
+const boxOf = (q: Corner[]): Crop => {
+  const c = quadBox(q as Quad)
+  const x = r3(c.x)
+  const y = r3(c.y)
+  return { x, y, w: Math.min(r3(c.w), 1 - x), h: Math.min(r3(c.h), 1 - y) }
 }
 
-/** What a picture is for 3D and the sizes to scale: a dimension drawing, one side of the product, or neither. */
-type Kind = 'drawing' | PictureView | null
-type Frame = 'front' | 'side'
-
 /**
- * Says what a picture shows, for 3D and the sizes to scale. A dimension drawing gives the form
- * and the product's lines: its front and side view are found in it (src/domain/drawing.ts), and
- * the form is read from them. A photo or drawing of one side fills that side. Every part can be
- * set by hand: drag a frame, or tap two corners one after the other; with the keyboard the arrow
- * keys move it and, with Shift, change its size.
- *
- * From 3D ("Put the photo on the front") it only sets the front and its corners, in one of `choices`.
+ * "For 3D", in the look of the large view: which side of the product a picture shows, by that
+ * side's four corners in it. A photo from an angle is straightened (src/domain/rectify.ts). In the
+ * dimension drawing the points frame its front or side view, which are found when it is marked;
+ * here they are put right. Opened from the picture's menu and from the 3D view, for any picture.
  */
 export function PictureViewDialog({
   product,
   src: start,
+  side: startSide,
   size,
-  choices,
   onClose,
 }: {
   product: Product
   src: string
+  /** The side to start with; else the one the picture is marked for. */
+  side?: PictureView
   size?: Size
-  /** Only the front, opened on its corners – for a photo taken from an angle – in one of these pictures. */
-  choices?: string[]
   onClose: () => void
 }) {
   const { m } = useI18n()
-  const frontOnly = !!choices
   const [src, setSrc] = useState(start)
-  const marked = viewsOf(product.views, src)
-  const isDrawing = product.drawing?.src === src
-  /** This picture's own part for a side, when it is marked as it. */
-  const cropFor = (v: Kind, src: string) => (v && v !== 'drawing' && product.views?.[v]?.src === src ? product.views[v]!.crop : null)
-  const [kind, setKindState] = useState<Kind>(frontOnly ? 'front' : isDrawing ? 'drawing' : (marked[0] ?? 'front'))
-  const touched = useRef(frontOnly || isDrawing || marked.length > 0)
-  /** For a photo taken from an angle: the side's four corners in it, or null for a plain frame. */
-  const quadFor = (k: Kind, src: string) => (k && k !== 'drawing' && product.views?.[k]?.src === src ? (product.views[k]!.quad ?? null) : null)
-  const [quad, setQuad] = useState<Corner[] | null>(quadFor(kind, src))
-  const [cornersOn, setCornersOn] = useState(frontOnly || !!quadFor(kind, src))
-  /** One side: its part, null while found automatically. */
-  const [crop, setCrop] = useState<Crop | null>(cropFor(kind, src))
-  /** A drawing: where its front and side view are, and which of the two frames is being set. */
-  const [parts, setParts] = useState<{ front: Crop | null; side: Crop | null }>(
-    isDrawing ? { front: product.drawing!.front, side: product.drawing!.side } : { front: null, side: null },
-  )
-  const [frame, setFrame] = useState<Frame>('front')
-  const [found, setFound] = useState(isDrawing)
-  /** Chosen as a drawing by hand, but it does not look like one: said, and no frames set. */
-  const [doubtful, setDoubtful] = useState(false)
-  /** The first of two tapped corners. */
-  const [corner, setCorner] = useState<{ x: number; y: number } | null>(null)
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const [side, setSide] = useState<PictureView>(startSide ?? viewsOf(product.views, start)[0] ?? 'front')
+  /**
+   * What was set here, per side: a picture chosen for it, with its corners once they were moved.
+   * Kept while another side is looked at; all of it is saved together.
+   */
+  const [set, setSet] = useState<Partial<Record<PictureView, { src: string; quad?: Corner[] }>>>({})
   const auto = useMeasured(src)
-
-  /** Whether a frame was set by hand: a search nobody asked for leaves it alone. */
-  const framed = useRef(false)
-  const find = async (asked = false) => {
-    const v = await readDrawing(src)
-    if (framed.current && !asked) return setFound(true)
-    setParts(v)
-    setFrame(v.front || !v.side ? 'front' : 'side')
-    setFound(true)
+  const pictures = picturesOf(product)
+  /** In the drawing the front and the side are upright frames; its lines go on the 3D faces. */
+  const frameOf = (v: PictureView, src: string) => (product.drawing?.src === src && v !== 'back' ? v : null)
+  const framed = frameOf(side, src)
+  /** The corners to start from: as saved, else round what stands out in the picture. */
+  const startQuad = (v: PictureView, src: string, found: Crop | undefined): Corner[] => {
+    const mark = product.views?.[v]?.src === src ? product.views[v] : undefined
+    const frame = frameOf(v, src)
+    return (frame ? undefined : mark?.quad) ?? boxQuad(mark?.crop ?? (frame && product.drawing?.[frame]) ?? found ?? WHOLE)
   }
-  /** Views are "found" in many a photo too: without being asked, only a picture that looks like a drawing is searched. */
-  const findIfDrawn = async () => {
-    if (await looksDrawn(src)) return find()
-    setDoubtful(true)
-    setFound(true)
-  }
-  // A picture nobody has set yet that looks like a drawing: offer it as one, with its views found.
-  useEffect(() => {
-    if (touched.current) return
-    void looksDrawn(src).then((drawn) => {
-      if (!drawn || touched.current) return
-      setKindState('drawing')
-      void find()
-    })
-  }, [])
-  const setKind = (k: Kind) => {
-    touched.current = true
-    setKindState(k)
-    setCrop(cropFor(k, src))
-    setQuad(quadFor(k, src))
-    setCornersOn(!!quadFor(k, src))
-    setCorner(null)
-    if (k === 'drawing' && !found) void findIfDrawn()
-  }
-  /** Another picture for the front, with its own corners where it has some. */
+  const here = set[side]?.src === src ? set[side].quad : undefined
+  const quad = here ?? startQuad(side, src, auto?.crop)
+  const setQuad = (quad: Corner[]) => setSet((all) => ({ ...all, [side]: { src, quad } }))
   const choose = (next: string) => {
     if (next === src) return
     setSrc(next)
-    setCrop(cropFor('front', next))
-    setQuad(quadFor('front', next))
-    setCornersOn(true)
-    setCorner(null)
+    setSet((all) => ({ ...all, [side]: { src: next } }))
   }
-
-  /** The frame being set and how to change it. */
-  const active: Crop | null = kind === 'drawing' ? parts[frame] : (crop ?? auto?.crop ?? WHOLE)
-  const setActive = (c: Crop) => {
-    touched.current = true
-    if (kind !== 'drawing') return setCrop(c)
-    framed.current = true
-    setParts((p) => ({ ...p, [frame]: c }))
-  }
-  /** Until a frame is there, the line above the picture says why there is none. */
-  const unframed = doubtful && !parts.front && !parts.side
-
-  const at = (e: PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }
-  }
-  const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (cornersOn && kind !== 'drawing') return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    drag.current = { ...at(e), moved: false }
-  }
-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current
-    if (!d) return
-    const p = at(e)
-    if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 0.02) return
-    d.moved = true
-    setCorner(null)
-    setActive(between(d, p))
-  }
-  const onUp = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current
-    drag.current = null
-    if (!d || d.moved) return
-    // A tap: the first sets a corner, the second the opposite one.
-    const p = at(e)
-    if (!corner) setCorner(p)
-    else {
-      const c = between(corner, p)
-      if (c.w > 0.02 && c.h > 0.02) setActive(c)
-      setCorner(null)
-    }
-  }
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.altKey ? 0.002 : 0.01
-    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]
-    if (!d) return
-    e.preventDefault()
-    const c = { ...(active ?? WHOLE) }
-    if (e.shiftKey) {
-      c.w = Math.max(0.02, Math.min(1 - c.x, c.w + d[0]))
-      c.h = Math.max(0.02, Math.min(1 - c.y, c.h + d[1]))
-    } else {
-      c.x = clamp(Math.min(1 - c.w, c.x + d[0]))
-      c.y = clamp(Math.min(1 - c.h, c.y + d[1]))
-    }
-    setActive(c)
-  }
-  const pct = (n: number) => `${Math.round(n * 100)} %`
-  /** The corners shown: as set, or the frame's corners to start from. */
-  const shownQuad: Corner[] = quad ?? boxQuad(active ?? WHOLE)
-  const moveCorner = (i: number, p: Corner) => {
-    touched.current = true
-    setQuad(shownQuad.map((c, n) => (n === i ? { x: clamp(p.x), y: clamp(p.y) } : c)))
+  const move = (i: number, to: Corner) => {
+    const p = { x: clamp(to.x), y: clamp(to.y) }
+    if (!framed) return setQuad(quad.map((c, n) => (n === i ? p : c)))
+    // A frame stays upright: the neighbours follow, the opposite corner stays.
+    const o = quad[(i + 2) % 4]
+    setQuad(quad.map((c, n) => (n === i ? p : n === (i + 2) % 4 ? c : (n + i) % 4 === 1 ? { x: o.x, y: p.y } : { x: p.x, y: o.y })))
   }
   const box = useRef<HTMLDivElement>(null)
+  /** Nothing between the corners: no side to show. */
+  const isEmpty = (c: Crop) => c.w < 0.02 || c.h < 0.02
 
   const save = async () => {
-    if (kind === 'drawing') {
-      const drawing = { src, front: parts.front && round(parts.front), side: parts.side && round(parts.side) }
-      // The form comes from the side view at once – unless one was set already.
-      let shape
-      const full = size?.width && size.height && size.depth ? (size as Required<Size>) : null
-      if (full && drawing.side && !product.shape?.length) {
-        const rows = await readRows(src, drawing.side)
-        const frontRows = drawing.front ? await readRows(src, drawing.front) : null
-        const form = rows ? formFromProfiles(full, profileSteps(rows), frontRows ?? undefined) : []
-        if (form.length) shape = form
-      }
-      await setDrawing(product, drawing, shape)
-    } else {
-      // From 3D only the front is set: a drawing stays the drawing.
-      if (isDrawing && !frontOnly) await setDrawing(product, null)
-      const q = kind && cornersOn ? shownQuad : null
-      const r3 = (n: number) => Math.round(n * 1000) / 1000
-      await setPictureView(
-        product,
-        src,
-        kind,
-        q ? round(quadBox(q as Quad)) : kind && crop ? round(crop) : null,
-        q ? q.map((c) => ({ x: r3(c.x), y: r3(c.y) })) : undefined,
-      )
+    // A side only looked at stays as it was; with nothing set, the side shown is taken as it is.
+    const sides = Object.keys(set).length ? set : { [side]: { src, quad } }
+    const chosen: { v: PictureView; src: string; quad: Corner[]; crop: Crop }[] = []
+    for (const v of PICTURE_VIEWS) {
+      const it = sides[v]
+      if (!it) continue
+      const quad = it.quad ?? startQuad(v, it.src, (await measureOnce(it.src))?.crop)
+      const crop = boxOf(quad)
+      if (!isEmpty(crop)) chosen.push({ v, src: it.src, quad, crop })
+    }
+    const parts = chosen.filter((c) => frameOf(c.v, c.src))
+    const drawing = product.drawing && { ...product.drawing, ...Object.fromEntries(parts.map((c) => [c.v, c.crop])) }
+    const form = drawing && parts.length ? await formOf(drawing, size) : []
+    for (const { v, src, quad, crop } of chosen) {
+      const frame = frameOf(v, src)
+      if (frame) await setDrawingPart(product, src, frame, crop, form)
+      else
+        await setPictureView(
+          product,
+          src,
+          v,
+          crop,
+          quad.map((c) => ({ x: r3(c.x), y: r3(c.y) })),
+        )
     }
     onClose()
   }
-
-  const frameStyle = (c: Crop) => ({ left: `${c.x * 100}%`, top: `${c.y * 100}%`, width: `${c.w * 100}%`, height: `${c.h * 100}%` })
-  const status = corner
-    ? m.pictureView.secondCorner
-    : cornersOn && kind !== 'drawing'
-      ? m.pictureView.cornersHint
-      : kind === 'drawing'
-        ? !found
-          ? m.pictureView.finding
-          : unframed
-            ? null
-            : parts[frame]
-              ? m.pictureView.frameSet(m.pictureView.frames[frame])
-              : m.pictureView.frameMissing(m.pictureView.frames[frame])
-        : crop
-          ? m.pictureView.drawn
-          : m.pictureView.automatic
+  const remove = async () => {
+    await clearFrom3D(product, src)
+    onClose()
+  }
 
   return (
-    <Modal open onClose={onClose} labelledBy="pview-title" className="pview-modal">
-      <div className="dialog pview">
-        <h2 id="pview-title">{frontOnly ? m.model3d.photoFront : m.pictureView.title}</h2>
-        {choices ? (
-          choices.length > 1 && (
-            <div className="pview-choices" role="group" aria-label={m.gallery.all}>
-              {choices.map((c, i) => (
+    <Modal open onClose={onClose} labelledBy="pview-title" className="gallery">
+      <div className="gallery-inner pview">
+        <div className="gallery-head">
+          <h2 id="pview-title" className="gallery-title">
+            {m.pictureView.model}
+          </h2>
+        </div>
+        <div className="gallery-stage pview-stage">
+          <div
+            ref={box}
+            className="pview-pic"
+            // In the picture's own shape, as large as the stage allows: the corners' shares then
+            // match the picture exactly (also drawings without a size of their own).
+            style={auto ? { aspectRatio: `${auto.nw} / ${auto.nh}`, width: `min(100cqw, calc(100cqh * ${auto.nw / auto.nh}))` } : undefined}
+          >
+            <img src={src} alt={m.gallery.alt(product.model, pictures.indexOf(src) + 1, pictures.length)} draggable={false} />
+            <Corners
+              quad={quad}
+              labels={m.pictureView.cornerNames.map((name, i) => m.pictureView.cornerAt(name, Math.round(quad[i].x * 100), Math.round(quad[i].y * 100)))}
+              box={box}
+              onMove={move}
+            />
+          </div>
+        </div>
+        <div className="gallery-foot pview-foot">
+          <p className="small">
+            {framed ? m.pictureView.hintDrawing : m.pictureView.hint} {!framed && <InfoTip text={m.pictureView.angleHint} />}
+          </p>
+          <div className="row">
+            <div className="seg" role="group" aria-label={m.pictureView.which}>
+              {PICTURE_VIEWS.map((v) => (
+                <button key={v} type="button" aria-pressed={side === v} onClick={() => setSide(v)}>
+                  {m.pictureView.views[v]}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn sm" onClick={() => setQuad(boxQuad(WHOLE))}>
+              {m.pictureView.whole}
+            </button>
+          </div>
+          {pictures.length > 1 && (
+            <div className="gallery-strip" role="group" aria-label={m.gallery.all}>
+              {pictures.map((c, i) => (
                 <button
                   key={c}
                   type="button"
-                  className="pview-choice"
-                  aria-label={m.pictureView.choice(i + 1)}
+                  className={`gallery-thumb${c === src ? ' current' : ''}`}
+                  aria-label={[m.pictureView.choice(i + 1), ...pictureWords(m, i === 0, usesOf(product, c))].join(' – ')}
                   aria-pressed={c === src}
                   onClick={() => choose(c)}
                 >
                   <img src={c} alt="" draggable={false} />
+                  <PictureMarks main={i === 0} uses={usesOf(product, c)} />
                 </button>
               ))}
             </div>
-          )
-        ) : (
-          <div className="seg" role="group" aria-label={m.pictureView.which}>
-            <button type="button" aria-pressed={kind === 'drawing'} onClick={() => setKind('drawing')}>
-              {m.pictureView.drawing}
-            </button>
-            {PICTURE_VIEWS.map((v) => (
-              <button key={v} type="button" aria-pressed={kind === v} onClick={() => setKind(v)}>
-                {m.pictureView.views[v]}
+          )}
+          <div className="row">
+            {usedIn3D(product, src) && (
+              <button type="button" className="btn sm" onClick={() => void remove()}>
+                {m.pictureView.remove}
               </button>
-            ))}
-            <button type="button" aria-pressed={kind === null} onClick={() => setKind(null)}>
-              {m.pictureView.none}
+            )}
+            <span className="spacer" />
+            <button type="button" className="btn sm" onClick={onClose}>
+              {m.common.cancel}
+            </button>
+            <button type="button" className="btn sm primary" onClick={() => void save()} disabled={isEmpty(boxOf(quad))}>
+              {m.common.save}
             </button>
           </div>
-        )}
-        {kind && (
-          <>
-            {/* While corners are set from 3D, the line below the picture says how. */}
-            {!(frontOnly && cornersOn) && (
-              <p className="muted small" aria-live="polite">
-                {kind !== 'drawing' ? m.pictureView.hint : unframed ? m.pictureView.notDrawn : m.pictureView.hintDrawing}
-              </p>
-            )}
-            {kind === 'drawing' && (
-              <div className="seg" role="group" aria-label={m.pictureView.frameWhich}>
-                {(['front', 'side'] as const).map((f) => (
-                  <button key={f} type="button" aria-pressed={frame === f} onClick={() => (setFrame(f), setCorner(null))}>
-                    {m.pictureView.frames[f]}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div
-              ref={box}
-              className="pview-pic"
-              // As wide as the picture's own shape allows in the space: the frame's shares then
-              // match the picture exactly (also drawings without a size of their own).
-              style={auto ? { aspectRatio: `${auto.nw} / ${auto.nh}`, width: `min(100%, calc(var(--pview-h) * ${auto.nw / auto.nh}))` } : undefined}
-              tabIndex={0}
-              role="group"
-              aria-roledescription={m.pictureView.area}
-              aria-label={
-                active
-                  ? m.pictureView.areaLabel(pct(active.x), pct(active.y), pct(active.w), pct(active.h))
-                  : m.pictureView.frameMissing(m.pictureView.frames[frame])
-              }
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={() => (drag.current = null)}
-              onKeyDown={onKey}
-            >
-              <img src={src} alt="" draggable={false} />
-              {kind === 'drawing' ? (
-                (['front', 'side'] as const).map(
-                  (f) =>
-                    parts[f] && (
-                      <span key={f} className={`pview-frame${f === frame ? '' : ' other'}`} style={frameStyle(parts[f]!)} aria-hidden="true">
-                        <span className={`pview-frame-label${parts[f]!.x > 0.5 ? ' flip' : ''}`}>{m.pictureView.frames[f]}</span>
-                      </span>
-                    ),
-                )
-              ) : cornersOn ? (
-                <Corners quad={shownQuad} labels={m.pictureView.cornerNames} box={box} onMove={moveCorner} />
-              ) : (
-                <span className={`pview-frame${crop ? '' : ' auto'}`} style={frameStyle(active!)} aria-hidden="true" />
-              )}
-              {corner && <span className="pview-corner" style={{ left: `${corner.x * 100}%`, top: `${corner.y * 100}%` }} aria-hidden="true" />}
-            </div>
-            <div className="row pview-tools">
-              <span className="muted small" aria-live="polite">
-                {status}
-              </span>
-              <span className="spacer" />
-              {kind === 'drawing' ? (
-                <button type="button" className="btn sm" onClick={() => void find(true)}>
-                  {m.pictureView.auto}
-                </button>
-              ) : (
-                <>
-                  <button type="button" className="btn sm" aria-pressed={cornersOn} onClick={() => setCornersOn((on) => !on)}>
-                    {m.pictureView.cornersToggle}
-                  </button>
-                  <button type="button" className="btn sm" onClick={() => setCrop(null)} disabled={!crop || cornersOn}>
-                    {m.pictureView.auto}
-                  </button>
-                  <button type="button" className="btn sm" onClick={() => (setCrop(WHOLE), setQuad(null))}>
-                    {m.pictureView.whole}
-                  </button>
-                </>
-              )}
-            </div>
-          </>
-        )}
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {m.common.cancel}
-          </button>
-          <button type="button" className="btn primary" onClick={() => void save()} disabled={kind === 'drawing' && !parts.front && !parts.side}>
-            {m.common.save}
-          </button>
         </div>
       </div>
     </Modal>
   )
 }
 
-/**
- * The four corners of a side in a photo taken from an angle, each a point to drag (or move with
- * the arrow keys), joined by lines so the shape of the side shows.
- */
+/** The four corners of a side, each a point to drag (or move with the arrow keys), joined by lines so its shape shows. */
 function Corners({
   quad,
   labels,

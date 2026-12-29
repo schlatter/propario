@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPart, fitShape, formFromProfiles, moveCut, profileSteps, removePart, rowExtents, splitAt } from '../src/domain/form'
+import { addPart, fitShape, formFromProfiles, moveCut, profileSteps, removePart, rowExtents, savable, splitAt } from '../src/domain/form'
 import { drawnSize } from '../src/domain/size'
 
 const size = { width: 100, height: 200, depth: 40 }
@@ -123,5 +123,20 @@ describe('reading a form from a drawing', () => {
     const withFront = formFromProfiles(size, profileSteps(rowExtents(side, 40, 200)), rowExtents(front, 100, 200))
     expect(withFront.map((p) => p.w)).toEqual([100, 90])
     expect(formFromProfiles(size, [{ h: 1, v: 1 }])).toEqual([])
+  })
+})
+
+describe('a form read from a picture', () => {
+  const part = { w: 80, h: 20, d: 40 }
+
+  it('is taken as it is when the server takes it', () => {
+    expect(savable([part, part])).toEqual([part, part])
+    expect(savable([])).toEqual([])
+  })
+
+  it('is left out when the server would refuse it, and the drawing marked with it', () => {
+    expect(savable(Array.from({ length: 7 }, () => part))).toEqual([])
+    expect(savable([part, { w: 0, h: 150, d: 0 }])).toEqual([])
+    expect(savable([part, { ...part, h: 0 }])).toEqual([])
   })
 })

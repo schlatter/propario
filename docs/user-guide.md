@@ -106,9 +106,10 @@ yourself.
 seen – older than a week is marked), dimensions and every field, and the sections:
 
 - **Pictures:** swipe or use the arrows; paste a picture anywhere in the details with Ctrl+V.
-  _Update pictures_ adds, removes or picks the main picture; _Set for 3D_ marks a picture as the
-  front, side or a dimension drawing. In _3D_, _Put the photo on the front_ takes any of the pictures. A tap opens the pictures large, with the same menu for the
-  picture shown.
+  A tap opens them large. _Edit picture_ is the same menu in both places: it makes the picture shown the
+  main one, marks it as the dimension drawing or sets it _For 3D_, and adds, updates or deletes pictures. The
+  main picture comes first, the dimension drawing last; its front and side view are found for 3D. _For 3D_
+  takes the four corners of the front, side or back in any picture – also from _3D_, with _Put the photo on the front_.
 - **Offers:** what different shops ask. The cheapest total including shipping becomes the price.
   With a shop link, _Cashback (shop)_ opens an overview of cashback portals to look the shop up
   there; nothing of the product goes along.

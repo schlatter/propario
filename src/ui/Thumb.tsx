@@ -7,19 +7,7 @@ const PREVIEW = 320
  * Small product image that shows a large preview on hover or keyboard focus.
  * The preview is portalled to <body> so scrolling table containers cannot clip it.
  */
-export function Thumb({
-  src,
-  alt,
-  onClick,
-  label,
-  previewSize,
-}: {
-  src: string | null
-  alt: string
-  onClick?: () => void
-  label?: string
-  previewSize?: number
-}) {
+export function Thumb({ src, alt, onClick, label }: { src: string | null; alt: string; onClick?: () => void; label?: string }) {
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
 
@@ -46,16 +34,13 @@ export function Thumb({
       >
         <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />
       </button>
-      {open && ref.current && <Preview anchor={ref.current} src={src} alt={alt} size={previewSize} />}
+      {open && ref.current && <Preview anchor={ref.current} src={src} alt={alt} />}
     </>
   )
 }
 
-/**
- * Large image next to `anchor`, kept inside the viewport. Rendered into an open <dialog> when the
- * anchor sits in one (the drawer), since a modal dialog lies above everything outside it.
- */
-export function Preview({ anchor, src, alt, size = 300 }: { anchor: HTMLElement; src: string; alt: string; size?: number }) {
+/** Large image next to `anchor`, kept inside the viewport. */
+function Preview({ anchor, src, alt }: { anchor: HTMLElement; src: string; alt: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
@@ -73,15 +58,10 @@ export function Preview({ anchor, src, alt, size = 300 }: { anchor: HTMLElement;
   }, [anchor])
 
   return createPortal(
-    <div
-      ref={box}
-      className="thumb-preview"
-      role="presentation"
-      style={{ ...(pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }), ['--preview' as string]: `${size}px` }}
-    >
+    <div ref={box} className="thumb-preview" role="presentation" style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}>
       <img src={src} alt={alt} referrerPolicy="no-referrer" />
       {alt && <span className="thumb-caption">{alt}</span>}
     </div>,
-    anchor.closest('dialog') ?? document.body,
+    document.body,
   )
 }

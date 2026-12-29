@@ -2,14 +2,16 @@
  * A product's pictures, large: opens at a chosen picture, steps with ‹ ›, the arrow keys, a swipe
  * or the thumbnails. Every picture fits the stage whole, upright or wide. A tap on the picture
  * enlarges it around the tapped spot (also how a phone zooms in); the enlarged picture scrolls. The
- * first picture is the main one, marked with a star; the star makes another picture the main one,
- * which then moves to the front – as in classified-ad apps. Where one may edit, the pictures menu
- * from the details sits at the bottom, for the picture shown.
+ * thumbnails say what a picture is: a star the main one (always first), a ruler the dimension drawing
+ * (always last), a cube one used in 3D. Where one may edit, the menu from the details sits at the
+ * bottom, for the picture shown.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Modal } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { useI18n } from '../../i18n'
+import type { Messages } from '../../i18n/en'
+import type { PictureUse } from '../../ui/pictures'
 
 export function Gallery({
   pictures,
@@ -17,7 +19,8 @@ export function Gallery({
   start,
   open,
   onClose,
-  onMakeMain,
+  main = pictures[0],
+  uses,
   menu,
   notes,
 }: {
@@ -26,30 +29,45 @@ export function Gallery({
   start: number
   open: boolean
   onClose: () => void
-  /** Makes picture `i` the main one (moves it to the front); absent when one may not edit. */
-  onMakeMain?: (i: number) => void
-  /** The pictures menu for picture `i`; `show` moves to a picture. Absent when one may not edit. */
-  menu?: (i: number, show: (i: number) => void) => ReactNode
+  /** The main picture, the first by default; null while it is not known. */
+  main?: string | null
+  /** What a picture is used for. */
+  uses?: (src: string) => PictureUse[]
+  /** The menu for picture `i`; absent when one may not edit. */
+  menu?: (i: number) => ReactNode
   /** What the menu's last job said. */
   notes?: ReactNode
 }) {
   const { m } = useI18n()
-  const [index, setIndex] = useState(start)
+  /**
+   * By address, not position: a picture made the main one or the drawing moves, and stays in view.
+   * null: at `start`, whatever is there – a guest's pictures come one after another.
+   */
+  const [shown, setShown] = useState<string | null>(null)
+  const place = useRef(start)
   /** Enlarged: the picture's size on screen and the spot (0–1) to keep in the middle. */
   const [zoom, setZoom] = useState<{ width: number; height: number; x: number; y: number } | null>(null)
   const zoomed = zoom !== null
   const stage = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (open) {
-      setIndex(start)
+      setShown(menu ? pictures[start] : null)
       setZoom(null)
     }
   }, [open, start])
   const count = pictures.length
-  const at = Math.min(index, count - 1)
+  // One that was removed leaves its place to the next.
+  const found = shown === null ? start : pictures.indexOf(shown)
+  const at = Math.max(0, Math.min(found >= 0 ? found : place.current, count - 1))
+  useEffect(() => {
+    place.current = at
+    if (shown === null || pictures[at] === shown) return
+    setShown(pictures[at] ?? null)
+    setZoom(null)
+  })
   const go = (delta: number) => {
     if (count < 2) return
-    setIndex((i) => (i + delta + count) % count)
+    setShown(pictures[(at + delta + count) % count])
     setZoom(null)
   }
 
@@ -60,7 +78,7 @@ export function Gallery({
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
       // Not while a dialog opened from here sits on top (setting a picture's view uses the arrows).
       const from = e.target instanceof Element ? e.target.closest('dialog') : null
-      if (from && !from.classList.contains('gallery')) return
+      if (from && from !== stage.current?.closest('dialog')) return
       e.preventDefault()
       e.stopPropagation()
       go(e.key === 'ArrowLeft' ? -1 : 1)
@@ -75,6 +93,8 @@ export function Gallery({
   /** Enlarges to 2.5 times the fitted size around the tapped spot, or back to fitted. */
   const toggleZoom = (e: MouseEvent<HTMLButtonElement>) => {
     if (zoom) return setZoom(null)
+    // Enlarging chooses it: another one arriving before it does not take its place.
+    setShown(pictures[at])
     const img = e.currentTarget.querySelector('img')
     const box = stage.current
     if (!img?.naturalWidth || !box) return
@@ -95,8 +115,13 @@ export function Gallery({
     box.scrollTop = zoom.height * zoom.y - box.clientHeight / 2
   }, [zoom])
 
+  // The thumbnail of the picture shown, in sight: the drawing stands last.
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (open) strip.current?.children[at]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [open, at, count])
+
   if (!count) return null
-  const isMain = at === 0
   return (
     <Modal open={open} onClose={onClose} className="gallery" labelledBy="gallery-title">
       <div
@@ -123,20 +148,6 @@ export function Gallery({
           <span className="gallery-count" aria-live="polite">
             {m.gallery.position(at + 1, count)}
           </span>
-          {onMakeMain && (
-            <button
-              type="button"
-              className={`btn sm gallery-star${isMain ? ' is-main' : ''}`}
-              aria-pressed={isMain}
-              disabled={isMain}
-              onClick={() => {
-                onMakeMain(at)
-                setIndex(0)
-              }}
-            >
-              <Glyph name="star" /> {isMain ? m.gallery.isMain : m.gallery.makeMain}
-            </button>
-          )}
           <button type="button" className="icon-btn" onClick={onClose} aria-label={m.common.close} title={m.common.close}>
             <Glyph name="close" />
           </button>
@@ -166,40 +177,47 @@ export function Gallery({
         {(count > 1 || menu) && (
           <div className="gallery-foot">
             {count > 1 && (
-              <div className="gallery-strip" role="group" aria-label={m.gallery.all}>
-                {pictures.map((src, i) => (
-                  <button
-                    key={src}
-                    type="button"
-                    className={`gallery-thumb${i === at ? ' current' : ''}`}
-                    aria-current={i === at}
-                    aria-label={m.gallery.alt(name, i + 1, count) + (i === 0 ? ` – ${m.gallery.isMain}` : '')}
-                    onClick={() => {
-                      setIndex(i)
-                      setZoom(null)
-                    }}
-                  >
-                    <img src={src} alt="" referrerPolicy="no-referrer" draggable={false} />
-                    {i === 0 && (
-                      <span className="gallery-main-mark" aria-hidden="true">
-                        <Glyph name="star" />
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-            {menu && (
-              <div className="gallery-menu">
-                {menu(at, (i) => {
-                  setIndex(i)
-                  setZoom(null)
+              <div ref={strip} className="gallery-strip" role="group" aria-label={m.gallery.all}>
+                {pictures.map((src, i) => {
+                  const use = uses?.(src) ?? []
+                  return (
+                    <button
+                      key={src}
+                      type="button"
+                      className={`gallery-thumb${i === at ? ' current' : ''}`}
+                      aria-current={i === at}
+                      aria-label={[m.gallery.alt(name, i + 1, count), ...pictureWords(m, src === main, use)].join(' – ')}
+                      onClick={() => {
+                        setShown(src)
+                        setZoom(null)
+                      }}
+                    >
+                      <img src={src} alt="" referrerPolicy="no-referrer" draggable={false} />
+                      <PictureMarks main={src === main} uses={use} />
+                    </button>
+                  )
                 })}
               </div>
             )}
+            {menu && <div className="gallery-menu">{menu(at)}</div>}
           </div>
         )}
       </div>
     </Modal>
   )
 }
+
+/** What a picture is, on its thumbnail; `pictureWords` says the same in its label. */
+export function PictureMarks({ main, uses }: { main: boolean; uses: PictureUse[] }) {
+  const glyphs = [...(main ? (['star'] as const) : []), ...uses.map((u) => (u === 'drawing' ? ('ruler' as const) : ('cube' as const)))]
+  return (
+    <span className="gallery-marks" aria-hidden="true">
+      {glyphs.map((g) => (
+        <span key={g} className={`gallery-mark ${g}`}>
+          <Glyph name={g} />
+        </span>
+      ))}
+    </span>
+  )
+}
+export const pictureWords = (m: Messages, main: boolean, uses: PictureUse[]) => [...(main ? [m.gallery.isMain] : []), ...uses.map((u) => m.pictureView[u])]

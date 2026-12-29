@@ -315,7 +315,7 @@ function DrawerContent({
             name={name}
             canEdit={canEdit}
             size={sizeOf(p, sizeFields(data.properties))}
-            actions={<Open3D products={[p]} data={data} edit />}
+            actions={<Open3D products={[p]} data={data} edit={canEdit} />}
             onBrickset={legoSet && canEdit ? () => void update({ set: legoSet }) : undefined}
           />
           {/* What is compared first, each on one line: the price with its date, then the dimensions. */}

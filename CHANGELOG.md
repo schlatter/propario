@@ -9,10 +9,20 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `New` **Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring more** by @schlatter in #254<br>
   All of them bring the size, Segmüller also the price, Roller the picture, Porta and Möbel Boss the weight. For
   the bookmark, set it up again (_Settings_).
+- `New` **One menu for a product's pictures, _Edit picture_** by @schlatter in #265<br>
+  The same in the details and in the large view: main picture, dimension drawing, _For 3D_, add, update, delete.
+  A dimension drawing is marked with one tap and always stands last; symbols on the thumbnails show what a
+  picture is. Deleting a picture now asks first.
+- `New` **The details no longer enlarge a picture under the mouse** by @schlatter in #265<br>
+  A click opens it large. The table keeps its preview.
+- `Fixed` **The 3D view of a product stands in the middle of the screen** by @schlatter in #265<br>
+  On a wide screen it stood to the left. It is also larger there.
+- `Fixed` **Some dimension drawings could not be marked** by @schlatter in #265<br>
+  Those whose side view has many steps or a very thin part.
 - `Fixed` **_Put the photo on the front_ in 3D lets you choose the picture** by @schlatter in #262<br>
-  It sets nothing but the front. Before, it always took the main picture and could replace the dimension drawing.
+  Before, it always took the main picture and could replace the dimension drawing.
 - `Fixed` **A photo of a room is no longer read as a dimension drawing** by @schlatter in #262<br>
-  The dialog says so and sets no frames.
+  No front or side view is set in it.
 
 ## 0.42.0 — 2026-12-29
 

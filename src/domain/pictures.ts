@@ -104,6 +104,11 @@ export function withMain(p: Pictures, path: string, max: number): Pictures | nul
   return rest.length > max ? null : { image: path, images: rest }
 }
 
+/** The order pictures are shown in: the main one first, the dimension drawing last – unless it is the main one. */
+export function drawingLast(paths: string[], drawing: string | undefined): string[] {
+  return drawing && paths.indexOf(drawing) > 0 ? [...paths.filter((x) => x !== drawing), drawing] : paths
+}
+
 /** Removes a picture; when it was the main one, the next takes its place. */
 export function without(p: Pictures, path: string): Pictures {
   const rest = allOf(p).filter((x) => x !== path)

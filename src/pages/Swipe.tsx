@@ -15,7 +15,7 @@ import { Glyph } from '../ui/Glyph'
 import { CheckStrip, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
-import { usePictures } from '../ui/pictures'
+import { mainOf, usePictures, usesOf } from '../ui/pictures'
 
 /** Distance in px after which letting go counts as a vote. */
 const THRESHOLD = 110
@@ -345,7 +345,15 @@ function Card({
         )}
       </div>
       {pictures.length > 0 && (
-        <Gallery pictures={pictures.filter((x) => x !== undefined)} name={displayName(p, m)} start={0} open={gallery} onClose={() => setGallery(false)} />
+        <Gallery
+          pictures={pictures.filter((x) => x !== undefined)}
+          name={displayName(p, m)}
+          start={0}
+          open={gallery}
+          main={mainOf(p, pictures)}
+          uses={(x) => usesOf(p, x)}
+          onClose={() => setGallery(false)}
+        />
       )}
     </article>
   )

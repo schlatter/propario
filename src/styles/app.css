@@ -2294,7 +2294,7 @@ table.map {
 .thumb-preview {
   position: fixed;
   z-index: 60;
-  width: calc(var(--preview, 300px) + 20px);
+  width: 320px;
   padding: 10px 10px 0;
   background: #fff;
   border: 1px solid var(--line-strong);
@@ -2305,8 +2305,8 @@ table.map {
 }
 .thumb-preview img {
   display: block;
-  width: var(--preview, 300px);
-  height: var(--preview, 300px);
+  width: 300px;
+  height: 300px;
   object-fit: contain;
 }
 .thumb-caption {
@@ -2578,6 +2578,26 @@ table.map {
   max-width: 280px;
   font-size: 12px;
   color: var(--muted);
+}
+.menu-list .menu-head {
+  margin: 4px 10px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.menu-list .tick {
+  display: grid;
+  margin-left: auto;
+  color: var(--brand-text);
+}
+@media (pointer: coarse) {
+  .picture-menu > button,
+  .pimg-bar .btn {
+    min-height: 44px;
+  }
+  .pimg-bar .btn {
+    min-width: 44px;
+  }
 }
 .menu-list > button:disabled {
   opacity: 0.5;
@@ -4333,6 +4353,13 @@ dialog.gallery::backdrop {
   flex-direction: column;
   height: 100%;
 }
+.gallery-head,
+.gallery-strip,
+.pview-foot,
+.gallery-menu .menu > button {
+  /* On the always dark bars: the dark theme's focus ring. */
+  --focus: #8fdade;
+}
 .gallery-head {
   display: flex;
   align-items: center;
@@ -4359,15 +4386,6 @@ dialog.gallery::backdrop {
   color: #eceeea;
   border-color: #454a50;
   background: transparent;
-}
-.gallery-star.is-main {
-  color: var(--accent);
-  border-color: var(--accent);
-  opacity: 1;
-}
-.gallery-star svg {
-  width: 14px;
-  height: 14px;
 }
 .gallery-stage {
   position: relative;
@@ -4444,6 +4462,8 @@ dialog.gallery::backdrop {
   display: flex;
   gap: 8px;
   overflow-x: auto;
+  /* Room for the ring round the picture shown. */
+  padding: 4px;
 }
 /* The pictures menu from the details, for the picture shown; its list keeps the page's colours. */
 .gallery-menu {
@@ -4464,7 +4484,9 @@ dialog.gallery::backdrop {
 /* On a touch screen the menu and its items are full touch targets. */
 @media (pointer: coarse) {
   .gallery-foot .btn,
+  .gallery-head .icon-btn,
   .gallery .menu-list > button {
+    min-width: 44px;
     min-height: 44px;
   }
 }
@@ -4480,28 +4502,37 @@ dialog.gallery::backdrop {
   cursor: pointer;
 }
 .gallery-thumb.current {
-  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px #0d0f11,
+    0 0 0 4px #fff;
 }
 .gallery-thumb img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.gallery-main-mark {
+/* What a picture is: a star the main one, a ruler the dimension drawing, a cube one used in 3D. */
+.gallery-marks {
   position: absolute;
-  top: 2px;
-  left: 2px;
+  inset: 2px 2px auto;
+  display: flex;
+  flex-wrap: wrap;
+}
+.gallery-mark {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
 }
-.gallery-main-mark svg {
-  width: 11px;
-  height: 11px;
+.gallery-mark.cube {
+  margin-left: auto;
+}
+.gallery-mark svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------- add or update products from a table ---------- */
@@ -7337,25 +7368,22 @@ table.compare.duel {
   background: var(--surface);
   border: 1px solid var(--line);
 }
-.pview {
+/* "For 3D" in the look of the large view: the picture with a side's four corners to drag. */
+.pview-stage {
+  /* Always white, so the points and their focus ring keep the light theme's colours. */
+  --brand: #1f7a80;
+  --focus: #0f5257;
+  container-type: size;
   display: grid;
-  gap: 12px;
-  max-width: 560px;
-}
-.pview h2,
-.pview p {
-  margin: 0;
+  place-items: center;
+  /* Room for the points on the picture's own edge. */
+  padding: 24px;
 }
 .pview-pic {
-  --pview-h: min(55vh, 480px);
   position: relative;
-  min-height: 120px;
-  justify-self: center;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: #fff;
+  max-width: 100%;
+  max-height: 100%;
   touch-action: none;
-  cursor: crosshair;
   user-select: none;
 }
 .pview-pic img {
@@ -7364,52 +7392,51 @@ table.compare.duel {
   height: 100%;
   pointer-events: none;
 }
-.pview-pic:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+.pview-foot {
+  /* Always dark, in both themes. */
+  --sunken: #23282b;
+  --surface: #454a50;
+  --ink: #eceeea;
+  --bg: #0d0f11;
+  --muted: #c9ccc6;
+  --brand-text: #79cbcf;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
-/* From 3D: which of the product's pictures goes on the front. */
-.pview-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+/* Low screens keep their height for the picture: one row where there is width. */
+@media (min-width: 600px) {
+  .pview-foot {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+  .pview-foot > p {
+    flex: 1 0 100%;
+  }
+  .pview-foot > .gallery-strip {
+    flex-basis: 200px;
+  }
+  .pview-foot > .row:last-child {
+    margin-left: auto;
+  }
 }
-.pview-choice {
-  flex: none;
-  width: 60px;
-  height: 60px;
-  padding: 2px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
-  cursor: pointer;
+.pview-foot p {
+  margin: 0;
 }
-.pview-choice[aria-pressed='true'] {
+.pview-foot .seg {
+  color: var(--ink);
+}
+.gallery .pview-foot .btn.primary {
+  background: var(--brand);
   border-color: var(--brand);
-  box-shadow: inset 0 0 0 1px var(--brand);
+  color: var(--brand-ink);
 }
-.pview-choice img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-/* Outside the frame dimmed, the frame itself petrol: it is what you set. */
-.pview-frame {
-  position: absolute;
-  border: 2px solid var(--brand);
-  box-shadow: 0 0 0 9999px rgb(18 26 27 / 0.45);
-  pointer-events: none;
-}
-.pview-frame.auto {
-  border-style: dashed;
-}
-/* Corners of a side photographed from an angle: four points to drag, joined by a petrol line. */
 .pview-quad {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  overflow: visible;
   pointer-events: none;
 }
 .pview-quad polygon {
@@ -7421,7 +7448,7 @@ table.compare.duel {
   position: absolute;
   width: 28px;
   height: 28px;
-  margin: -16px 0 0 -16px;
+  transform: translate(-50%, -50%);
   padding: 0;
   border-radius: 50%;
   border: 3px solid #fff;
@@ -7434,67 +7461,18 @@ table.compare.duel {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
-/* A drawing has two frames: the one being set petrol, the other quiet and see-through. */
-.pview-frame.other {
-  border: 2px dashed var(--line-strong);
-  box-shadow: none;
-}
-.pview-frame-label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  padding: 1px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--brand-ink);
-  background: var(--brand);
-  border-radius: 0 0 4px 0;
-}
-/* A frame in the right half carries its label on its right edge, so a long word
-   (German "Seitenansicht") stays inside the picture instead of being cut off. */
-.pview-frame-label.flip {
-  left: auto;
-  right: 0;
-  border-radius: 0 0 0 4px;
-}
-/* On touch screens every button in this dialog is a full 44 px target (docs/brand.md);
-   with a mouse it stays as it is. Scoped to the dialog, like .page-step .btn. */
+/* On a touch screen every button here is a full 44 px target (docs/brand.md). The points stay
+   28 px so they do not hide the corner; only their touch area grows (11 px each side). */
 @media (pointer: coarse) {
   .pview .seg button,
   .pview .btn {
     min-height: 44px;
   }
-  /* The dot stays 28 px so it does not hide the corner; only the touch area
-     grows, to 44 px (28 px dot, border included, plus 11 px each side). */
   .pview-handle::before {
     content: '';
     position: absolute;
     inset: -11px;
   }
-}
-.pview-frame.other .pview-frame-label {
-  color: var(--ink);
-  background: var(--sunken);
-}
-.pview-corner {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -8px 0 0 -8px;
-  border-radius: 50%;
-  background: var(--brand);
-  border: 2px solid #fff;
-  pointer-events: none;
-}
-.pview-tools .btn[aria-pressed='true'] {
-  background: var(--brand-soft);
-  border-color: var(--brand);
-  color: var(--brand-text);
-}
-.pview-tools {
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 /* ---------- 3D and the room (Model3D.tsx) ---------- */
@@ -7503,6 +7481,8 @@ dialog.model3d-modal {
   max-width: none;
 }
 .model3d {
+  /* As wide as its dialog: a narrower card would stand at the dialog's left edge. */
+  width: 100%;
   display: grid;
   gap: 10px;
 }

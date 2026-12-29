@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { updateProduct } from '../../db/repo'
-import type { Product } from '../../db/types'
+import type { Drawing, Product, ShapePart } from '../../db/types'
 import type { Size } from '../../domain/size'
 import { hostOf, safeHref } from '../../domain/values'
 import { useI18n } from '../../i18n'
@@ -15,6 +15,7 @@ import {
   pageState,
   productImage,
   removePicture,
+  setDrawing,
   watchPages,
   type ImageErrorCode,
 } from '../../images'
@@ -22,18 +23,20 @@ import { isDemo } from '../../demo'
 import { MAX_PICTURES } from '../../shared/records.ts'
 import type { ProductFacts } from '../../shared/product-facts.ts'
 import { Glyph } from '../../ui/Glyph'
-import { Preview } from '../../ui/Thumb'
 import { filledLabels } from '../../domain/display'
+import { useConfirm, useToast } from '../../ui/Dialog'
+import { picturesOf, usedIn3D, usesOf } from '../../ui/pictures'
 import { Gallery } from './Gallery'
 import { Menu } from '../../ui/Menu'
 import { viewsOf } from '../../domain/pictures'
 import { BookmarkSetup, PageStep } from './PageStep'
 import { PictureViewDialog } from './PictureViewDialog'
+import { drawingOf, formOf } from './useMeasured'
 
 /**
  * Pictures in the product drawer: a strip as wide as the drawer that a finger swipes through
  * (a swipe here changes the picture, never the product), dots below, a tap opens the gallery.
- * One menu loads, adds or removes pictures. Ctrl+V anywhere in the details (outside a text field)
+ * One menu says what the picture is for, loads, adds or deletes pictures – the same in the gallery. Ctrl+V anywhere in the details (outside a text field)
  * or dropping on the strip adds a picture; a new picture never replaces one (src/images.ts).
  */
 export function ProductImage({
@@ -53,6 +56,8 @@ export function ProductImage({
   onBrickset?: () => void
 }) {
   const { m, fmt } = useI18n()
+  const confirm = useConfirm()
+  const toast = useToast()
   const file = useRef<HTMLInputElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
@@ -60,14 +65,6 @@ export function ProductImage({
   /** Whether that error is the shop page's, not a picture's. */
   const [pageError, setPageError] = useState(false)
   const [over, setOver] = useState(false)
-  // Large view beside the drawer: on hover or keyboard focus (a tap opens the gallery instead).
-  const box = useRef<HTMLDivElement>(null)
-  const [zoom, setZoom] = useState(false)
-  /** As large as the stored copy (640 px) allows and the screen has room for beside the drawer. */
-  const zoomSize = () => {
-    const beside = window.innerWidth >= 900 ? window.innerWidth - 700 : window.innerWidth - 40
-    return Math.max(220, Math.min(600, beside, window.innerHeight - 100))
-  }
   /** The price the shop page states, offered when it differs from the product's price. */
   const [pagePrice, setPagePrice] = useState<number | null>(null)
   /** What the last page read filled in, to say so. */
@@ -127,8 +124,8 @@ export function ProductImage({
     return () => document.removeEventListener('paste', onPaste)
   }, [])
   const further = (p.images ?? []).filter(isPicture)
-  /** All pictures, the main one first. */
-  const pictures = src ? [src, ...further] : []
+  /** All pictures: the main one first, the dimension drawing last. */
+  const pictures = picturesOf(p)
   /** The picture in view: follows the strip's scroll position. */
   const [shownAt, setShownAt] = useState(0)
   const at = Math.min(shownAt, Math.max(0, pictures.length - 1))
@@ -148,28 +145,61 @@ export function ProductImage({
     }
     setShownAt(i)
   }
+  // Made the main picture or the drawing, a picture changes its place: the strip goes with it.
+  const inView = useRef({ order: '', src: '' })
+  const order = pictures.join()
+  useLayoutEffect(() => {
+    const before = inView.current
+    const now = pictures.indexOf(before.src)
+    if (before.order !== order && now >= 0 && now !== at) {
+      inView.current = { order, src: before.src }
+      show(now)
+    } else inView.current = { order, src: pictures[at] ?? '' }
+  }, [order, at])
   const [gallery, setGallery] = useState<number | null>(null)
   /** The picture whose side and part are being set (src/pages/project/PictureViewDialog.tsx). */
   const [marking, setMarking] = useState<string | null>(null)
   /** Picture `i` becomes the main one; the former main one stays as a further picture. By path, not position: the list may have changed meanwhile. */
   const makeMain = (i: number) => void makeMainPicture(p, pictures[i])
   const remove = async (i: number) => {
+    const path = pictures[i]
+    if (!(await confirm({ title: m.image.removeAsk, confirmLabel: m.common.delete, danger: true }))) return
     // The last picture gone: nothing is left to show large.
     if (pictures.length === 1) setGallery(null)
-    await removePicture(p, pictures[i])
+    await removePicture(p, path)
+  }
+  const read = useRef(0)
+  /** Picture `i` becomes the dimension drawing, its front and side view found in it – or is none any more. */
+  const toggleDrawing = async (i: number) => {
+    const path = pictures[i]
+    if (p.drawing?.src === path) {
+      await setDrawing(p, null)
+      return
+    }
+    const reading = ++read.current
+    let drawing: Drawing | undefined
+    let form: ShapePart[] = []
+    await run(async () => {
+      drawing = await drawingOf(path)
+      form = await formOf(drawing, size)
+    })
+    // Another picture was marked meanwhile: that one counts.
+    if (!drawing || reading !== read.current || !(await setDrawing(p, drawing, form))) return
+    toast(m.pictureView.marked[drawing.side ? 'both' : drawing.front ? 'front' : 'none'])
   }
   /**
-   * The pictures menu, for picture `i`: in the drawer and, the same, in the gallery.
-   * `onMain` follows the picture that became the main one; `floating` opens it where there is room.
+   * The menu for picture `i`, the same in the drawer and in the gallery: what the picture is for
+   * (a tick says what it is already), then loading, adding and deleting.
    */
-  const picturesMenu = (i: number, onMain: () => void, floating?: boolean) => (
+  const pictureMenu = (i: number) => (
     <Menu
-      label={m.image.menuLabel}
+      label={m.image.menu}
       className="btn sm"
-      floating={floating}
+      listClassName="picture-menu"
+      floating
       trigger={
         <>
-          <Glyph name="image" /> {m.image.menu}
+          <Glyph name="image" /> <span className="hide-narrow">{m.image.menu}</span>
         </>
       }
     >
@@ -178,12 +208,28 @@ export function ProductImage({
           close()
           job()
         }
+        const uses = stored ? usesOf(p, pictures[i]) : []
+        const tick = (title?: string) => (
+          <span className="tick">
+            <Glyph name="check" title={title} />
+          </span>
+        )
         return (
           <>
-            {link && (
-              <button type="button" disabled={busy} onClick={act(() => void run(() => loadProductImage(p, link), true))}>
-                <Glyph name="refresh" /> {stored ? m.image.reload : m.image.fromLink}
-              </button>
+            {stored && (
+              <>
+                <p className="menu-head">{m.pictureView.use}</p>
+                <button type="button" aria-pressed={i === 0} onClick={act(() => i > 0 && makeMain(i))}>
+                  <Glyph name="star" /> {m.gallery.isMain} {i === 0 && tick()}
+                </button>
+                <button type="button" aria-pressed={uses.includes('drawing')} onClick={act(() => void toggleDrawing(i))}>
+                  <Glyph name="ruler" /> {m.pictureView.drawing} {uses.includes('drawing') && tick()}
+                </button>
+                <button type="button" aria-haspopup="dialog" onClick={act(() => setMarking(pictures[i]))}>
+                  <Glyph name="cube" /> {m.pictureView.modelOpen} {usedIn3D(p, pictures[i]) && tick(m.pictureView.inUse)}
+                </button>
+                <hr />
+              </>
             )}
             {/* Choosing never replaces: without a picture it becomes the main one, otherwise it is added. */}
             {(!stored || further.length < MAX_PICTURES) && (
@@ -191,23 +237,21 @@ export function ProductImage({
                 <Glyph name={stored ? 'plus' : 'upload'} /> {stored ? m.image.addFurther : m.image.chooseFile}
               </button>
             )}
-            {stored && (
-              <button type="button" onClick={act(() => setMarking(pictures[i]))}>
-                <Glyph name="crop" /> {m.pictureView.open}
+            {link && (
+              <button type="button" disabled={busy} onClick={act(() => void run(() => loadProductImage(p, link), true))}>
+                <Glyph name="refresh" /> {stored ? m.image.reload : m.image.fromLink}
               </button>
             )}
-            {stored && i > 0 && (
-              <button type="button" onClick={act(() => (makeMain(i), onMain()))}>
-                <Glyph name="star" /> {m.gallery.makeMain}
-              </button>
+            {stored ? (
+              <>
+                <hr />
+                <button type="button" className="danger" onClick={act(() => void remove(i))}>
+                  <Glyph name="trash" /> {m.image.remove}
+                </button>
+              </>
+            ) : (
+              <p className="menu-note">{m.image.pasteHint}</p>
             )}
-            {stored && (
-              <button type="button" className="danger" onClick={act(() => void remove(i))}>
-                <Glyph name="trash" /> {pictures.length > 1 ? m.image.removeFurther(i) : m.image.remove}
-              </button>
-            )}
-            {/* The tip speaks of the details; in the gallery they are out of sight. */}
-            {!floating && <p className="menu-note">{m.image.pasteHint}</p>}
           </>
         )
       }}
@@ -246,32 +290,19 @@ export function ProductImage({
   )
   const openGallery = () => {
     if (!src) return
-    setZoom(false)
     setGallery(at)
   }
 
   return (
     <div className="pimg">
       <div
-        ref={box}
         className={`pimg-stage${over ? ' over' : ''}${src ? ' zoomable' : ' empty'}${ask ? ' ask' : ''}`}
         tabIndex={0}
-        onPointerEnter={(e) => src && e.pointerType === 'mouse' && setZoom(true)}
-        // Also when the picture appears under a resting pointer (e.g. right after opening the details).
-        onPointerMove={(e) => src && e.pointerType === 'mouse' && !zoom && setZoom(true)}
-        onPointerLeave={() => setZoom(false)}
         // A tap opens the gallery; a swipe scrolls the strip and is no tap.
         onClick={openGallery}
-        onFocus={(e) => src && e.currentTarget.matches(':focus-visible') && setZoom(true)}
-        onBlur={() => setZoom(false)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return
-          if (e.key === 'Escape' && zoom) {
-            // Close the large view, not the drawer.
-            e.preventDefault()
-            e.stopPropagation()
-            setZoom(false)
-          } else if ((e.key === 'Enter' || e.key === ' ') && src) {
+          if ((e.key === 'Enter' || e.key === ' ') && src) {
             e.preventDefault()
             openGallery()
           } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && pictures.length > 1) {
@@ -295,7 +326,7 @@ export function ProductImage({
         }}
       >
         {src ? (
-          <div ref={track} className="pimg-track" onScroll={(e) => onTrackScroll(e.currentTarget)}>
+          <div ref={track} className="pimg-track" onPointerDown={() => (heading.current = null)} onScroll={(e) => onTrackScroll(e.currentTarget)}>
             {pictures.map((pic, i) => (
               <div className="pimg-slide" key={pic} aria-hidden={i !== at}>
                 <img src={pic} alt={i === 0 ? name : m.gallery.alt(name, i + 1, pictures.length)} referrerPolicy="no-referrer" draggable={false} />
@@ -351,7 +382,6 @@ export function ProductImage({
         )}
         {(busy || page === 'reading') && <span className="pimg-busy">{m.image.working}</span>}
       </div>
-      {zoom && src && box.current && <Preview anchor={box.current} src={pictures[at]} alt={name} size={zoomSize()} />}
       <div className="pimg-bar">
         {pictures.length > 1 && (
           <div className="pimg-dots" role="group" aria-label={m.gallery.all}>
@@ -364,7 +394,7 @@ export function ProductImage({
         )}
         <span className="spacer" />
         {actions}
-        {picturesMenu(at, () => show(0))}
+        {canEdit && pictureMenu(at)}
         {link && !ask && (
           // The shop page, at hand: it is where the product is bought and checked.
           <a className="btn sm primary product-link" href={link} target="_blank" rel="noopener noreferrer">
@@ -395,8 +425,8 @@ export function ProductImage({
         start={gallery ?? 0}
         open={gallery !== null && pictures.length > 0}
         onClose={() => setGallery(null)}
-        onMakeMain={(i) => (makeMain(i), show(0))}
-        menu={(i, showAt) => picturesMenu(i, () => (showAt(0), show(0)), true)}
+        uses={(x) => usesOf(p, x)}
+        menu={canEdit ? pictureMenu : undefined}
         notes={
           (busy || filled || pagePrice !== null || error) && (
             <>

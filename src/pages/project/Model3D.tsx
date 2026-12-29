@@ -74,6 +74,11 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
   const fieldSize = items.find((i) => i.id === edit?.id)?.size ?? {}
   /** The form being set (cm), inside the product's size; empty: one box. Shown in 3D as it changes. */
   const [draft, setDraft] = useState<ShapePart[]>(() => fitShape(edit?.shape ?? [], fieldSize))
+  // A form read from a drawing whose side view was set from here shows at once.
+  const savedShape = JSON.stringify(edit?.shape ?? [])
+  useEffect(() => {
+    if (!draft.length && edit?.shape?.length) setDraft(fitShape(edit.shape, fieldSize))
+  }, [savedShape])
   const shown = items.map((i) => (edit && i.id === edit.id ? { ...i, shape: draft } : i))
   const placed = arrange(shown)
   const [arId, setArId] = useState(placed.boxes[0]?.id ?? '')
@@ -522,7 +527,9 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
                 }
               />
             )}
-            {edit && settingFront && front && <PictureViewDialog product={edit} src={front} choices={pictures} onClose={() => setSettingFront(false)} />}
+            {edit && settingFront && front && (
+              <PictureViewDialog product={edit} src={front} side="front" size={fieldSize} onClose={() => setSettingFront(false)} />
+            )}
           </>
         )}
         {/* Shown over the camera picture while in the room: the whole screen reads touches, the bar has the buttons. */}

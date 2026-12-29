@@ -61,9 +61,7 @@ test('desktop', async ({ browser }) => {
 test('phone', async ({ browser }) => {
   const page = await browser.newPage({ viewport: phone, deviceScaleFactor: 2, locale: 'en-GB', hasTouch: true, isMobile: true })
   await demo(page, /Living-room sideboard/)
-  // A tap, as on a phone: a mouse click would leave the pointer over the picture in the details,
-  // and the hover preview would show it enlarged on top (#11).
-  // The click that opened the comparison left the pointer where the details' picture appears.
+  // A tap, as on a phone, and no pointer left over a picture in the table: its preview would lie on top (#11).
   await page.mouse.move(0, 0)
   await page.getByRole('button', { name: 'Arvika', exact: true }).tap()
   await page.locator('dialog.drawer').waitFor()

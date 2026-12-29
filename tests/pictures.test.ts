@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct } from '../src/db/factories'
-import { markView, remapViews, viewsOf, viewsWithout, withAdded, withMain, without } from '../src/domain/pictures'
+import { drawingLast, markView, remapViews, viewsOf, viewsWithout, withAdded, withMain, without } from '../src/domain/pictures'
 import { checkFields, sanitize } from '../src/shared/records'
 
 const MAX = 8
@@ -136,5 +136,22 @@ describe('corners of a photo taken from an angle', () => {
     expect(checkFields('products', { views: { front: { src: pic, crop: null, quad } } })).toBeNull()
     expect(checkFields('products', { views: { front: { src: pic, crop: null, quad: quad.slice(0, 3) } } })).toMatch(/views/)
     expect(checkFields('products', { views: { front: { src: pic, crop: null, quad: [...quad.slice(0, 3), { x: 2, y: 0 }] } } })).toMatch(/views/)
+  })
+})
+
+describe('the order pictures are shown in', () => {
+  it('puts the dimension drawing last and leaves the others as they are', () => {
+    expect(drawingLast([main, a, b, n], a)).toEqual([main, b, n, a])
+    expect(drawingLast([main, a, b], b)).toEqual([main, a, b])
+  })
+
+  it('keeps the main picture first, also when it is the drawing', () => {
+    expect(drawingLast([main, a, b], main)).toEqual([main, a, b])
+  })
+
+  it('changes nothing without a drawing, or with one the product no longer has', () => {
+    expect(drawingLast([main, a], undefined)).toEqual([main, a])
+    expect(drawingLast([main, a], n)).toEqual([main, a])
+    expect(drawingLast([], a)).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n'
 
 /** Native <dialog> as modal: focus handling and Escape come from the browser. */
@@ -25,6 +25,13 @@ export function Modal({
     if (open && !d.open) d.showModal()
     if (!open && d.open) d.close()
   }, [open])
+  // Taken off the page while open: closed first, so the browser gives the focus back.
+  useLayoutEffect(() => {
+    const d = ref.current
+    return () => {
+      if (d?.open) d.close()
+    }
+  }, [])
   return (
     <dialog
       ref={ref}

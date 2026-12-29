@@ -189,39 +189,53 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   // … and what needs a server says so; sharing is not offered at all.
   await expect(page.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
   await page.getByRole('button', { name: 'Update picture', exact: true }).click()
   await expect(page.getByText('Not in the demo – reading shop pages needs your own account.')).toBeVisible()
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
 
-  // Arvika's dimension drawing: recognised as one, its front and side view found in it; the
-  // front frame is set anew by dragging across the cabinet.
+  // Arvika's dimension drawing, marked in one step: its front and side view are found in it, and
+  // under "For 3D" the frame of a view can be put right – it stays upright.
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
   await page.getByRole('button', { name: 'Show picture 2' }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
-  await page.getByRole('button', { name: 'Set for 3D' }).click()
-  await expect(page.getByRole('heading', { name: 'What does the picture show?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.getByText('Dimension drawing: front and side view found')).toBeVisible()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Dimension drawing')
+  await page.getByRole('button', { name: 'Edit picture' }).click()
   await expect(page.getByRole('button', { name: 'Dimension drawing' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText('Front view found – drag to set it anew.')).toBeVisible()
-  await page.getByRole('button', { name: 'Side view', exact: true }).click()
-  await expect(page.getByText('Side view found – drag to set it anew.')).toBeVisible()
-  await page.getByRole('button', { name: 'Front view', exact: true }).click()
-  const pic = page.locator('.pview-pic')
-  await expect.poll(() => pic.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
-  const area = (await pic.boundingBox())!
-  // The cabinet's front sits at 150–490 × 150–340 of the 640 × 480 drawing.
-  await page.mouse.move(area.x + area.width * (150 / 640), area.y + area.height * (150 / 480))
-  await page.mouse.down()
-  await page.mouse.move(area.x + area.width * (320 / 640), area.y + area.height * (250 / 480), { steps: 4 })
-  await page.mouse.move(area.x + area.width * (490 / 640), area.y + area.height * (340 / 480), { steps: 4 })
-  await page.mouse.up()
-  await expect(pic).toHaveAccessibleName(/left 23 %, top 31 %, 53 % wide, 40 % high/)
+  await page.getByRole('button', { name: 'For 3D' }).click()
+  const for3d = page.getByRole('dialog', { name: 'For 3D' })
+  const point = (name: string) => for3d.getByRole('button', { name: `Corner ${name}` })
+  const left = (name: string) => point(name).evaluate((el) => el.style.left)
+  await expect(point('top left')).toBeVisible()
+  // The cabinet's front sits at 150–490 of the drawing's 640 px.
+  expect(Math.abs(parseFloat(await left('top left')) - 23.4)).toBeLessThan(1.5)
+  await point('top left').focus()
+  await page.keyboard.press('ArrowLeft')
+  expect(await left('bottom left')).toBe(await left('top left'))
+  // The side's frame too, in one go: the front's stays as moved.
+  const movedFront = await left('top left')
+  await for3d.getByRole('button', { name: 'Side', exact: true }).click()
+  expect(parseFloat(await left('top left'))).toBeGreaterThan(70)
+  await for3d.getByRole('button', { name: 'Front', exact: true }).click()
+  expect(await left('top left')).toBe(movedFront)
   await accessible(page, 'picture for 3D')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  // Escape leads back to where it was opened.
+  await page.keyboard.press('Escape')
+  await expect(for3d).toHaveCount(0)
+  await expect(page.locator('.pimg-bar').getByRole('button', { name: 'Edit picture' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'For 3D' }).click()
+  await for3d.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(for3d).toHaveCount(0)
   await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Dimension drawing')
   // Its form, in 3D from the details: a base and a shallower top, backs against the wall.
   await page.getByRole('button', { name: 'Show in 3D' }).click()
   const one = page.getByRole('dialog', { name: 'Arvika in 3D' })
+  // Its card stands in the middle of the screen.
+  const card = (await one.locator('.model3d').boundingBox())!
+  expect(Math.abs(card.x + card.width / 2 - (await page.evaluate(() => document.documentElement.clientWidth)) / 2)).toBeLessThan(2)
   await expect(one.locator('canvas')).toHaveCount(1)
   // A finger dragged across the 3D view turns it – it never steps to the next product.
   await one.locator('canvas').evaluate((el) => {
@@ -253,49 +267,47 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await expect(one.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   // The photo shows Arvika from an angle: its front's corners set, it is straightened onto the front.
   await one.getByRole('button', { name: 'Put the photo on the front' }).click()
-  const onFront = page.getByRole('dialog', { name: 'Put the photo on the front' })
-  await expect(onFront.getByRole('button', { name: /^Corner / })).toHaveCount(4)
-  // Only the front, in any of the product's pictures, the main one first.
-  await expect(onFront.getByRole('button', { name: 'Dimension drawing' })).toHaveCount(0)
-  await expect(onFront.getByRole('button', { name: 'Use picture 1' })).toHaveAttribute('aria-pressed', 'true')
-  await onFront.getByRole('button', { name: 'Use picture 2' }).click()
-  await expect(onFront.locator('.pview-pic img')).toHaveAttribute('src', /arvika-dims/)
-  await page.getByRole('button', { name: 'Corner top right' }).focus()
+  await expect(for3d.getByRole('button', { name: /^Corner / })).toHaveCount(4)
+  // Any of the product's pictures, the main one first.
+  await expect(for3d.getByRole('button', { name: 'Use picture 1' })).toHaveAttribute('aria-pressed', 'true')
+  await for3d.getByRole('button', { name: 'Use picture 2' }).click()
+  await expect(for3d.locator('.pview-pic img')).toHaveAttribute('src', /arvika-dims/)
+  await for3d.getByRole('button', { name: 'Use picture 1' }).click()
+  // A side only looked at is not marked.
+  await for3d.getByRole('button', { name: 'Back', exact: true }).click()
+  await for3d.getByRole('button', { name: 'Front', exact: true }).click()
+  await point('top right').focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   // The picture already chosen, tapped again, keeps the corners set so far.
-  const corner = onFront.getByRole('button', { name: 'Corner top right' })
-  const moved = await corner.getAttribute('style')
-  await onFront.getByRole('button', { name: 'Use picture 2' }).click()
-  expect(await corner.getAttribute('style')).toBe(moved)
+  const moved = await point('top right').getAttribute('style')
+  await for3d.getByRole('button', { name: 'Use picture 1' }).click()
+  expect(await point('top right').getAttribute('style')).toBe(moved)
   await accessible(page, 'corners of the front')
-  await onFront.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(onFront).toHaveCount(0)
-  // Opened again it starts with that picture, and the main one can take its place.
+  await for3d.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(for3d).toHaveCount(0)
+  // Opened again it shows the corners as saved.
   await one.getByRole('button', { name: 'Put the photo on the front' }).click()
-  await expect(onFront.getByRole('button', { name: 'Use picture 2' })).toHaveAttribute('aria-pressed', 'true')
-  await onFront.getByRole('button', { name: 'Use picture 1' }).click()
-  await onFront.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(onFront).toHaveCount(0)
+  await expect(for3d.getByRole('button', { name: 'Not for 3D' })).toBeVisible()
+  expect(Math.abs(parseFloat(await point('top right').evaluate((el) => el.style.top)) - parseFloat(moved!.split('top:')[1]))).toBeLessThan(0.1)
+  await for3d.getByRole('button', { name: 'Cancel' }).click()
   await one.getByRole('button', { name: 'Close' }).click()
   // The drawing stayed the drawing, the photo is the front.
   await expect(page.locator('.pimg-slide .pimg-view')).toHaveText(['Front', 'Dimension drawing'])
-  // Called a drawing by hand, the photo gets no frames, and the dialog says why.
+  // The photo marked as the drawing: no views are "found" in it, and as the main picture it stays first.
   await page.getByRole('button', { name: 'Show picture 1' }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
-  await page.getByRole('button', { name: 'Set for 3D' }).click()
-  const shows = page.getByRole('dialog', { name: 'What does the picture show?' })
-  await shows.getByRole('button', { name: 'Dimension drawing' }).click()
-  await expect(shows.getByText('This does not look like a dimension drawing')).toBeVisible()
-  await expect(shows.locator('.pview-frame')).toHaveCount(0)
-  await expect(shows.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-  // A frame set by hand is taken, and the notice goes.
-  await shows.locator('.pview-pic').focus()
-  await page.keyboard.press('Shift+ArrowLeft')
-  await expect(shows.locator('.pview-frame')).toHaveCount(1)
-  await expect(shows.getByText('This does not look like a dimension drawing')).toHaveCount(0)
-  await expect(shows.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
-  await shows.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.getByText('Marked as the dimension drawing')).toBeVisible()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Dimension drawing · Front')
+  // The mark goes the same way; the real drawing gets it back.
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText('Front')
+  await page.getByRole('button', { name: 'Show picture 2' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText(['Front', 'Dimension drawing'])
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
 
   // Side by side, the sizes to scale: Mira is 200 cm wide where the requirements allow 180.
@@ -577,14 +589,24 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await inside(picture, page.locator('.pimg-stage'))
 
-  // The picture grows on hover; Escape closes the large view, not the details.
+  // In the details a click opens the pictures large: no preview on hover. The table has one.
   await page.locator('.pimg-stage').hover()
-  await expect(page.locator('dialog .thumb-preview img')).toBeVisible()
+  await expect(page.locator('.thumb-preview')).toHaveCount(0)
+  await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('tr', { hasText: 'Arvika' }).locator('.thumb').hover()
+  await expect(page.locator('.thumb-preview img')).toBeVisible()
   await page.mouse.move(0, 0)
   await expect(page.locator('.thumb-preview')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Arvika', exact: true }).click()
 
+  /** Deletes the picture shown in the details; it asks first. */
+  const deletePicture = async () => {
+    await page.getByRole('button', { name: 'Edit picture' }).click()
+    await page.getByRole('button', { name: 'Delete picture' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  }
   // A further picture (e.g. a dimension drawing): added; the gallery opens at the main picture,
-  // steps on, and its star makes another picture the main one. Escape closes only the gallery.
+  // steps on, and its menu makes another picture the main one. Escape closes only the gallery.
   const mainSrc = await picture.getAttribute('src')
   await page.locator('.pimg input[data-pick=add]').setInputFiles({ name: 'drawing.png', mimeType: 'image/png', buffer: png(600, 300) })
   await expect(page.locator('.pimg-slide')).toHaveCount(2)
@@ -624,26 +646,32 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(page.locator('.gallery-count')).toHaveText('1/2')
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.gallery-count')).toHaveText('2/2')
-  await page.getByRole('button', { name: 'Make main picture' }).click()
+  // The menu from the details is in the gallery too, for the picture shown. The picture made the
+  // main one goes to the front and stays in view.
+  const gallery = page.locator('dialog.gallery', { has: page.locator('.gallery-count') })
+  const edit = async (entry: string) => {
+    await gallery.getByRole('button', { name: 'Edit picture' }).click()
+    await gallery.locator('.menu-list').getByRole('button', { name: entry }).click()
+  }
+  await edit('Main picture')
   await expect(page.locator('.gallery-count')).toHaveText('1/2')
-  await expect(page.locator('.gallery-star')).toBeDisabled()
+  await gallery.getByRole('button', { name: 'Edit picture' }).click()
+  await expect(gallery.locator('.menu-list').getByRole('button', { name: 'Main picture' })).toHaveAttribute('aria-pressed', 'true')
   await accessible(page, 'gallery')
-  // The pictures menu from the details is in the gallery too, for the picture shown. A dialog
-  // opened from it keeps its arrow keys, and Escape closes only that dialog.
+  await page.keyboard.press('Escape')
+  await expect(gallery.locator('.menu-list')).toHaveCount(0)
+  // A dialog opened from the menu keeps its arrow keys, and Escape closes only that dialog.
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('.gallery-count')).toHaveText('2/2')
-  const gallery = page.locator('dialog.gallery')
-  await gallery.getByRole('button', { name: 'Update pictures' }).click()
-  await expect(gallery.getByRole('button', { name: 'Remove picture 2' })).toBeVisible()
+  await gallery.getByRole('button', { name: 'Edit picture' }).click()
   // Adding from here opens the file picker, though its input sits in the details behind the gallery.
   const chooser = page.waitForEvent('filechooser')
   await gallery.getByRole('button', { name: 'Add picture' }).click()
   await chooser
   await expect(page.locator('.gallery-notes')).toHaveCount(0)
-  await gallery.getByRole('button', { name: 'Update pictures' }).click()
-  await gallery.getByRole('button', { name: 'Set for 3D' }).click()
+  await edit('For 3D')
   await expect(page.locator('.pview')).toBeVisible()
-  await page.locator('.pview-pic').focus()
+  await page.locator('.pview').getByRole('button', { name: 'Side', exact: true }).focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('.gallery-count')).toHaveText('2/2')
   await page.keyboard.press('Escape')
@@ -657,12 +685,12 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(picture).not.toHaveAttribute('src', mainSrc!)
   await page.getByRole('button', { name: 'Show picture 2' }).click()
   await page.locator('.pimg-stage').click()
-  await page.getByRole('button', { name: 'Make main picture' }).click()
+  await edit('Main picture')
+  await expect(page.locator('.gallery-count')).toHaveText('1/2')
   await page.keyboard.press('Escape')
   await expect(picture).toHaveAttribute('src', mainSrc!)
   await page.getByRole('button', { name: 'Show picture 2' }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
-  await page.getByRole('button', { name: 'Remove picture 2' }).click()
+  await deletePicture()
   await expect(page.locator('.pimg-slide')).toHaveCount(1)
 
   // Ctrl+V anywhere in the details adds a picture – two quick pastes add two; the main picture
@@ -678,12 +706,19 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await paste('#drawer-title', 500)
   await expect(page.locator('.pimg-slide')).toHaveCount(3)
   await expect(picture).toHaveAttribute('src', mainSrc!)
+  // The one marked as the drawing goes to the end and stays in view.
+  const second = await page.locator('.pimg-slide img').nth(1).getAttribute('src')
+  await page.getByRole('button', { name: 'Show picture 2' }).click()
+  await page.getByRole('button', { name: 'Edit picture' }).click()
+  await page.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(page.locator('.pimg-slide img').nth(2)).toHaveAttribute('src', second!)
+  await expect(page.getByRole('button', { name: 'Show picture 3' })).toHaveAttribute('aria-current', 'true')
   await paste('dialog.drawer textarea >> nth=0', 300)
   await expect(page.locator('.pimg-slide')).toHaveCount(3)
   for (const n of [3, 2]) {
     await page.getByRole('button', { name: `Show picture ${n}` }).click()
-    await page.getByRole('button', { name: 'Update pictures' }).click()
-    await page.getByRole('button', { name: `Remove picture ${n}` }).click()
+    await deletePicture()
+    await expect(page.locator('.pimg-slide')).toHaveCount(n - 1)
   }
   await expect(page.locator('.pimg-slide')).toHaveCount(1)
 
@@ -708,8 +743,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await inside(shown, stage)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Show picture 2' }).click()
-  await page.getByRole('button', { name: 'Update pictures' }).click()
-  await page.getByRole('button', { name: 'Remove picture 2' }).click()
+  await deletePicture()
   await expect(page.locator('.pimg-slide')).toHaveCount(1)
   // A single picture is no scroll region, whatever widths the layout rounds to.
   await expect(page.locator('.pimg-track')).toHaveCSS('overflow-x', 'clip')
@@ -2011,6 +2045,15 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await expect(g.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
   // A viewer has no button that adds, and hides excluded products only for herself.
   await expect(g.getByRole('button', { name: 'Add product' })).toHaveCount(0)
+  // Nor one that changes its pictures, in the details or the large view.
+  await thumb.click()
+  await expect(g.locator('dialog.drawer .pimg-slide img').first()).toBeVisible()
+  await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
+  await g.locator('.pimg-stage').click()
+  await expect(g.locator('dialog.gallery')).toBeVisible()
+  await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
+  await g.keyboard.press('Escape')
+  await g.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
   const hide = g.getByRole('button', { name: 'Hide excluded' })
   if (!(await hide.isVisible())) await g.locator('.filter-toggle').click()
   const was = await hide.getAttribute('aria-pressed')

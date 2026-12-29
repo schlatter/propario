@@ -22,7 +22,7 @@ import { CheckMark, PriorityTag, Stars, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
 import { productImage } from '../images'
-import { usePictures } from '../ui/pictures'
+import { mainOf, usePictures, usesOf } from '../ui/pictures'
 
 interface Row {
   key: string
@@ -590,7 +590,15 @@ export function Comparison({
       )}
       {duelMode && results}
       {gallery && (
-        <Gallery pictures={galleryPictures.filter((x) => x !== undefined)} name={displayName(gallery, m)} start={0} open onClose={() => setGallery(null)} />
+        <Gallery
+          pictures={galleryPictures.filter((x) => x !== undefined)}
+          name={displayName(gallery, m)}
+          start={0}
+          open
+          main={mainOf(gallery, galleryPictures)}
+          uses={(x) => usesOf(gallery, x)}
+          onClose={() => setGallery(null)}
+        />
       )}
     </main>
   )

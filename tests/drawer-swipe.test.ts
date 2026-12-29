@@ -9,7 +9,7 @@ describe('swiping through products in the details', () => {
       <input id="field" />
       <div class="pimg-stage"><img id="strip" /></div>
       <dialog open class="model3d-modal"><canvas id="three"></canvas></dialog>
-      <dialog open class="pview-modal"><button id="corner"></button></dialog>
+      <dialog open class="gallery"><button id="corner"></button></dialog>
     </dialog>`
   const el = (id: string) => document.getElementById(id)
 

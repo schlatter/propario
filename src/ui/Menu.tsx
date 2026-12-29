@@ -100,7 +100,11 @@ export function Menu({
           style={place}
           onClick={(e) => e.stopPropagation()}
         >
-          {children(() => setOpen(false))}
+          {children(() => {
+            // Before the action: a dialog it opens gives the focus back to the button.
+            btn.current?.focus({ preventScroll: true })
+            setOpen(false)
+          })}
         </div>
       )}
     </div>

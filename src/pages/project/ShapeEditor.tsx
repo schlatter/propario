@@ -2,7 +2,7 @@ import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction
 import { parseNumber, plainNumber } from '../../domain/values'
 import { updateProduct } from '../../db/repo'
 import { MAX_PARTS, type Product, type ShapePart } from '../../db/types'
-import { addPart, formFromProfiles, moveCut, profileSteps, removePart, splitAt } from '../../domain/form'
+import { addPart, formFromProfiles, savable, moveCut, profileSteps, removePart, splitAt } from '../../domain/form'
 import type { Size } from '../../domain/size'
 import { useI18n } from '../../i18n'
 import { readRows } from './useMeasured'
@@ -43,7 +43,7 @@ export function ShapeEditor({
     if (!full || !side) return
     const rows = await readRows(side.src, side.crop)
     const frontRows = front ? await readRows(front.src, front.crop) : null
-    const form = rows ? formFromProfiles(full, profileSteps(rows), frontRows ?? undefined) : []
+    const form = rows ? savable(formFromProfiles(full, profileSteps(rows), frontRows ?? undefined)) : []
     if (form.length) setDraft(form)
     setNote(form.length ? 'read' : 'nothing')
     return form.length

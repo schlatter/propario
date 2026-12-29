@@ -1,4 +1,5 @@
-import type { ShapePart } from '../db/types'
+import { MAX_PARTS, type ShapePart } from '../db/types'
+import { isShapePart } from '../shared/records.ts'
 import type { Size } from './size'
 
 /**
@@ -153,3 +154,6 @@ export function formFromProfiles(size: Required<Size>, side: Step[], frontRows?:
   rounded[rounded.length - 1].h = r(size.height - rounded.slice(0, -1).reduce((n, p) => n + p.h, 0))
   return rounded
 }
+
+/** A form read from a picture, or none when it could not be saved: too many parts, or one without a width, height or depth. */
+export const savable = (form: ShapePart[]): ShapePart[] => (form.length <= MAX_PARTS && form.every(isShapePart) ? form : [])

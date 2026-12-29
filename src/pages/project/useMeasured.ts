@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { Corner, Crop } from '../../db/types'
+import type { Corner, Crop, Drawing, ShapePart } from '../../db/types'
 import { rectify, type Quad } from '../../domain/rectify'
-import { contentBox } from '../../domain/size'
-import { rowExtents } from '../../domain/form'
+import { contentBox, type Size } from '../../domain/size'
+import { formFromProfiles, profileSteps, rowExtents, savable } from '../../domain/form'
 import { drawingViews, isAnnotation, isDrawn, objectColor, type DrawingViews } from '../../domain/drawing'
 
 /**
@@ -111,6 +111,25 @@ export async function readDrawing(src: string): Promise<DrawingViews> {
   } catch {
     return { front: null, side: null }
   }
+}
+
+/**
+ * A picture someone marks as the dimension drawing: with its front and side view where it looks
+ * like a drawing – "found" they are in many a photo too – else without any.
+ */
+export async function drawingOf(src: string): Promise<Drawing> {
+  return { src, ...((await looksDrawn(src)) ? await readDrawing(src) : { front: null, side: null }) }
+}
+
+/**
+ * The product's form as the drawing's side view shows it; nothing without that view or the whole
+ * size, or when it is no form that can be saved (too many parts, one without a width).
+ */
+export async function formOf(d: Drawing, size: Size | undefined): Promise<ShapePart[]> {
+  if (!d.side || !size?.width || !size.height || !size.depth) return []
+  const rows = await readRows(d.src, d.side)
+  const frontRows = d.front ? await readRows(d.src, d.front) : null
+  return rows ? savable(formFromProfiles(size as Required<Size>, profileSteps(rows), frontRows ?? undefined)) : []
 }
 
 /**
