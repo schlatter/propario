@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+- **Security: a tab left open stops when somebody else signs in in the same browser.** It starts anew as
+  the person who is signed in now, instead of going on under the old name.
 - **Ask somebody for an opinion, without an account.** In _Share comparison_, enter a name and send the
   guest link. They swipe on any device, and duel as soon as two products are in the running; both show in
   the comparison as _Grace (guest)_. The link works for 14 days, and you can replace or remove it any time.

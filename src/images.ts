@@ -6,7 +6,7 @@
 import { factsFromUrl } from './domain/url-facts'
 import { DEMO_PICTURE, isDemo } from './demo'
 import { DEMO_ONLY } from './site'
-import { api, ApiError } from './api'
+import { accountHeader, api, ApiError } from './api'
 import { takeFacts, updateProduct } from './db/repo'
 import type { Corner, Crop, Drawing, PictureView, Product, ShapePart } from './db/types'
 import { bricksetPartsUrl, readableFacts } from './domain/lego'
@@ -619,7 +619,7 @@ export async function rehostImages(products: Product[], projectId: string, wait 
 
 /** A picture of this server; an error answer is never taken for one. */
 async function pictureAt(path: string): Promise<Blob> {
-  const res = await fetch(path, { signal: AbortSignal.timeout(60_000) })
+  const res = await fetch(path, { headers: accountHeader(), signal: AbortSignal.timeout(60_000) })
   if (!res.ok) {
     // Only this server knows that it has no such picture; a proxy says 404 while the server restarts, too.
     const { error } = (await res.json().catch(() => ({}))) as { error?: string }

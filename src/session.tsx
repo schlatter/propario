@@ -1,6 +1,6 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, ApiError, setSignedOutHandler } from './api'
+import { api, ApiError, setAccount, setSignedOutHandler } from './api'
 import { AppDB, db, DEMO_DB, dropCache, openCache, useCache } from './db/db'
 import type { Settings } from './db/types'
 import { applyLocal, pull, setLocalRole, startSync, useTransport } from './sync'
@@ -37,7 +37,12 @@ export function confirmed(answer: { ok?: boolean }) {
 
 const SessionContext = createContext<SessionApi | null>(null)
 
+/** Who is signed in in this running page. */
+let here: string | null = null
+
 async function enter(user: SessionUser) {
+  here = user.id
+  setAccount(user.id)
   setStep('cache')
   const cache = await openCache(user.id)
   // Ratings and "found by" need names; the person's own name is the sensible start.
@@ -78,10 +83,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const s = await api<{ user: SessionUser | null; setupNeeded: boolean; imageFetch: boolean }>('/api/session')
     if (s.user === undefined) throw new ApiError(502, 'no-answer') // not from this server, such as a proxy's page
     if (!s.user) {
+      here = null
       await dropCache() // the session ended while this browser was closed
       setState({ status: 'signed-out', setupNeeded: s.setupNeeded })
       return
     }
+    // Somebody else by now, signed in from another tab: a new page, so nothing of the two gets mixed.
+    if (here && here !== s.user.id) return location.reload()
     await enter(s.user)
     setState({ status: 'signed-in', user: s.user, imageFetch: s.imageFetch })
   }, [])
@@ -90,12 +98,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (isDemo()) return void endDemo()
     // Not reached: still signed in, and the person is told (src/App.tsx) instead of believing otherwise.
     if (!ended) confirmed(await api('/api/auth/logout', { method: 'POST' }))
+    here = null
     await dropCache()
     setState({ status: 'signed-out', setupNeeded: false })
   }, [])
 
   useEffect(() => {
     setSignedOutHandler(() => {
+      here = null
       void dropCache().then(() => setState({ status: 'signed-out', setupNeeded: false }))
     })
     // Only the server's "nobody signed in" leads to the sign-in page; anything else is shown as

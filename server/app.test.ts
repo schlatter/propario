@@ -11,10 +11,11 @@ import { openDatabase, type DB } from './db.ts'
 import { loadConfig } from './env.ts'
 import { useKey } from './crypto.ts'
 import { allow, resetRateLimits } from './ratelimit.ts'
-import { applyChanges, saveImage } from './store.ts'
+import { applyChanges, saveImage, sync } from './store.ts'
 import {
   cleanName,
   consumeInvite,
+  getSettings,
   createInvite,
   createSession,
   createUser,
@@ -102,6 +103,34 @@ describe('requests', () => {
     expect((await api('/api/changes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(403)
     expect((await post('/api/changes', { changes: [] }, { 'sec-fetch-site': 'cross-site' })).status).toBe(403)
     expect((await post('/api/changes', { changes: [] })).status).toBe(401) // right origin, but signed out
+  })
+
+  it('from a tab opened for one account are refused once another is signed in, and change nothing', async () => {
+    const [ada, grace] = [newId(), newId()]
+    createUser(db, { id: ada, name: 'Ada', isAdmin: true })
+    createUser(db, { id: grace, name: 'Grace', isAdmin: false })
+    const tab = (id: string) => ({ cookie: `propario=${createSession(db, grace)}`, 'propario-account': id })
+    const record = makeProject({ name: 'Written by Ada' })
+    const create = (headers: Record<string, string>) => post('/api/changes', { changes: [{ op: 'create', kind: 'projects', record }] }, headers)
+    const settings = (headers: Record<string, string>) =>
+      api('/api/me', { method: 'PATCH', headers: { 'content-type': 'application/json', origin: base, ...headers }, body: '{"settings":{"people":["Ada"]}}' })
+    for (const res of [
+      await api('/api/sync', { headers: tab(ada) }),
+      await create(tab(ada)),
+      await settings(tab(ada)),
+      await post('/api/auth/logout', {}, tab(ada)),
+    ]) {
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({ error: 'other-account' })
+      expect(res.headers.get('set-cookie')).toBeNull() // whoever is signed in stays so
+    }
+    expect(sync(db, grace, 0).projects).toEqual([])
+    expect(getSettings(db, grace)).toEqual({})
+    // The start asks who is signed in, and the tab of that person works.
+    expect(await (await api('/api/session', { headers: tab(ada) })).json()).toMatchObject({ user: { name: 'Grace' } })
+    expect((await create(tab(grace))).status).toBe(200)
+    // Signed out, it is the sign-in that is missing.
+    expect((await api('/api/sync', { headers: { 'propario-account': ada } })).status).toBe(401)
   })
 
   it('with a session cookie reach the data; a bad cookie does not', async () => {

@@ -13,6 +13,7 @@ import { AccessError, applyChanges, listMembers, readImage, saveImage, requireOw
 import * as users from './users.ts'
 import * as webauthn from './webauthn.ts'
 import { GUEST_HEADER } from '../src/shared/guest-view.ts'
+import { ACCOUNT_HEADER } from '../src/shared/ids.ts'
 
 /**
  * The HTTP side of Propario: security headers on every response, sessions, the CSRF check and
@@ -197,6 +198,11 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       res.writeHead(200, { 'Content-Type': img.type, 'Content-Length': img.bytes.length, 'Cache-Control': 'private, no-store' })
       return void res.end(img.bytes)
     }
+
+    // A tab says for whom it was opened. When somebody else has signed in since, from another tab, it must
+    // neither show nor change what is theirs. Without the header (a picture, an older page) the session decides.
+    const openedFor = req.headers[ACCOUNT_HEADER]
+    if (user && openedFor && openedFor !== user.id && path !== '/api/session') throw new HttpError(409, 'other-account')
 
     const signIn = (userId: string) => ({ 'Set-Cookie': sessionCookie(users.createSession(db, userId)) })
     // Signed out in this browser: the cookie goes, and so do cached pictures (they are kept for speed).

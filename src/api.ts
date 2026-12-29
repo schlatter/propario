@@ -1,6 +1,7 @@
 /** Talking to the Propario server: same origin, JSON, session cookie. */
 import { debugLog } from './debug'
 import { isDemo } from './demo'
+import { ACCOUNT_HEADER } from './shared/ids.ts'
 import { DEMO_ONLY } from './site'
 
 export class ApiError extends Error {
@@ -30,10 +31,20 @@ export function setSignedOutHandler(fn: () => void) {
   onSignedOut = fn
 }
 
+/**
+ * Whom this tab was last opened for. Kept after signing out: what is still running then must not go on
+ * with the session of whoever signs in next.
+ */
+let account = ''
+export function setAccount(id: string) {
+  account = id
+}
+export const accountHeader = (): Record<string, string> => (account ? { [ACCOUNT_HEADER]: account } : {})
+
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; raw?: Blob; timeoutMs?: number } = {}): Promise<T> {
   // The demo and the website talk to no server (src/demo.ts): what needs one says so instead.
   if (DEMO_ONLY || isDemo()) throw new ApiError(0, 'demo')
-  const headers: Record<string, string> = {}
+  const headers = accountHeader()
   let body: BodyInit | undefined
   if (init.raw) {
     body = init.raw
@@ -60,6 +71,8 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   if (!res.ok) {
     const code = (data as { error?: string }).error ?? `http-${res.status}`
     if (res.status === 401 && code === 'signed-out') onSignedOut()
+    // Somebody else signed in from another tab: nothing was read or saved, and the page starts anew as theirs.
+    if (code === 'other-account') location.reload()
     const { reason, detail } = data as { reason?: unknown; detail?: unknown }
     throw new ApiError(res.status, code, String(reason ?? ''), typeof detail === 'string' ? detail : '')
   }

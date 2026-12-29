@@ -1,5 +1,8 @@
 /** Ids and timestamps shared by the browser and the server (plain, erasable TypeScript). */
 
+/** Which account a tab was opened for: the browser's session may be another person's by now (server/app.ts). */
+export const ACCOUNT_HEADER = 'propario-account'
+
 export const nowIso = () => new Date().toISOString()
 
 /** UUID v4. Falls back to getRandomValues because randomUUID needs a secure context. */

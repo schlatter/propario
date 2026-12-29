@@ -1993,6 +1993,25 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await expect(g.locator('.swipe-count')).toHaveText(/^1\//)
 })
 
+test('a tab opened for Ada reads and saves nothing once Grace is signed in in the same browser', async ({ browser }) => {
+  // One browser, first with Ada's session, then with Grace's: as after signing out and in from another tab.
+  const context = await browser.newContext()
+  await context.addCookies(await ada.context.cookies())
+  const tab = await context.newPage()
+  await tab.goto('/')
+  await expect(tab.getByRole('link', { name: 'Kitchen cabinet' })).toBeVisible()
+  await tab.getByRole('button', { name: 'New comparison' }).first().click()
+  await tab.getByRole('textbox').first().fill('Written in the tab of Ada')
+  await context.addCookies(await grace.context.cookies())
+  const started = tab.waitForEvent('load')
+  await tab.getByRole('textbox').first().press('Enter')
+  await started
+  await go(tab, 'Settings')
+  await expect(tab.getByLabel('Your name')).toHaveValue('Grace')
+  for (const { page } of [ada, grace]) expect(await (await page.request.get('/api/sync')).text()).not.toContain('Written in the tab of Ada')
+  await context.close()
+})
+
 test('Ada invites Hedy from the comparison, who joins and has it right away', async ({ browser }) => {
   const { page } = ada
   await go(page, 'Comparisons')

@@ -129,6 +129,9 @@ switch turns a protection off, development included.
   room: the browser composes the camera picture itself; the page never gets camera access
   (`camera=()`), and nothing of it leaves the device.
 - Session cookie `HttpOnly`, `SameSite=Strict`, `Secure` and `__Host-` prefixed on https.
+- A tab names the account it was opened for when it loads or saves data, also after signing out. If
+  another person has signed in in this browser since, the server refuses, and the tab starts anew as
+  theirs. Pictures on a page and shop pages are asked for without it; the session's own rights apply.
 - CSRF: every state-changing request must carry this instance's `Origin` (and JSON or an image).
 - All input is validated before it reaches the database (`src/shared/records.ts`): only known
   fields with the expected types, ids are UUIDs, links http(s) only (also on render), pictures
