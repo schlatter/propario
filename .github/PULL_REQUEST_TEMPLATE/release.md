@@ -1,7 +1,8 @@
 <!-- Only for a pull request that changes nothing but the version and its texts. A fix that raises the version
 itself takes the normal template. Title: "0.42.0: <what people can do now>".
-Replace this comment with the output of `scripts/release-notes.sh v0.x.y`, unchanged. The GitHub release will start
-with the same. When CHANGELOG.md changes afterwards, paste it again. -->
+Replace this comment with the output of `scripts/release-notes.sh v0.x.y`, unchanged. The GitHub release will say
+the same. When CHANGELOG.md changes afterwards, paste it again. The notes have a fixed form: "Its notes" in
+docs/maintaining.md. -->
 
 ---
 

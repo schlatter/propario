@@ -6,8 +6,9 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
-- **Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring more:** all of them the size, Segmüller also the
-  price, Roller the picture, Porta and Möbel Boss the weight. For the bookmark, set it up again (_Settings_).
+- `New` **Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring more** by @schlatter in #254<br>
+  All of them bring the size, Segmüller also the price, Roller the picture, Porta and Möbel Boss the weight. For
+  the bookmark, set it up again (_Settings_).
 
 ## 0.42.0 — 2026-12-29
 

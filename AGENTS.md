@@ -135,7 +135,7 @@ container changes: `docker build .`. A change users notice gets a line under _Un
 complete and verified – tried in a browser, outside services called for real at least once – it
 ships; what is finished at the same time ships together. Fixes for bugs and security ship at once
 as a patch. Docs, tests and refactoring alone are no release. A release raises `version` in `package.json`, dates its
-CHANGELOG entry and groups it under headings ("Its notes" in `docs/maintaining.md`), adds at most four
+CHANGELOG entry and gives it the fixed form of "Its notes" in `docs/maintaining.md`, adds at most four
 lines per language to `src/releases.ts`, is merged as a pull request; `scripts/release-tag.sh` then tags `origin/main` and pushes the annotated tag, which
 publishes image and release (`.github/workflows/release.yml`). See "Releases" in
 `docs/maintaining.md`. Commit only when asked.

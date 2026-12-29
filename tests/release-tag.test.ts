@@ -32,7 +32,10 @@ beforeEach(() => {
   mkdirSync(join(upstream, 'scripts'))
   for (const s of ['release-tag.sh', 'release-notes.sh']) copyFileSync(join(import.meta.dirname, '..', 'scripts', s), join(upstream, 'scripts', s))
   writeFileSync(join(upstream, 'package.json'), JSON.stringify({ version: '0.18.0' }))
-  writeFileSync(join(upstream, 'CHANGELOG.md'), '# Changelog\n\n## 0.18.0 — 2026-12-20\n\n- Added: duels for three.\n')
+  writeFileSync(
+    join(upstream, 'CHANGELOG.md'),
+    '# Changelog\n\n## 0.18.0 — 2026-12-20\n\n- Added: duels for three.\n\n## 0.17.3 — 2026-11-22\n\n- Changed: the room view.\n',
+  )
   git(upstream, 'add', '.')
   git(upstream, 'commit', '-q', '-m', 'start')
   git(upstream, 'push', '-q', 'origin', 'main')
