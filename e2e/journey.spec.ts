@@ -283,6 +283,12 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   const moved = await point('top right').getAttribute('style')
   await for3d.getByRole('button', { name: 'Use picture 1' }).click()
   expect(await point('top right').getAttribute('style')).toBe(moved)
+  // The side in another picture: back at the front, its own picture and corners are shown.
+  await for3d.getByRole('button', { name: 'Side', exact: true }).click()
+  await for3d.getByRole('button', { name: 'Use picture 2' }).click()
+  await for3d.getByRole('button', { name: 'Front', exact: true }).click()
+  await expect(for3d.getByRole('button', { name: 'Use picture 1' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await point('top right').getAttribute('style')).toBe(moved)
   await accessible(page, 'corners of the front')
   await for3d.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(for3d).toHaveCount(0)

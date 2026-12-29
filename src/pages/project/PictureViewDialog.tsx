@@ -65,9 +65,14 @@ export function PictureViewDialog({
   const quad = here ?? startQuad(side, src, auto?.crop)
   const setQuad = (quad: Corner[]) => setSet((all) => ({ ...all, [side]: { src, quad } }))
   const choose = (next: string) => {
-    if (next === src) return
     setSrc(next)
-    setSet((all) => ({ ...all, [side]: { src: next } }))
+    // Tapped again, the picture shown keeps its corners.
+    setSet((all) => ({ ...all, [side]: all[side]?.src === next ? all[side] : { src: next } }))
+  }
+  /** Another side, with the picture set for it here. */
+  const turnTo = (v: PictureView) => {
+    setSide(v)
+    setSrc(set[v]?.src ?? src)
   }
   const move = (i: number, to: Corner) => {
     const p = { x: clamp(to.x), y: clamp(to.y) }
@@ -145,7 +150,7 @@ export function PictureViewDialog({
           <div className="row">
             <div className="seg" role="group" aria-label={m.pictureView.which}>
               {PICTURE_VIEWS.map((v) => (
-                <button key={v} type="button" aria-pressed={side === v} onClick={() => setSide(v)}>
+                <button key={v} type="button" aria-pressed={side === v} onClick={() => turnTo(v)}>
                   {m.pictureView.views[v]}
                 </button>
               ))}
