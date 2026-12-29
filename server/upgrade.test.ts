@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
-import { seal, useKey } from './crypto.ts'
+import { openBytes, seal, useKey } from './crypto.ts'
 import { openDatabase, schemaVersion, type DB } from './db.ts'
 import { migrations } from './migrations.ts'
-import { keyProblem, readImage, sync } from './store.ts'
+import { keyProblem, sync } from './store.ts'
 import { getAi, setAi, type AiConfig } from './ai.ts'
 import { getSettings } from './users.ts'
 import { makeProject, makeProperty, makeRequirement } from '../src/db/factories.ts'
@@ -88,8 +88,9 @@ function filled(file: string, schema: number) {
       expect(records).toHaveLength(4)
       expect(records).toEqual(expect.arrayContaining([project, width, must]))
       expect(records.find((r) => r.id === OLD.product)).toMatchObject({ model: 'Arvika', image: `/api/images/${OLD.image}`, checks: {}, links: [] })
-      expect(readImage(now, who, OLD.image)?.bytes.toString()).toBe('a picture')
     }
+    const { data } = now.prepare('SELECT data FROM images WHERE id = ?').get(OLD.image) as { data: Uint8Array }
+    expect(openBytes(`image:${OLD.image}`, Buffer.from(data)).toString()).toBe('a picture')
   }
 }
 

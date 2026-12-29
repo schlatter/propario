@@ -27,7 +27,8 @@ switch turns a protection off, development included.
   token only as a hash, for 14 days. The owner is told what guests see, the guest who sees their
   verdicts and until when. The guest's page keeps nothing in the browser but the address in its history.
 - Pictures are re-encoded in the browser before upload (which drops EXIF/XMP metadata such as
-  GPS position) and checked by their bytes on the server.
+  GPS position) and checked by their bytes on the server: one WebP, JPEG or PNG without animation, at most
+  1.5 MB and 2048 pixels a side. The server no longer hands out a stored one that does not pass.
 - Sessions end after 30 days unused and after 90 days in any case; invitations after 14 days or
   first use; sign-in challenges after 5 minutes. Expired rows are purged hourly; images no
   product refers to are removed after an hour.

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, type DB } from './db.ts'
-import { useKey } from './crypto.ts'
+import { sealBytes, useKey } from './crypto.ts'
+import { MAX_IMAGE_SIDE } from './image-size.ts'
 import { accessibleProjects, applyChanges, collectGarbage, listMembers, projectRole, readImage, requireOwner, saveImage, setMember, sync } from './store.ts'
 import { createGuest, guestOf, GUEST_MS, listGuests, readGuest, readGuestImage, removeGuest, renewGuest, saveGuest } from './guests.ts'
 import { createInvite, createUser, deleteUser, inviteValid, purgeExpired } from './users.ts'
@@ -395,6 +396,24 @@ describe('images', () => {
     expect(readImage(db, mallory, id)).toBeNull()
     const raw = db.prepare('SELECT data FROM images WHERE id = ?').get(id) as { data: Uint8Array }
     expect(Buffer.from(raw.data).includes(PNG.subarray(8, 24))).toBe(false)
+  })
+
+  it('are refused above the limit on a side, and one stored before it is shown to nobody', () => {
+    const { project, product } = seedProject(ada)
+    const huge = Buffer.from(PNG)
+    huge.writeUInt32BE(MAX_IMAGE_SIDE + 1, 16)
+    expect(() => saveImage(db, ada, project.id, huge)).toThrow('at most 2048 pixels')
+    expect(() => saveImage(db, mallory, project.id, huge)).toThrow('not found')
+    expect(db.prepare('SELECT count(*) AS n FROM images').get()).toEqual({ n: 0 })
+
+    const path = saveImage(db, ada, project.id, PNG)
+    const id = path.split('/').pop()!
+    applyChanges(db, ada, [{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { image: path } }])
+    const pass = guestOf(db, createGuest(db, ada, project.id, 'Hedy').token)!
+    expect(readGuestImage(db, pass, id)).not.toBeNull()
+    db.prepare('UPDATE images SET data = ? WHERE id = ?').run(sealBytes(`image:${id}`, huge), id)
+    expect(readImage(db, ada, id)).toBeNull()
+    expect(readGuestImage(db, pass, id)).toBeNull()
   })
 
   it('unreferenced images are collected after an hour; main and further pictures are kept', () => {

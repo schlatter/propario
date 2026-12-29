@@ -1,5 +1,6 @@
 import { tx, type DB } from './db.ts'
 import { hasKey, open, openBytes, seal, sealBytes } from './crypto.ts'
+import { MAX_IMAGE_SIDE, pictureFits } from './image-size.ts'
 import { newId, nowIso } from '../src/shared/ids.ts'
 import {
   applyPatch,
@@ -372,6 +373,7 @@ export function saveImage(db: DB, userId: string, projectId: string, bytes: Buff
   if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) throw new Error('image too large')
   const type = Object.keys(IMAGE_TYPES).find((t) => IMAGE_TYPES[t](bytes))
   if (!type) throw new Error('not a WebP, JPEG or PNG image')
+  if (!pictureFits(type, bytes)) throw new Error(`not a single picture of at most ${MAX_IMAGE_SIDE} pixels a side`)
   const id = newId()
   db.prepare('INSERT INTO images (id, project_id, type, data, created_at) VALUES (?, ?, ?, ?, ?)').run(
     id,
@@ -386,7 +388,13 @@ export function saveImage(db: DB, userId: string, projectId: string, bytes: Buff
 export function readImage(db: DB, userId: string, id: string): { type: string; bytes: Buffer } | null {
   const row = db.prepare('SELECT project_id, type, data FROM images WHERE id = ?').get(id) as { project_id: string; type: string; data: Uint8Array } | undefined
   if (!row || !projectRole(db, row.project_id, userId)) return null
-  return { type: row.type, bytes: openBytes(`image:${id}`, Buffer.from(row.data)) }
+  return openPicture(id, row)
+}
+
+/** A stored picture; null for one from before the limit on its size (image-size.ts). Who may see it is checked before. */
+export function openPicture(id: string, row: { type: string; data: Uint8Array }): { type: string; bytes: Buffer } | null {
+  const bytes = openBytes(`image:${id}`, Buffer.from(row.data))
+  return pictureFits(row.type, bytes) ? { type: row.type, bytes } : null
 }
 
 // ---------- housekeeping ----------

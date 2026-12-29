@@ -1,6 +1,6 @@
 import { tx, type DB } from './db.ts'
-import { hashToken, newToken, open, openBytes, seal } from './crypto.ts'
-import { AccessError, forgetGuest, guestAad, nextSeq, projectRecords, readRecord, requireOwner, touchProject, writeRecord } from './store.ts'
+import { hashToken, newToken, open, seal } from './crypto.ts'
+import { AccessError, forgetGuest, guestAad, nextSeq, openPicture, projectRecords, readRecord, requireOwner, touchProject, writeRecord } from './store.ts'
 import { isTournament, lineUp } from '../src/domain/duel.ts'
 import { VOTES, type Product, type Project, type PropertyDef, type Ranking, type Vote } from '../src/db/types.ts'
 import type { GuestView } from '../src/shared/guest-view.ts'
@@ -158,7 +158,7 @@ export function readGuestImage(db: DB, guest: Pass, id: string): { type: string;
   const row = db.prepare('SELECT type, data FROM images WHERE id = ? AND project_id = ?').get(id, guest.projectId) as
     { type: string; data: Uint8Array } | undefined
   if (!row || !candidates(db, guest.projectId).some((p) => picturesOf(p).includes(id))) return null
-  return { type: row.type, bytes: openBytes(`image:${id}`, Buffer.from(row.data)) }
+  return openPicture(id, row)
 }
 
 const isVote = (v: unknown): v is Vote | null => v === null || (VOTES as unknown[]).includes(v)

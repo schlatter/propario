@@ -23,6 +23,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   Before, it always took the main picture and could replace the dimension drawing.
 - `Fixed` **A photo of a room is no longer read as a dimension drawing** by @schlatter in #262<br>
   No front or side view is set in it.
+- `Fixed` **The server checks how large a picture is** by @schlatter in #269<br>
+  At most 2048 pixels a side. The app makes its own pictures much smaller, so nothing changes when you add one.
 
 ## 0.42.0 — 2026-12-29
 

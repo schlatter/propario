@@ -11,6 +11,7 @@ import { openDatabase, type DB } from './db.ts'
 import { loadConfig } from './env.ts'
 import { useKey } from './crypto.ts'
 import { allow, resetRateLimits } from './ratelimit.ts'
+import { MAX_IMAGE_SIDE } from './image-size.ts'
 import { applyChanges, saveImage, sync } from './store.ts'
 import {
   cleanName,
@@ -71,6 +72,28 @@ afterEach(() => new Promise<void>((r) => server.close(() => r())))
 const api = (path: string, init: RequestInit = {}) => fetch(base + path, init)
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
   api(path, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, ...headers }, body: JSON.stringify(body) })
+
+describe('a picture sent to the server', () => {
+  it('is refused as invalid input when it is too large, and stored when not', async () => {
+    const ada = newId()
+    createUser(db, { id: ada, name: 'Ada', isAdmin: true })
+    const project = makeProject({ name: 'Sideboard' })
+    applyChanges(db, ada, [{ op: 'create', kind: 'projects', record: project }])
+    const cookie = `propario=${createSession(db, ada)}`
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    const send = (body: Buffer) =>
+      api(`/api/images?project=${project.id}`, {
+        method: 'POST',
+        headers: { 'content-type': 'image/png', origin: base, cookie, 'propario-account': ada },
+        body: new Uint8Array(body),
+      })
+    expect((await send(png)).status).toBe(200)
+    png.writeUInt32BE(MAX_IMAGE_SIDE + 1, 20)
+    const refused = await send(png)
+    expect(refused.status).toBe(400)
+    expect(await refused.json()).toMatchObject({ error: 'invalid' })
+  })
+})
 
 describe('every response', () => {
   it('carries the security headers, including errors and static files', async () => {
