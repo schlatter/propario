@@ -260,6 +260,47 @@ describe('the bookmark on a shop page', () => {
     expect(specs(run('<body><p>Display: OLED</p><p>Diagonale: 17 cm</p><p>Breite: 7 cm</p></body>'))).toEqual(['Breite=7 cm'])
   })
 
+  it('reads a data sheet of spans side by side as the server does, without its parcels', () => {
+    const address =
+      run(`<body><p>Stellmaße: BxHxT ca. 170 x 94 x 42 cm</p><div><span>Breite: 170 cm</span><span>Höhe: 94 cm</span><span>Tiefe/Ausladung: 42 cm</span>
+      <span><b>Paketmaße</b><p>Paket 1: Breite 57 cm</p></span></div>
+      <div><span>Farbe: </span><span><b>Eiche</b></span></div></body>`)
+    expect(decodeURIComponent(address)).not.toMatch(/57 cm/)
+    expect(readSharedPage(hashOf(address))!.facts.specs?.map((s) => `${s.name}=${s.value}`)).toEqual([
+      'Stellmaße=BxHxT ca. 170 x 94 x 42 cm',
+      'Breite=170 cm',
+      'Höhe=94 cm',
+      'Tiefe/Ausladung=42 cm',
+      'Farbe=Eiche',
+    ])
+  })
+
+  it('sends no name or address that stands in spans behind a size', () => {
+    const blocks = [
+      ['Kunde: Ada', 'Größe: 43', 'Ada Lovelace', 'Musterweg 3', '12345 Berlin'],
+      ['Bestellung: 4711', 'Größe: M', 'Ada Lovelace, Musterweg 3'],
+      ['Artikel: Cleo', 'Farbe: Weiß', 'Lieferung an Ada Lovelace, Musterweg 3'],
+      ['Name: Ada', 'Größe: 170 cm', 'Gewicht: 62 kg'],
+    ]
+    const html = blocks.map((block) => `<div>${block.map((s) => `<span>${s}</span>`).join('')}</div>`).join('')
+    expect(decodeURIComponent(run(`<body>${html}</body>`))).not.toMatch(/Ada|Lovelace|Musterweg|Berlin|170|62/)
+  })
+
+  it('takes no parcel and no other product from spans, and an order without a colon', () => {
+    const spans = (...rows: string[]) => rows.map((row) => `<span>${row}</span>`).join('')
+    const address = run(`<body><p>Maße BxHxT 60 x 72 x 35 cm</p><div>${spans('<b>Paketmaße</b>', 'Breite: 70 cm', 'Gewicht: 30 kg')}</div>
+      <div>${spans('Kommode Ada', 'Breite: 80 cm', 'Höhe: 90 cm')}</div></body>`)
+    expect(readSharedPage(hashOf(address))!.facts.specs?.map((s) => `${s.name}=${s.value}`)).toEqual(['Maße=BxHxT 60 x 72 x 35 cm'])
+  })
+
+  it('reads on after the height of the seat', () => {
+    const rows = ['Breite: 60 cm', 'Sitzhöhe: 45 cm', 'Gewicht: 20 kg'].map((row) => `<span>${row}</span>`).join('')
+    expect(readSharedPage(hashOf(run(`<body><div>${rows}</div></body>`)))!.facts.specs?.map((s) => `${s.name}=${s.value}`)).toEqual([
+      'Breite=60 cm',
+      'Gewicht=20 kg',
+    ])
+  })
+
   it('takes no carton and no review, and sends no list rows, which may be somebody’s account', () => {
     const address = run(`<body><p>Breite: 81 cm</p><ul><li><span class="x-label">Name</span><span class="x-value">Ada</span></li></ul>
       <div id="measurements-packaging"><h4>1 × CLEO</h4><ul><li>Breite: 39 cm</li></ul></div>

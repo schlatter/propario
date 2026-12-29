@@ -183,19 +183,34 @@
   const parcelHeading =
     /^((packstück|paket|karton|kollo|package|parcel|box(?= ?\d{1,2} ?\(?(of|von|\/))) ?((nr|no)\.? ?|# ?)?\d{1,2}|\d{1,2}\. ?(packstück|paket|karton|kollo|package|parcel))( ?\(?(von|of|\/) ?\d{1,2}\)?)? ?(:.*)?$/i
   const measureName = /^(länge|breite|höhe|hoehe|tiefe|gewicht|volumen|length|width|height|depth|weight|volume):?$/i
+  const label =
+    /^[\s•·*✔✓–-]{0,5}((gesamt|außen|aussen|artikel|produkt|stell|netto|product|overall|net)[- ]?)?(breite|höhe|hoehe|tiefe(\/ausladung)?|gewicht|width|height|depth|weight|maße|masse|abmessung(en)?|größe|groesse|size|dimensions|format|material|farbe|colou?r)( ?\([^()]{0,30}\))?\s{0,3}(:|(([bhtwdl] ?[x×*/] ?){1,2}[bhtwdl] ?:? ?)?(ca\.? ?)?([bhtwdl] ?:? ?)?\d)/i
+  const notTheProduct = /verpackung|packag|packst|paket|karton|display|bildschirm|screen|sitz/i
+  // Where rows stand as spans side by side, the end of one before the next: NEXT_ROW in page-facts.ts.
+  const nextRow =
+    /<\/span>(?<=:[^<>]{0,80}[^<>;:\s] ?<\/span>) ?(?=<span\b[^<>]{0,1000}> ?(?:<(?:b|strong)> ?[^<>]{0,20}(?:pack|paket|karton)|\p{L}[^<>:\d]{2,40}:))|<\/span>(?<=[^<>;:\s] ?<\/span>) ?(?=<span\b[^<>]{0,1000}> ?<span\b[^<>]{0,1000}> ?\p{L}[^<>:\d]{2,40}:)/giu
+  // Only in a block that starts with a label, and never from a parcel on: rowsOf in page-facts.ts.
+  const endsOwnRows = (row) =>
+    /verpackung|packag|packst|paket|karton|zubehör|accessor/i.test(row) || (notTheProduct.test(row) && !/\d/.test(row) && !/^[^:]{1,40}: ?\S/.test(row))
+  const rowsOf = (block) => {
+    const rows = block.split('\u0001').map((row) =>
+      row
+        .replace(/\u00ad/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    const parcel = rows.length > 1 && label.test(rows[0]) ? rows.findIndex(endsOwnRows) : 0
+    return parcel < 0 ? rows : [...rows.slice(0, parcel), rows.slice(parcel).join(' ').trim()]
+  }
   const shownLines = (copy) => {
     let parcel = false
     return bare(copy)
       .replace(/\s+/g, ' ')
+      .replace(nextRow, '\u0001')
       .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
       .replace(/<[^<>]*>|&nbsp;/g, ' ')
       .split('\n')
-      .map((line) =>
-        line
-          .replace(/\u00ad/g, '')
-          .replace(/\s+/g, ' ')
-          .trim(),
-      )
+      .flatMap(rowsOf)
       .filter((line) => {
         if (!line) return false
         const short = line.length <= 60
@@ -223,8 +238,6 @@
   // Nor what others wrote, what else is for sale and the carton (ELSEWHERE_NAME in page-facts.ts).
   const elsewhere =
     /(^|\s)(woocommerce-|product-)?(reviews?|author|related|recommend|upsell|cross-?sell|bewertung)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){1,3}reviews(?=\s|$)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){0,3}(packaging|verpackung)(?=\s|$)/i
-  const label =
-    /^[\s•·*✔✓–-]{0,5}((gesamt|außen|aussen|artikel|produkt|netto|product|overall|net)[- ]?)?(breite|höhe|hoehe|tiefe|gewicht|width|height|depth|weight|maße|masse|abmessung(en)?|größe|groesse|size|dimensions|format|material|farbe|colou?r)( ?\([^()]{0,30}\))?\s{0,3}(:|(ca\.? ?)?([bhtwdl] ?:? ?)?\d)/i
   const foreignPart = (n) => ['class', 'id', 'itemprop'].some((a) => elsewhere.test(n.getAttribute(a) || ''))
   const inForeignPart = (el) => {
     for (let p = el; p && p !== d.body && p !== d.documentElement; p = p.parentElement) if (foreignPart(p)) return true
@@ -244,7 +257,7 @@
       }
       // What follows a heading such as "Verpackung" is not the product's. Only that it does is
       // said, in our words: the page's own line stays here.
-      const heading = line.length <= 60 && !/\d/.test(line) && /verpackung|packag|paket|karton|display|bildschirm|screen|sitz/i.test(line)
+      const heading = line.length <= 60 && !/\d/.test(line) && notTheProduct.test(line)
       if (heading || foreign) found.push(heading ? 'Verpackung' : '–')
       foreign = heading
     }

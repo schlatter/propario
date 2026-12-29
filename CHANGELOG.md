@@ -6,6 +6,9 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
+- **Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring more:** all of them the size, Segmüller also the
+  price, Roller the picture, Porta and Möbel Boss the weight. For the bookmark, set it up again (_Settings_).
+
 ## 0.42.0 — 2026-12-29
 
 Links to furniture shops bring the size: width, height and depth now come along from IKEA and Höffner, and

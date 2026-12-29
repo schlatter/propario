@@ -16,6 +16,8 @@ export interface PageSource {
    * `<meta itemprop>` tags may be any product's, so they do not count.
    */
   mixed?: boolean
+  /** The addresses of the pictures the page's data names by `@id`. */
+  images?: Map<string, string>
 }
 
 interface Raw {
@@ -82,7 +84,8 @@ export const MAX_ADDRESS = 2000
 function text(v: any, depth = 0): string {
   if (depth > 8) return ''
   if (Array.isArray(v)) return v.length ? text(v[0], depth + 1) : ''
-  if (typeof v === 'string' || typeof v === 'number') return decodeEntities(stripTags(String(v)))
+  // "null" is what a shop's program writes for nothing.
+  if (typeof v === 'string' || typeof v === 'number') return /^\s*(null|undefined)\s*$/.test(String(v)) ? '' : decodeEntities(stripTags(String(v)))
   if (v && typeof v === 'object') return text(v.name ?? v['@value'] ?? '', depth + 1)
   return ''
 }
@@ -130,6 +133,10 @@ function euros(value: unknown, currency: unknown): number | undefined {
 /** Sold by the piece, as UN/CEFACT writes it; any other unit makes a price one per litre, metre or month. */
 const PIECE = /^(C62|H87|EA|PCE)?$/i
 
+/** One piece out of one: the price itself. Any other reference makes it one per litre, metre or piece of a pack. */
+const onePiece = (q: any) => Number(q?.value) === 1 && !!short(q.unitCode) && PIECE.test(short(q.unitCode))
+const isUnitPrice = (q: any) => !!q && !(onePiece(q) && onePiece(q.valueReference))
+
 /** The price of one offer – never its list price, its price per litre, or one for members only. */
 function offerPrice(offer: any, currency: unknown, depth = 0): number | undefined {
   if (!offer || typeof offer !== 'object' || depth > 2) return undefined
@@ -137,8 +144,9 @@ function offerPrice(offer: any, currency: unknown, depth = 0): number | undefine
   const direct = euros(offer.price, own) ?? euros(offer.lowPrice, own)
   if (direct !== undefined) return direct
   for (const s of list(offer.priceSpecification)) {
-    if (!s || typeof s !== 'object' || s.referenceQuantity || s.validForMemberTier || typesOf(s).some((t) => /charge/i.test(t))) continue
+    if (!s || typeof s !== 'object' || isUnitPrice(s.referenceQuantity) || s.validForMemberTier || typesOf(s).some((t) => /charge/i.test(t))) continue
     if (!PIECE.test(short(s.unitCode)) || (s.priceType && !/(^|\/)SalePrice$/i.test(short(s.priceType)))) continue
+    if (/\b(uvp|rrp|msrp)\b|listenpreis|list price/i.test(text(s.name))) continue
     const p = euros(s.price, s.priceCurrency ?? own)
     if (p !== undefined) return p
   }
@@ -192,11 +200,15 @@ const GTINS = ['gtin13', 'gtin', 'gtin14', 'gtin12', 'gtin8', 'ean']
 /** UN/CEFACT unit codes schema.org uses in QuantitativeValue. */
 const UNIT_CODES: Record<string, string> = { CMT: 'cm', MMT: 'mm', MTR: 'm', KGM: 'kg', GRM: 'g', LTR: 'l', INH: 'inch' }
 
+const LETTERS: Record<string, string> = { Width: '[bw]', Height: 'h', Depth: '[td]' }
+
 /** A QuantitativeValue (`{ value, unitCode }`) or a plain "60 cm" as a spec. */
 function quantity(name: string, v: any): Spec | null {
   if (v === undefined || v === null || v === '') return null
   if (typeof v === 'object' && !Array.isArray(v)) {
-    const value = text(v.value)
+    // "B153", "H72": the letter only says again which size it is.
+    const letter = LETTERS[name]
+    const value = letter ? text(v.value).replace(new RegExp(`^\\s*${letter} ?(?=\\d)`, 'i'), '') : text(v.value)
     if (!value) return null
     const unit = UNIT_CODES[String(v.unitCode ?? '').toUpperCase()] ?? text(v.unitText)
     // A number, or one with a unit code, is written for machines.
@@ -264,10 +276,11 @@ const urlsOf = (node: any): string[] =>
       .map((o) => short(o?.url)),
   ].filter(Boolean)
 
-const picturesOf = (node: any): string[] =>
+/** A product's pictures; one named only by its `@id` stands elsewhere in the page's data. */
+const picturesOf = (node: any, page: PageSource): string[] =>
   list(node?.image)
     .slice(0, 100)
-    .map((i) => (typeof i === 'string' ? i : short(i?.url) || short(i?.contentUrl)))
+    .map((i) => (typeof i === 'string' ? i : short(i?.url) || short(i?.contentUrl) || page.images?.get(short(i?.['@id'])) || ''))
     .filter(Boolean)
 
 /** Fills what `into` does not state. */
@@ -324,7 +337,7 @@ function productOf(node: any, page: PageSource, rank: 0 | 1 | 2, part?: Item): F
     urls,
     places: placesOf(urls, page),
     words: words(raw.name),
-    pictures: [...(chosen ? picturesOf(chosen) : []), ...picturesOf(node)],
+    pictures: [...(chosen ? picturesOf(chosen, page) : []), ...picturesOf(node, page)],
     rank,
     ranks: new Set([rank]),
     parts: part ? [part] : [],
@@ -588,19 +601,34 @@ function without(html: string, parts: Item[], from = 0, to = html.length): strin
   return at < to ? out + html.slice(at, to) : out
 }
 
+/** The pictures in a block's `@graph` that others name by `@id`. */
+function collectPictures(block: any, images: Map<string, string>) {
+  for (const node of list(block?.['@graph'])) {
+    const id = typesOf(node).includes('ImageObject') && short(node['@id'])
+    const url = id && (short(node.contentUrl) || short(node.url))
+    // An `@id` used for two pictures names neither.
+    if (id && url && images.size < 100) images.set(id, (images.get(id) ?? url) === url ? url : '')
+  }
+}
+
 /** Reads a page and picks the product it is about. */
 export function pageProduct(html: string, source: PageSource): PageProduct {
   // Every address on the page is read against the page's own: one this long is no product's.
-  const page = { ...source, url: source.url && source.url.length <= MAX_ADDRESS ? source.url : undefined }
+  const page = { ...source, url: source.url && source.url.length <= MAX_ADDRESS ? source.url : undefined, images: new Map<string, string>() }
   const { markup, data } = readable(html)
   const read = { found: [] as Found[], crumbs: [] as string[] }
-  for (const block of data) {
+  const blocks: any[] = []
+  /** Broken structured data is common: what cannot be read is left out, the rest still counts. */
+  const attempt = (step: () => void) => {
     try {
-      fromData(JSON.parse(block.trim()), page, read)
+      step()
     } catch {
-      /* broken JSON-LD is common; ignore */
+      /* this block only */
     }
   }
+  for (const block of data) attempt(() => blocks.push(JSON.parse(block.trim())))
+  for (const block of blocks) attempt(() => collectPictures(block, page.images))
+  for (const block of blocks) attempt(() => fromData(block, page, read))
   const { items, stated } = fromMarkup(markup, !!page.mixed)
   for (const item of items) if (!(item.prop && item.outer)) read.found.push(productOf(item.node, page, item.listed ? 2 : 1, item))
 

@@ -304,6 +304,7 @@ describe('how shops write a price', () => {
     const others = [
       { price: 199, priceCurrency: 'EUR', priceType: 'https://schema.org/StrikethroughPrice' },
       { price: 2, priceCurrency: 'EUR', referenceQuantity: { value: 100, unitCode: 'MLT' } },
+      { price: 399, priceCurrency: 'EUR', name: 'UVP' },
       { price: 99, priceCurrency: 'EUR', validForMemberTier: { name: 'Club' } },
       { '@type': 'UnitPriceSpecification', price: 3, priceCurrency: 'EUR', unitCode: 'LTR' },
       { price: 4, priceCurrency: 'EUR', priceType: 'https://schema.org/WholesalePrice' },
@@ -313,6 +314,16 @@ describe('how shops write a price', () => {
     expect(offers({ priceSpecification: [...others, { price: 129, priceCurrency: 'EUR' }] })).toBe('A 129')
   })
 
+  it('reads a price for one piece out of one, but not that of a piece in a pack', () => {
+    const one = { value: '1', unitCode: 'C62' }
+    const per = (referenceQuantity: object) => offers({ priceSpecification: { price: 325, priceCurrency: 'EUR', referenceQuantity } })
+    expect(per({ ...one, valueReference: one })).toBe('A 325')
+    expect(per(one)).toBe('A –')
+    expect(per({ ...one, valueReference: { value: 10, unitCode: 'C62' } })).toBe('A –')
+    expect(per({ value: 1, unitCode: 'LTR', valueReference: { value: 1, unitCode: 'LTR' } })).toBe('A –')
+    expect(per({ value: 1, valueReference: { value: 1 } })).toBe('A –')
+  })
+
   it('keeps an amount with its own currency', () => {
     const meta = (key: string, value: string) => `<meta ${key.includes(':') ? 'property' : 'itemprop'}="${key}" content="${value}">`
     const shop = meta('product:price:amount', '90') + meta('product:price:currency', 'EUR')
@@ -320,6 +331,39 @@ describe('how shops write a price', () => {
     expect(extractProductFacts(meta('price', '99') + meta('priceCurrency', 'USD') + shop).price).toBe(90)
     expect(extractProductFacts(meta('price', '99') + meta('price', '5') + meta('priceCurrency', 'EUR')).price).toBeUndefined()
   })
+})
+
+it('reads a size whose letter is repeated in its value, and only its own letter', () => {
+  const size = (more: object) => extractProductFacts(ld(product('Cleo', 1, more))).specs?.map((s) => `${s.name}=${s.value}${s.unit}`)
+  const cm = (value: string) => ({ value, unitText: 'cm' })
+  expect(size({ width: cm('B153'), height: cm('H72'), depth: cm('T 40') })).toEqual(['Width=153cm', 'Height=72cm', 'Depth=40cm'])
+  expect(size({ width: cm('H72') })).toEqual(['Width=H72cm'])
+})
+
+it.each([{ '@type': { toString: 1, valueOf: 1 } }, { '@graph': [{ '@type': { toString: 1, valueOf: 1 } }] }])(
+  'reads on after a block it cannot read: %j',
+  (broken) => {
+    const html = ld(product('Cleo', 129, { image: 'https://shop.example/a.jpg' }))
+    for (const page of [ld(broken) + html, html + ld(broken)]) {
+      expect(read(page)).toBe('Cleo 129')
+      expect(extractImageCandidates(page, 'https://shop.example/cleo')).toEqual(['https://shop.example/a.jpg'])
+    }
+  },
+)
+
+it('takes "null" for no brand', () => {
+  expect(extractProductFacts(ld(product('Cleo', 1, { brand: { name: 'null' } }))).brand).toBeUndefined()
+  expect(extractProductFacts(ld(product('Cleo', 1, { brand: 'Nullnord' }))).brand).toBe('Nullnord')
+})
+
+it('finds a picture the product names by its @id, and no other', () => {
+  const picture = (id?: string) => ({ '@type': 'ImageObject', ...(id && { '@id': id }), contentUrl: `https://shop.example/${id ?? 'other'}.jpg` })
+  const found = (image: object, ...nodes: object[]) =>
+    extractImageCandidates(ld({ '@graph': [product('Cleo', 1, { image }), ...nodes] }), 'https://shop.example/cleo')
+  expect(found({ '@id': 'a' }, picture('b'), picture('a'))).toEqual(['https://shop.example/a.jpg'])
+  expect(found({ '@id': 'c' }, picture('b'))).toEqual([])
+  expect(found({ '@id': 'a' }, picture('a'), { ...picture('a'), contentUrl: 'https://shop.example/grace.jpg' })).toEqual([])
+  expect(found({ '@type': 'ImageObject' }, picture())).toEqual([])
 })
 
 it('reads the named characters of a page', () => {

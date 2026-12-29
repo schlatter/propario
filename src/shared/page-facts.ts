@@ -301,6 +301,27 @@ function ownParts(html: string): string {
   return inside ? out : out + html.slice(kept)
 }
 
+/**
+ * Where rows stand as spans side by side, the end of one before the next: behind "Höhe: 71 cm" comes a
+ * span with a label of its own or a bold heading of a parcel, or any value is followed by a span whose label is a span too.
+ * Never behind a label alone: "Breite:" and its "60 cm" stay together. Also in src/page-reader.js.
+ */
+const NEXT_ROW =
+  /<\/span>(?<=:[^<>]{0,80}[^<>;:\s] ?<\/span>) ?(?=<span\b[^<>]{0,1000}> ?(?:<(?:b|strong)> ?[^<>]{0,20}(?:pack|paket|karton)|\p{L}[^<>:\d]{2,40}:))|<\/span>(?<=[^<>;:\s] ?<\/span>) ?(?=<span\b[^<>]{0,1000}> ?<span\b[^<>]{0,1000}> ?\p{L}[^<>:\d]{2,40}:)/giu
+
+/**
+ * A block's rows, if it starts with a size, weight, material or colour. Any other start may say whose they
+ * are ("Verpackung:", "Sitz:", "Kommode Ada"), so the block stays one line, and so does all from
+ * a parcel, an accessory or a heading such as "Sitz" on; "Sitzhöhe: 45 cm" is a row like any other.
+ */
+const endsOwnRows = (row: string) =>
+  /verpackung|packag|packst|paket|karton|zubehör|accessor/i.test(row) || (NOT_THE_PRODUCT.test(row) && !/\d/.test(row) && !LABELLED.test(row))
+function rowsOf(block: string): string[] {
+  const rows = block.split(ROW_END).map((row) => row.replace(/\s+/g, ' ').trim())
+  const parcel = rows.length > 1 && STARTS_LABELLED.test(rows[0]) ? rows.findIndex(endsOwnRows) : 0
+  return parcel < 0 ? rows : [...rows.slice(0, parcel), rows.slice(parcel).join(' ').trim()]
+}
+
 /** The text of a page or description, one line per block, however its source is wrapped. */
 function textLines(html: string, longest = 600): string[] {
   let source = html
@@ -316,17 +337,30 @@ function textLines(html: string, longest = 600): string[] {
   source = ownParts(source)
   // Plain text ("description" in structured data) brings its own line breaks; markup does not.
   const wrapped = /<(br|p|li|div)\b/i.test(source) ? source.replace(/\s+/g, ' ') : source
-  const marked = wrapped.replace(/<\/?([a-z][a-z0-9]*)(?![a-z0-9])[^<>]*>/gi, (_, tag: string) => (BLOCK.test(tag) ? '\n' : ' '))
+  const marked = wrapped
+    .replace(NEXT_ROW, `</span>${ROW_END}`)
+    .replace(/<\/?([a-z][a-z0-9]*)(?![a-z0-9])[^<>]*>/gi, (_, tag: string) => (BLOCK.test(tag) ? '\n' : ' '))
   return decodeEntities(marked)
     .split(/[\r\n]+/)
-    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .flatMap(rowsOf)
     .filter((line) => line && line.length <= longest)
 }
 
 /* Also in src/page-reader.js, which picks the same lines from the open page. */
-const MEASURE = '(?:(?:gesamt|außen|aussen|artikel|produkt|netto)[- ]?|(?:product|overall|net) )?(?:breite|höhe|hoehe|tiefe|gewicht|width|height|depth|weight)'
-const SIZE = '(?:(?:produkt|artikel|außen|aussen)[- ]?|(?:product|overall) )?(?:maße|masse|abmessungen|abmessung|größe|groesse|size|dimensions|format)'
+const MEASURE =
+  '(?:(?:gesamt|außen|aussen|artikel|produkt|netto)[- ]?|(?:product|overall|net) )?(?:breite|höhe|hoehe|tiefe(?:/ausladung)?|gewicht|width|height|depth|weight)'
+const SIZE = '(?:(?:produkt|artikel|außen|aussen|stell)[- ]?|(?:product|overall) )?(?:maße|masse|abmessungen|abmessung|größe|groesse|size|dimensions|format)'
 const LABEL = new RegExp(String.raw`(?<![\p{L}\p{N}-])(?:(${MEASURE}|${SIZE})|material|farbe|colou?r)(?: ?\([^()]{0,30}\))?\s{0,3}(:?)\s{0,3}`, 'giu')
+/** "BxHxT" in front of the numbers. */
+const ORDER = '(?:(?:[bhtwdl] ?[x×*/] ?){1,2}[bhtwdl] ?:? ?)?'
+const STARTS_LABELLED = new RegExp(
+  String.raw`^[\s•·*✔✓–-]{0,5}(?:${MEASURE}|${SIZE}|material|farbe|colou?r)(?: ?\([^()]{0,30}\))?\s{0,3}(?::|${ORDER}(?:ca\.? ?)?(?:[bhtwdl] ?:? ?)?\d)`,
+  'i',
+)
+/** Headings whose sizes are not the product's; also in src/page-reader.js. */
+const NOT_THE_PRODUCT = /verpackung|packag|packst|paket|karton|display|bildschirm|screen|sitz/i
+const ROW_END = '\u0001'
+const SIZE_LABEL = new RegExp(`^${SIZE}$`, 'i')
 const BULLETS = /^[\s•·*✔✓–-]{0,5}$/
 
 /* These three also in src/page-reader.js. */
@@ -376,7 +410,9 @@ export function labelledSpecs(lines: string[]): { name: string; value: string; t
     const found: { at: number; from: number; name: string; measure: boolean; colon: boolean }[] = []
     for (const m of line.matchAll(LABEL)) {
       const last = found.at(-1)
-      const starts = last ? /\d\s?(mm|cm|m|kg|g)\s?[,;|/]?\s?$/i.test(line.slice(last.from, m.index)) : BULLETS.test(line.slice(0, m.index))
+      // "Größe: Breite: 140 cm": the second one names what the first announces.
+      const announced = last?.colon && SIZE_LABEL.test(last.name) && !line.slice(last.from, m.index).trim()
+      const starts = last ? announced || /\d\s?(mm|cm|m|kg|g)\s?[,;|/]?\s?$/i.test(line.slice(last.from, m.index)) : BULLETS.test(line.slice(0, m.index))
       if (!starts) {
         if (!last) break
         continue
@@ -384,13 +420,13 @@ export function labelledSpecs(lines: string[]): { name: string; value: string; t
       const name = m[0].replace(/[\s:]+$/, '')
       found.push({ at: m.index, from: m.index + m[0].length, name, measure: !!m[1], colon: !!m[2] })
     }
-    if (!found.length) foreign = line.length <= 60 && !/\d/.test(line) && /verpackung|packag|paket|karton|display|bildschirm|screen|sitz/i.test(line)
+    if (!found.length) foreign = line.length <= 60 && !/\d/.test(line) && NOT_THE_PRODUCT.test(line)
     for (const [i, label] of found.entries()) {
       if (foreign && label.measure) continue
       const value = trimEnd(line.slice(label.from, found[i + 1]?.at).split(' | ')[0])
-      // A measure starts with its number ("ca. 51 kg", "H175 x B130"); without a colon only that counts.
+      // A measure starts with its number ("ca. 51 kg", "H175 x B130", "BxHxT ca. 60 x 70 x 35 cm"); without a colon only that counts.
       const fits = label.measure
-        ? /^(ca\.? ?)?([bhtwdl] ?:? ?)?\d/i.test(value) && value.length <= 80
+        ? /^((?:[bhtwdl] ?[x×*/] ?){1,2}[bhtwdl] ?:? ?)?(ca\.? ?)?([bhtwdl] ?:? ?)?\d/i.test(value) && value.length <= 80
         : label.colon && !!value && value.length <= 80 && value.split(' ').length <= 8
       const key = `${label.name} ${value}`.toLowerCase()
       if (!fits || seen.has(key) || out.length >= 30) continue

@@ -39,7 +39,20 @@ const GROUPS: Record<Group, string[]> = {
     'product height',
     'overall height',
   ],
-  depth: ['tiefe', 'depth', 't', 'd', 'gesamttiefe', 'außentiefe', 'aussentiefe', 'artikeltiefe', 'produkttiefe', 'product depth', 'overall depth'],
+  depth: [
+    'tiefe',
+    'tiefe ausladung',
+    'depth',
+    't',
+    'd',
+    'gesamttiefe',
+    'außentiefe',
+    'aussentiefe',
+    'artikeltiefe',
+    'produkttiefe',
+    'product depth',
+    'overall depth',
+  ],
   weight: [
     'gewicht',
     'weight',
@@ -159,7 +172,7 @@ const NOT_PRODUCT =
   /versand|liefer|zahlung|zahlart|preis|kontakt|hersteller|garantie|rückgabe|ruckgabe|retoure|widerruf|hinweis|bewertung|service|shipping|delivery|payment|price|contact|manufacturer|warranty|return|review|cookie|zweck|anbieter|datenschutz|laufzeit|speicherdauer|purpose|provider|privacy|expiry|artikelnr|sku/i
 
 const COMBINED =
-  /^((produkt|artikel|außen|aussen)[- ]?|(product|overall) )?(maße|masse|abmessungen|abmessung|dimensions|dimension|größe|groesse|size|format|maße b x h x t)$/
+  /^((produkt|artikel|außen|aussen|stell)[- ]?|(product|overall) )?(maße|masse|abmessungen|abmessung|dimensions|dimension|größe|groesse|size|format|maße b x h x t)$/
 
 export interface FactPlan {
   /** Changes to the product's own fields and values (keyed by existing field id). */
