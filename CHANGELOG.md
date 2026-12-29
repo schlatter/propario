@@ -9,6 +9,9 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `New` **Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring more** by @schlatter in #254<br>
   All of them bring the size, Segmüller also the price, Roller the picture, Porta and Möbel Boss the weight. For
   the bookmark, set it up again (_Settings_).
+- `Fixed` **_Put the photo on the front_ in 3D lets you choose the picture** and sets nothing but the front. It
+  always took the main picture, and could replace the dimension drawing.
+- `Fixed` **A photo of a room is no longer read as a dimension drawing:** the dialog says so and sets no frames.
 
 ## 0.42.0 — 2026-12-29
 

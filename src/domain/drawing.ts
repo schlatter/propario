@@ -1,4 +1,5 @@
 import type { Crop } from '../db/types'
+import { looksLikeDrawing, MOSTLY_WHITE, pixelStats } from './pictures'
 
 /**
  * A dimension drawing as shops show it (IKEA and many others): the product in dark lines from
@@ -68,6 +69,19 @@ export function drawingViews(rgba: Uint8ClampedArray, width: number, height: num
   // A side view has some depth: a lone tall line (a dimension line drawn dark) is none.
   const side = tall.slice(1).find((b) => b.w >= tall[0].w * 0.15) ?? null
   return { front: tall[0] ?? null, side }
+}
+
+/**
+ * Whether a picture someone sets for 3D is a dimension drawing: it looks like one, or it has a
+ * front and a side view on a mostly white ground (a drawing with more shading). The views alone
+ * say little: dark blocks side by side are in many a photo of a room.
+ */
+export function isDrawn(rgba: Uint8ClampedArray, width: number, height: number): boolean {
+  const stats = pixelStats(rgba)
+  if (looksLikeDrawing(stats)) return true
+  if (stats.white < MOSTLY_WHITE) return false
+  const v = drawingViews(rgba, width, height)
+  return !!(v.front && v.side)
 }
 
 /** The product's colour in a photo: the middle of its not-white pixels, channel by channel. */

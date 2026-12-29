@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawingViews, isAnnotation, isInk, objectColor } from '../src/domain/drawing'
+import { drawingViews, isAnnotation, isDrawn, isInk, objectColor } from '../src/domain/drawing'
 
 /** A white picture; boxes [x0, x1, y0, y1] filled with a colour. */
 function picture(w: number, h: number, boxes: [number, number, number, number, [number, number, number]][]) {
@@ -51,6 +51,33 @@ describe('a dimension drawing', () => {
       [20, 22, 10, 90, black],
     ])
     expect(drawingViews(rgba, 200, 100).side).toBeNull()
+  })
+
+  it('takes no photo of a room for a drawing, though a front and a side are "found" in it', () => {
+    const room = (wall: [number, number, number]) =>
+      picture(200, 100, [
+        [0, 200, 0, 100, wall],
+        [20, 90, 30, 90, [60, 55, 50]],
+        [120, 160, 25, 90, [70, 70, 70]],
+      ])
+    for (const rgba of [room([205, 200, 195]), room([250, 250, 250])]) {
+      const v = drawingViews(rgba, 200, 100)
+      expect(v.front && v.side).toBeTruthy()
+      expect(isDrawn(rgba, 200, 100)).toBe(false)
+    }
+  })
+
+  it('knows a drawing with a front and a side view, also with more grey than thin lines leave', () => {
+    const outline = (x0: number, x1: number): [number, number, number, number, [number, number, number]][] => [
+      [x0, x1, 10, 11, black],
+      [x0, x1, 89, 90, black],
+      [x0, x0 + 1, 10, 90, black],
+      [x1 - 1, x1, 10, 90, black],
+    ]
+    const lines = [...outline(20, 80), ...outline(140, 165)]
+    expect(isDrawn(picture(200, 100, lines), 200, 100)).toBe(true)
+    const shaded = picture(200, 100, [[21, 79, 60, 88, [200, 200, 200]], ...lines])
+    expect(isDrawn(shaded, 200, 100)).toBe(true)
   })
 
   it('takes the product’s colour from a photo on white', () => {

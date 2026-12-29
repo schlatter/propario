@@ -253,15 +253,49 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await expect(one.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   // The photo shows Arvika from an angle: its front's corners set, it is straightened onto the front.
   await one.getByRole('button', { name: 'Put the photo on the front' }).click()
-  await expect(page.getByRole('heading', { name: 'What does the picture show?' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Corner / })).toHaveCount(4)
+  const onFront = page.getByRole('dialog', { name: 'Put the photo on the front' })
+  await expect(onFront.getByRole('button', { name: /^Corner / })).toHaveCount(4)
+  // Only the front, in any of the product's pictures, the main one first.
+  await expect(onFront.getByRole('button', { name: 'Dimension drawing' })).toHaveCount(0)
+  await expect(onFront.getByRole('button', { name: 'Use picture 1' })).toHaveAttribute('aria-pressed', 'true')
+  await onFront.getByRole('button', { name: 'Use picture 2' }).click()
+  await expect(onFront.locator('.pview-pic img')).toHaveAttribute('src', /arvika-dims/)
   await page.getByRole('button', { name: 'Corner top right' }).focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
+  // The picture already chosen, tapped again, keeps the corners set so far.
+  const corner = onFront.getByRole('button', { name: 'Corner top right' })
+  const moved = await corner.getAttribute('style')
+  await onFront.getByRole('button', { name: 'Use picture 2' }).click()
+  expect(await corner.getAttribute('style')).toBe(moved)
   await accessible(page, 'corners of the front')
-  await page.getByRole('dialog', { name: 'What does the picture show?' }).getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(one.getByRole('button', { name: 'Put the photo on the front' })).toHaveCount(0)
+  await onFront.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(onFront).toHaveCount(0)
+  // Opened again it starts with that picture, and the main one can take its place.
+  await one.getByRole('button', { name: 'Put the photo on the front' }).click()
+  await expect(onFront.getByRole('button', { name: 'Use picture 2' })).toHaveAttribute('aria-pressed', 'true')
+  await onFront.getByRole('button', { name: 'Use picture 1' }).click()
+  await onFront.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(onFront).toHaveCount(0)
   await one.getByRole('button', { name: 'Close' }).click()
+  // The drawing stayed the drawing, the photo is the front.
+  await expect(page.locator('.pimg-slide .pimg-view')).toHaveText(['Front', 'Dimension drawing'])
+  // Called a drawing by hand, the photo gets no frames, and the dialog says why.
+  await page.getByRole('button', { name: 'Show picture 1' }).click()
+  await page.getByRole('button', { name: 'Update pictures' }).click()
+  await page.getByRole('button', { name: 'Set for 3D' }).click()
+  const shows = page.getByRole('dialog', { name: 'What does the picture show?' })
+  await shows.getByRole('button', { name: 'Dimension drawing' }).click()
+  await expect(shows.getByText('This does not look like a dimension drawing')).toBeVisible()
+  await expect(shows.locator('.pview-frame')).toHaveCount(0)
+  await expect(shows.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  // A frame set by hand is taken, and the notice goes.
+  await shows.locator('.pview-pic').focus()
+  await page.keyboard.press('Shift+ArrowLeft')
+  await expect(shows.locator('.pview-frame')).toHaveCount(1)
+  await expect(shows.getByText('This does not look like a dimension drawing')).toHaveCount(0)
+  await expect(shows.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  await shows.getByRole('button', { name: 'Cancel' }).click()
   await page.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
 
   // Side by side, the sizes to scale: Mira is 200 cm wide where the requirements allow 180.

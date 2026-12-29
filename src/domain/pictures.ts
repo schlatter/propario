@@ -65,6 +65,9 @@ export function pixelStats(rgba: Uint8ClampedArray): PixelStats {
   return n ? { white: white / n, colorful: colorful / n, ink: ink / n, shading: shading / n } : { white: 1, colorful: 0, ink: 0, shading: 0 }
 }
 
+/** The share of white a drawing has at least: its paper. */
+export const MOSTLY_WHITE = 0.8
+
 /**
  * A dimension drawing, without AI: mostly white, dark thin lines and figures, at most a little
  * colour (dimension lines are often blue or red) and almost no grey shading – which tells it
@@ -72,7 +75,7 @@ export function pixelStats(rgba: Uint8ClampedArray): PixelStats {
  * the gallery is kept instead. Tuned on real shop pictures (tests/page-import.test.ts).
  */
 export function looksLikeDrawing(s: PixelStats): boolean {
-  return s.white >= 0.8 && s.colorful < 0.06 && s.ink >= 0.004 && s.ink <= 0.15 && s.shading < 0.05
+  return s.white >= MOSTLY_WHITE && s.colorful < 0.06 && s.ink >= 0.004 && s.ink <= 0.15 && s.shading < 0.05
 }
 
 /**

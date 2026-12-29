@@ -3,8 +3,7 @@ import type { Corner, Crop } from '../../db/types'
 import { rectify, type Quad } from '../../domain/rectify'
 import { contentBox } from '../../domain/size'
 import { rowExtents } from '../../domain/form'
-import { looksLikeDrawing, pixelStats } from '../../domain/pictures'
-import { drawingViews, isAnnotation, objectColor, type DrawingViews } from '../../domain/drawing'
+import { drawingViews, isAnnotation, isDrawn, objectColor, type DrawingViews } from '../../domain/drawing'
 
 /**
  * Where the object sits in a picture (white background left out) and the picture's own size,
@@ -142,13 +141,11 @@ export async function photoColor(src: string): Promise<string | null> {
   }
 }
 
-/** Whether a picture looks like a dimension drawing (src/domain/pictures.ts), or has a front and a side view in it. */
+/** Whether a picture looks like a dimension drawing (src/domain/drawing.ts). */
 export async function looksDrawn(src: string): Promise<boolean> {
   try {
     const { data } = await pixels(src, null, 200)
-    if (looksLikeDrawing(pixelStats(data.data))) return true
-    const v = drawingViews(data.data, data.width, data.height)
-    return !!(v.front && v.side)
+    return isDrawn(data.data, data.width, data.height)
   } catch {
     return false
   }

@@ -1065,6 +1065,8 @@ export const de: Messages = {
     none: 'Nichts davon',
     hint: 'Rahme das Produkt ein: darüber ziehen oder zwei gegenüberliegende Ecken antippen. Es erscheint maßstabsgetreu neben den anderen.',
     hintDrawing: 'Vorder- und Seitenansicht werden für die 3D-Form gesucht. Passt ein Rahmen nicht, wähl ihn und zieh ihn neu.',
+    notDrawn: 'Das sieht nicht nach einer Maßzeichnung aus, darum fehlen die Rahmen. Falls doch, zieh die Rahmen von Hand.',
+    choice: (n) => `Bild ${n} nehmen`,
     frameWhich: 'Rahmen',
     frames: { front: 'Vorderansicht', side: 'Seitenansicht' },
     finding: 'Ansichten werden gesucht …',

@@ -1060,6 +1060,8 @@ export const en = {
     none: 'None of these',
     hint: 'Frame the product: drag across it, or tap two opposite corners. Shown to scale next to the others.',
     hintDrawing: 'Front and side views are found in the drawing for the 3D shape. If a frame is off, select it and redraw.',
+    notDrawn: 'This does not look like a dimension drawing, so no frames were set. If it is one, draw them by hand.',
+    choice: (n: number) => `Use picture ${n}`,
     frameWhich: 'Frame',
     frames: { front: 'Front view', side: 'Side view' },
     finding: 'Looking for the views …',

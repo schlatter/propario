@@ -12,6 +12,7 @@ import { Modal } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { atEdge, follow, Gestures, lerpAngle, wrap } from '../../domain/gestures'
+import { picturesOf } from '../../ui/pictures'
 import { drawingTexture, measureOnce, photoCanvas, photoColor, straightened } from './useMeasured'
 
 export interface Model3DItem {
@@ -79,8 +80,10 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
   const names = placed.boxes.map((b) => items.find((i) => i.id === b.id)!.name).join(', ')
   // Rebuilt when sizes, forms or pictures change (a front set while the view is open shows at once).
   const shapeKey = JSON.stringify([placed.boxes, items.map((i) => [i.pictures, i.drawing, i.photo])])
-  /** The photo whose front corners are being set, from here. */
-  const [cornersOf, setCornersOf] = useState<string | null>(null)
+  /** Whether the photo on the front is being set, from here; it starts with the one marked as the front, else the main one. */
+  const [settingFront, setSettingFront] = useState(false)
+  const pictures = edit ? picturesOf(edit) : []
+  const front = pictures.find((x) => x === edit?.views?.front?.src) ?? pictures[0]
 
   useEffect(() => {
     void navigator.xr
@@ -508,9 +511,9 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
                 draft={draft}
                 setDraft={setDraft}
                 photoFront={
-                  !edit.views?.front?.quad && items[0]?.photo ? (
+                  front ? (
                     <span className="model3d-with-tip">
-                      <button type="button" className="btn sm" onClick={() => setCornersOf(items[0].photo!)}>
+                      <button type="button" className="btn sm" onClick={() => setSettingFront(true)}>
                         <Glyph name="image" /> {m.model3d.photoFront}
                       </button>
                       <InfoTip text={m.model3d.photoFrontHint} />
@@ -519,7 +522,7 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
                 }
               />
             )}
-            {edit && cornersOf && <PictureViewDialog product={edit} src={cornersOf} size={fieldSize} corners onClose={() => setCornersOf(null)} />}
+            {edit && settingFront && front && <PictureViewDialog product={edit} src={front} choices={pictures} onClose={() => setSettingFront(false)} />}
           </>
         )}
         {/* Shown over the camera picture while in the room: the whole screen reads touches, the bar has the buttons. */}
