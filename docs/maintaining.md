@@ -97,6 +97,13 @@ fixes. 1.0 is a deliberate decision, not a count.
   release; whatever is finished at the same time ships with it. Fixes for bugs and security ship at
   once as a patch, without "What's new" (no entry in `src/releases.ts`). Docs, tests and refactoring
   alone are no release; they travel with the next one.
+- **Ideally, a person has tried what is new** before it ships, on top of the checks above and with
+  realistic data: `main` on a laptop that does not run your real instance
+  ([Start](self-hosting.md#start), with a `DATA_KEY` of its own), with a copy of your backup restored
+  into an account there. Delete that file afterwards; it is not encrypted. A real phone needs an
+  HTTPS address, so try it there if you have one apart from your real instance. If nobody could, good
+  tests cover its main path. The release pull request says which of the two it was, without anything
+  from your comparisons. This is a wish, not a condition: no release has to wait for it.
 - **Making one:** in a pull request, add the lines still missing under _Unreleased_ for changes from
   outside, each checked against its change (`git log v<last release>..origin/main` lists them all),
   raise `version` in `package.json`, turn _Unreleased_ into the dated entry
