@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.42.0',
+    notes: {
+      en: [
+        'Links to IKEA and Höffner now bring width, height and depth.',
+        'A parcel’s size is no longer taken for the product’s.',
+        'Products you already have: “Update details” fills in the missing sizes.',
+        'Please set up the “Add to Propario” bookmark again (Settings).',
+      ],
+      de: [
+        'Links zu IKEA und Höffner bringen jetzt Breite, Höhe und Tiefe mit.',
+        'Die Größe eines Pakets gilt nicht mehr als die des Produkts.',
+        'Für vorhandene Produkte: „Details aktualisieren“ ergänzt die fehlenden Maße.',
+        'Richte das Lesezeichen „Zu Propario hinzufügen“ bitte neu ein (Einstellungen).',
+      ],
+    },
+  },
+  {
     version: '0.41.0',
     notes: {
       en: [

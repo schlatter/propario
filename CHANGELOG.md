@@ -6,16 +6,30 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
-- **Links to Höffner bring width, height and the data sheet.** Doors, shelves and materials come along too,
-  with a pasted link; the bookmark brings the size only.
+## 0.42.0 — 2026-12-29
+
+Links to furniture shops bring the size: width, height and depth now come along from IKEA and Höffner, and
+a parcel or carton is no longer taken for the product.
+
+### After updating
+
+- **Set up the _Add to Propario_ bookmark again** (_Settings_), or it still mixes up parcel and product.
+- **Bring the products you have up to date:** _Update details_ fills in the sizes that are still empty. A wrong
+  size or weight saved earlier stays as it is until you clear it.
+
+### New
+
 - **Links to IKEA bring width and height,** and further measures such as the seat height or the load per shelf.
-  The weight stays empty: IKEA states only that of the parcel. The _Add to Propario_ bookmark brings the size,
-  once you set it up again (_Settings_).
-- **Fixed: a size in a shop page's structured data is no longer lost** because its text names another one, such
-  as the carton's.
-- **Fixed: a parcel's size is no longer taken for the product's.** A shop page that lists "Packstück 1" with
-  its measures left width and height empty. In the _Add to Propario_ bookmark this works once you set it up
-  again (_Settings_).
+  The weight stays empty: IKEA states only that of the parcel.
+- **Links to Höffner bring width, height and the data sheet,** with doors, shelves and materials.
+- With the bookmark, both shops bring the size, but not the further measures and the data sheet.
+
+### Fixed
+
+- **A size in a shop page's structured data is no longer lost** because its text names another one, such as the
+  carton's. This holds for every shop.
+- **A parcel's size is no longer taken for the product's.** A shop page that lists "Packstück 1" with its
+  measures left width and height empty, or filled them with the parcel's.
 
 ## 0.41.0 — 2026-12-29
 
