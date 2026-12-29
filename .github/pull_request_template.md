@@ -61,11 +61,13 @@ Maintainer, when it touches a file in .github/CODEOWNERS, one more: "- **Securit
 
 ### Before you send it
 
-<!-- Tick what is true and delete what does not apply. -->
+<!-- Tick what is true and delete what does not apply.
+From outside: keep "Allow edits by maintainers" ticked. If your branch falls behind main, leave it: the maintainer
+updates it once, when the review is done. The maintainer also writes the line in CHANGELOG.md. -->
 
 - [ ] A new test fails without this change
 - [ ] Saves or loads data: I tried what happens when it stops halfway or offline
 - [ ] Changes a screen: I looked at it on phone and desktop, light and dark, English and German
 - [ ] Changes who may see or change what: `server/access.test.ts` covers it
-- [ ] The guide and `CHANGELOG.md` (_Unreleased_) say what people will notice
+- [ ] The guide says what people will notice, and so does `CHANGELOG.md` (_Unreleased_; not from outside)
 - [ ] It holds no personal data or secrets: no real names, workbooks, databases or private pictures

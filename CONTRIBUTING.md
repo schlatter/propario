@@ -226,16 +226,26 @@ PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files
 ## Pull requests
 
 - Fetch first and branch from `origin/main`, not from a local `main` that may be behind:
-  `git fetch origin && git switch -c <name> origin/main`. Before pushing, rebase if
-  `git log HEAD..origin/main` lists anything. Keep a pull request to one change, and describe
-  the problem it solves.
+  `git fetch origin && git switch -c <name> origin/main`. Keep a pull request to one change, and
+  describe the problem it solves.
+- **From outside, your branch may fall behind `main`.** Leave it: when the review is done, the
+  maintainer presses _Update branch_ once, and merges when the checks pass and nothing else was
+  pushed since the review. Please keep _Allow edits by maintainers_ ticked for that. As your fork
+  contains our workflows, GitHub adds _and access to secrets_: whoever may write here could then
+  also reach the secrets and other branches of your fork. It needs no secrets, so keep none in it.
+  Without the tick, the maintainer asks you to update once, at the end. Only a conflict, or a check
+  that fails after the update, still needs you.
+- The maintainer's own branches are rebased before a push if `git log HEAD..origin/main` lists
+  anything.
 - Name the issue in the description: `Fixes #12` closes it with the merge, `Part of #12` leaves it
   open (then its status is moved by hand), `No issue: <reason>` says why there is none. A check
   (`.github/workflows/issue.yml`) asks everybody but Dependabot for one of the three.
 - `main` is protected: changes arrive only through pull requests, which are squash-merged once
   the checks pass (format, types, tests, end-to-end, secret scan, container, CodeQL, security
   files, named issue, tried and reviewed) and conversations are resolved.
-- A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](CHANGELOG.md).
+- A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](CHANGELOG.md). From
+  outside, leave it out: everybody adds theirs at the same place, and that makes conflicts. The
+  maintainer adds it after the merge, at the latest in the release.
 
 By contributing you agree that your contribution is licensed under the AGPL-3.0-or-later.
 
@@ -252,9 +262,11 @@ for fixes. 1.0 is a deliberate decision, not a count.
   minor release; whatever is finished at the same time ships with it. Fixes for bugs and security
   ship at once as a patch, without "What's new" (no entry in `src/releases.ts`). Docs, tests and
   refactoring alone are no release; they travel with the next one.
-- **Making one:** in a pull request, raise `version` in `package.json`, turn _Unreleased_ into
-  the dated entry (`## 0.x.y — YYYY-MM-DD`), and add at most four short lines per language to
-  `src/releases.ts` – people see them once after the update.
+- **Making one:** in a pull request, add the lines still missing under _Unreleased_ for changes from
+  outside, each checked against its change (`git log v<last release>..origin/main` lists them all),
+  raise `version` in `package.json`, turn _Unreleased_ into the dated entry
+  (`## 0.x.y — YYYY-MM-DD`), and add at most four short lines per language to `src/releases.ts` –
+  people see them once after the update.
 - **Its notes:** the dated entry opens with one or two sentences on what the version brings. Its
   points follow under `### After updating` (what people have to do), `### Security`, `### New` (also
   what works differently now) and `### Fixed`, in this order and only those it needs. The most

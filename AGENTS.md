@@ -78,9 +78,12 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
    first push, name the branch `schlatter/<n>-<slug>`, such as `schlatter/193-offer-price`; without
    an issue, `schlatter/<slug>`. Branch names are public: a security fix gets a neutral slug.
 3. Pull request with `Fixes #<n>`, the sections of `.github/pull_request_template.md` and the
-   issue's label; GitHub does the rest. Only a release that changes nothing but the version
-   and its texts takes `.github/PULL_REQUEST_TEMPLATE/release.md` instead: it starts with the output
-   of `scripts/release-notes.sh`. New ideas found on the way become an issue in the backlog, not
+   issue's label; GitHub does the rest. Before pushing the maintainer's own branch, rebase if
+   `git log HEAD..origin/main` lists anything. One from outside may stay behind `main` until its
+   review is done. Updating and merging it is the person's step: never push to, update or merge
+   somebody else's branch unless the person ordered it for that pull request. Only a release that
+   changes nothing but the version and its texts takes `.github/PULL_REQUEST_TEMPLATE/release.md`
+   instead: it starts with the output of `scripts/release-notes.sh`. New ideas found on the way become an issue in the backlog, not
    part of the change.
 4. Its text answers `How I tried it` (say whether you or the person did), `AI used` and
    `Independent review` with what really happened; a model version you cannot see is "not shown", never a guess.
@@ -121,7 +124,7 @@ one that touches a file in `.github/CODEOWNERS` or what the security reviewer co
 called done, in parallel, with the intent and the rules stated (thresholds, what must never
 happen). Whatever the demo cannot show is not looked at: give the demo the data first. A reviewer's finding left unfixed is named to the person with the reason, also when it concerns existing text. A text longer than one short sentence goes behind ⓘ (`docs/brand.md`); look where it is shown, as the length test lets every `…Hint` key pass. For
 container changes: `docker build .`. A change users notice gets a line under _Unreleased_ in
-`CHANGELOG.md`. A release follows a feature, not the calendar: when something users notice is
+`CHANGELOG.md`; a pull request from outside leaves it out, and the maintainer adds it afterwards, at the latest in the release. A release follows a feature, not the calendar: when something users notice is
 complete and verified – tried in a browser, outside services called for real at least once – it
 ships; what is finished at the same time ships together. Fixes for bugs and security ship at once
 as a patch. Docs, tests and refactoring alone are no release. A release raises `version` in `package.json`, dates its

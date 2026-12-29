@@ -227,4 +227,4 @@ People scan, they do not read. The interface shows facts; the help explains them
 - [ ] Light and dark, 390 px and desktop, English and German looked at.
 - [ ] Keyboard, screen reader labels and contrast fine (`npm run verify` runs axe).
 - [ ] Texts plain and in both languages; an action that exists elsewhere uses its label and key.
-- [ ] A line in `CHANGELOG.md`.
+- [ ] A line in `CHANGELOG.md` (from outside, the maintainer adds it).
