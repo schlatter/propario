@@ -12,7 +12,7 @@
 import type { Table } from 'dexie'
 import { api, ApiError } from './api'
 import { db, type AppDB } from './db/db'
-import { applyPatch, KINDS, type AnyRecord, type Change, type Kind } from './shared/records.ts'
+import { applyPatch, KINDS, PERSONAL, type AnyRecord, type Change, type Kind } from './shared/records.ts'
 import { nowIso } from './shared/ids.ts'
 import { report } from './diagnostics'
 import { debugLog } from './debug'
@@ -124,6 +124,15 @@ function setGuests(next: Guest[]) {
   guests = next
   for (const fn of guestListeners) fn()
 }
+
+// ---------- whose entries came ----------
+
+const entryListeners = new Set<(ids: string[]) => void>()
+/** Calls `fn` with everyone whose verdict, star or duel a sync brought; src/users.ts looks up who is new. */
+export const onEntriesOf = (fn: (ids: string[]) => void) => void entryListeners.add(fn)
+const entriesIn = (records: SyncResult['records']) => [
+  ...new Set(records.flatMap(({ data }) => PERSONAL.flatMap((key) => Object.keys((data as unknown as Record<string, object | undefined>)[key] ?? {})))),
+]
 
 type Snapshot = { kind: Kind; id: string; record: AnyRecord | undefined }[]
 
@@ -268,17 +277,21 @@ async function doPull() {
     if (r.version) await database.meta.put({ key: 'serverVersion', value: r.version })
   })
   setGuests(r.guests ?? [])
+  const ids = entriesIn(r.records)
+  if (ids.length) for (const fn of entryListeners) fn(ids)
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined
+/** One pull soon; apart from the regular ones, which must go on after it. */
+let soon: ReturnType<typeof setTimeout> | undefined
 function schedulePull(ms: number) {
-  clearTimeout(timer)
-  timer = setTimeout(() => void pull().catch(() => {}), ms)
+  clearTimeout(soon)
+  soon = setTimeout(() => void pull().catch(() => {}), ms)
 }
 
 /** Starts background syncing; returns a function that stops it. */
 export function startSync(intervalMs = 8000): () => void {
   let stopped = false
+  let timer: ReturnType<typeof setTimeout> | undefined
   const tick = () => {
     if (stopped) return
     if (document.visibilityState === 'visible') void pull().catch(() => {})
@@ -291,6 +304,7 @@ export function startSync(intervalMs = 8000): () => void {
   return () => {
     stopped = true
     clearTimeout(timer)
+    clearTimeout(soon)
     setGuests([]) // signed out: the next person may not know them
     window.removeEventListener('focus', onFocus)
     document.removeEventListener('visibilitychange', onFocus)

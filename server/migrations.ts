@@ -105,4 +105,7 @@ export const migrations: string[] = [
     expires_at INTEGER NOT NULL
   );
   CREATE INDEX guests_project ON guests(project_id);`,
+  // An invitation may be meant for a guest, whose verdicts and duel then come along; removing the guest
+  // takes the invitation.
+  `ALTER TABLE invites ADD COLUMN guest_id TEXT REFERENCES guests(id) ON DELETE CASCADE;`,
 ]

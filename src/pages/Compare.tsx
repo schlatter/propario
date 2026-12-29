@@ -34,6 +34,8 @@ interface Row {
   best?: number
 }
 
+const NOT_PLAYED = tournament({ seeds: [], results: [] }, new Set())
+
 /** The row names' column and the widest a product's column gets side by side. */
 const COMPARE_ROWHEAD = 200
 const COMPARE_MAX_COL = 360
@@ -137,7 +139,8 @@ export function Comparison({
         </div>
       )}
       {board && guest && <OwnResult data={data} meId={meId} mine={board} onRestart={canRestart} restartHint={m.guest.restartHint} />}
-      {board && !guest && <DuelResults data={data} meId={meId} mine={board} onRestart={canRestart} />}
+      {/* Too few for a duel of one's own: what the others played still shows. */}
+      {!guest && <DuelResults data={data} meId={meId} mine={board ?? NOT_PLAYED} onRestart={canRestart} />}
       {!guest && <PastTournaments data={data} meId={meId} />}
     </>
   )

@@ -7,7 +7,7 @@ import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { Field } from '../../ui/inputs'
 import { InviteLink } from '../../ui/InviteLink'
-import { GuestLinks, ShareWay } from './GuestLinks'
+import { AccessField, GuestLinks, ShareWay, type Invite, type InviteRole } from './GuestLinks'
 
 type Access = 'none' | 'viewer' | 'editor'
 
@@ -81,24 +81,16 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
   )
 }
 
-interface Invite {
-  id: string
-  label: string
-  expiresAt: number
-  projectId: string | null
-  role: 'viewer' | 'editor' | null
-}
-
-/** A link for someone without an account: they join and have this comparison right away. */
+/** A link for someone without an account: they join and have this comparison right away. A guest's stands in their row. */
 function InviteSomeone({ projectId }: { projectId: string }) {
   const { m, fmt } = useI18n()
   const toast = useToast()
   const [invites, setInvites] = useState<Invite[]>([])
   const [label, setLabel] = useState('')
-  const [role, setRole] = useState<'viewer' | 'editor'>('viewer')
+  const [role, setRole] = useState<InviteRole>('viewer')
   const [link, setLink] = useState<string | null>(null)
 
-  const load = useCallback(async () => setInvites((await api<Invite[]>('/api/invites')).filter((i) => i.projectId === projectId)), [projectId])
+  const load = useCallback(async () => setInvites((await api<Invite[]>('/api/invites')).filter((i) => i.projectId === projectId && !i.guestId)), [projectId])
   const attempt = (work: () => Promise<void>) => work().catch(() => toast(m.auth.errors.generic))
   useEffect(() => {
     void load().catch(() => {})
@@ -123,12 +115,7 @@ function InviteSomeone({ projectId }: { projectId: string }) {
           <input className="input" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} />
         </Field>
         <div className="row">
-          <Field label={m.share.inviteAccess}>
-            <select className="select" value={role} onChange={(e) => setRole(e.target.value as 'viewer' | 'editor')}>
-              <option value="viewer">{m.share.viewer}</option>
-              <option value="editor">{m.share.editor}</option>
-            </select>
-          </Field>
+          <AccessField role={role} onChange={setRole} />
           <button type="submit" className="btn" style={{ alignSelf: 'flex-end' }}>
             <Glyph name="plus" /> {m.members.invite}
           </button>

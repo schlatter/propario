@@ -3206,6 +3206,10 @@ table.map {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* On a phone the buttons go below the name together, not beside a sliver of it. */
+.share-guest-name {
+  flex-basis: 224px;
+}
 .guest-vote {
   display: inline-flex;
   color: var(--muted);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppDB, useCache } from '../src/db/db'
 import { makeProduct, makeProject } from '../src/db/factories'
-import { applyLocal, commit, httpTransport, onSaving, pull, useTransport, type SyncResult } from '../src/sync'
+import { applyLocal, commit, httpTransport, onSaving, pull, startSync, useTransport, type SyncResult } from '../src/sync'
 
 /** A pull scheduled by an earlier test may land here: it must not say that the comparison is gone. */
 const noPull = async (): Promise<SyncResult> => {
@@ -167,4 +167,23 @@ describe('pictures from a backup', () => {
     expect(blob.type).toBe('image/webp')
     expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([0x52, 0x49, 0x46, 0x46])
   })
+})
+
+it('goes on asking for the changes of others after something was saved here', async () => {
+  const { product } = await cacheWithProduct()
+  let pulls = 0
+  useTransport({
+    push: async () => {},
+    pull: async () => {
+      pulls++
+      throw new Error('offline')
+    },
+  })
+  const stop = startSync(20)
+  await commit([{ op: 'patch', kind: 'products', id: product.id, projectId: product.projectId, patch: { price: 1 } }])
+  // The one pull that follows a save comes after 300 ms; the regular ones do not end with it.
+  await new Promise((r) => setTimeout(r, 400))
+  const then = pulls
+  await expect.poll(() => pulls).toBeGreaterThan(then + 3)
+  stop()
 })

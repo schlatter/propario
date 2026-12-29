@@ -108,6 +108,8 @@ propario.example.org {
 }
 ```
 
+A guest you invite to join creates an account, and for that needs the VPN like everybody else.
+
 Set `ADDRESS_HEADER`, so the limit on failed tries counts per visitor. Try it from a phone outside
 the VPN: a guest link opens, and your start page answers 404. The part of a link after the `#` is the
 key. It is never part of an address a server sees; the page sends it in the header `Propario-Guest`. Keep it out of your proxy's logs. Caddy writes request headers with an error even when it logs no

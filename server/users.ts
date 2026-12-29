@@ -159,6 +159,8 @@ export interface Invite {
   /** The comparison it takes along, if any. */
   projectId: string | null
   role: InviteRole | null
+  /** The guest it is meant for, if any; told only to the comparison's owner. */
+  guestId: string | null
 }
 
 export type InviteRole = 'viewer' | 'editor'
@@ -167,13 +169,15 @@ export type InviteRole = 'viewer' | 'editor'
 export interface InviteShare {
   projectId: string
   role: InviteRole
+  /** A guest of that comparison, whose verdicts and duel come along (server/guests.ts). */
+  guestId?: string | null
 }
 
 /** Creates a single-use invitation; the token is returned once and stored as a hash. */
 export function createInvite(db: DB, createdBy: string, label: string, now = Date.now(), share?: InviteShare): { id: string; token: string } {
   const token = newToken()
   const id = newId()
-  db.prepare('INSERT INTO invites (id, hash, created_by, label, created_at, expires_at, project_id, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+  db.prepare('INSERT INTO invites (id, hash, created_by, label, created_at, expires_at, project_id, role, guest_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
     id,
     hashToken(token),
     createdBy,
@@ -182,30 +186,44 @@ export function createInvite(db: DB, createdBy: string, label: string, now = Dat
     now + INVITE_MS,
     share?.projectId ?? null,
     share?.role ?? null,
+    share?.guestId ?? null,
   )
   return { id, token }
 }
 
-export function listInvites(db: DB, now = Date.now()): Invite[] {
+/** Every open invitation, for an administrator; which guest one is for only in comparisons of their own. */
+export function listInvites(db: DB, userId: string, now = Date.now()): Invite[] {
   return (
     db
-      .prepare('SELECT id, label, created_at, expires_at, project_id, role FROM invites WHERE used_at IS NULL AND expires_at > ? ORDER BY created_at DESC')
-      .all(now) as {
+      .prepare(
+        `SELECT i.id, label, created_at, expires_at, project_id, role, CASE WHEN p.owner_id = ? THEN guest_id END AS guest_id
+         FROM invites i LEFT JOIN projects p ON p.id = i.project_id WHERE used_at IS NULL AND expires_at > ? ORDER BY created_at DESC`,
+      )
+      .all(userId, now) as {
       id: string
       label: string
       created_at: number
       expires_at: number
       project_id: string | null
       role: InviteRole | null
+      guest_id: string | null
     }[]
-  ).map((r) => ({ id: r.id, label: r.label, createdAt: r.created_at, expiresAt: r.expires_at, projectId: r.project_id, role: r.role }))
+  ).map((r) => ({
+    id: r.id,
+    label: r.label,
+    createdAt: r.created_at,
+    expiresAt: r.expires_at,
+    projectId: r.project_id,
+    role: r.role,
+    guestId: r.guest_id,
+  }))
 }
 
 /** What an invitation takes along, and who gave it. */
 export function inviteShare(db: DB, hash: string): (InviteShare & { createdBy: string }) | null {
-  const r = db.prepare('SELECT created_by, project_id, role FROM invites WHERE hash = ?').get(hash) as
-    { created_by: string; project_id: string | null; role: InviteRole | null } | undefined
-  return r?.project_id && r.role ? { createdBy: r.created_by, projectId: r.project_id, role: r.role } : null
+  const r = db.prepare('SELECT created_by, project_id, role, guest_id FROM invites WHERE hash = ?').get(hash) as
+    { created_by: string; project_id: string | null; role: InviteRole | null; guest_id: string | null } | undefined
+  return r?.project_id && r.role ? { createdBy: r.created_by, projectId: r.project_id, role: r.role, guestId: r.guest_id } : null
 }
 
 export function revokeInvite(db: DB, id: string): void {
