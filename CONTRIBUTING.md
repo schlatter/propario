@@ -68,18 +68,20 @@ issue or commented on it, so leave a short comment there.
   works with AI, a new dependency nobody asked for.
 - **AI is welcome, used well.** Propario is built with it too. Say which tool and model you used,
   what the change does, and how you tried it yourself. A change AI helped with gets one independent
-  review before you ask for ours: by a person, or by an AI in a new session that did not write it
-  and gets only the issue and the diff. An AI of another make finds other things, but you do not
-  need a second one. Check what it finds, and fix or answer it. Once, on the finished change, is
-  enough; when more than spelling or layout changed since, let it look at that part again.
+  review before you ask for ours, if you can get one: by a person, or by an AI in a new session that
+  did not write it and gets only the issue and the diff. An AI of another make finds other things,
+  but you do not need a second one. Check what it finds, and fix or answer it. Once, on the finished
+  change, is enough; when more than spelling or layout changed since, let it look at that part again.
+  If you cannot get one, leave the line empty: we review your change in any case.
 - **A draft is fine while you work:** press _Ready for review_ when you are done.
 - **The pull request shows what matters first:** who notices, the risk and what it touches, then the
   problem and the solution, for people first and then how it works. _Please look at_ is the place
   for where to start reading, doubts and questions. A label such as `bug` is not repeated in the
   text; the maintainer sets it.
-- **It answers three lines:** `How I tried it`, `AI used` with the model and its version, such as
-  "Claude Code, Opus 5.6", and, when AI helped, `Independent review`. A check
-  (`.github/workflows/review.yml`) asks everybody but Dependabot for them. It cannot tell whether
+- **It answers three lines:** `How I tried it`, `AI used` with the tool, and the model and version if
+  you can see them, such as "Claude Code, Opus 5.6", and, when AI helped, `Independent review`. A
+  check (`.github/workflows/review.yml`) asks everybody but Dependabot for them. Without the review
+  it only warns, except for the maintainer, whose changes nobody else reads. It cannot tell whether
   they are true, so the maintainer looks: when the answers do not fit the change, or a question
   about it stays open, the maintainer asks once and then closes the pull request.
 - **Before-and-after screenshots are optional.** When a `.tsx` or `.css` file under `src/` changes,

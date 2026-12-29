@@ -49,8 +49,9 @@ Nothing special: delete this section. -->
 
 <!-- Answer on the same line; a check asks for it.
 How I tried it: where (phone, browser, server) and what you saw.
-AI used: "none", or the tool and its model with the version, such as "Claude Code, Opus 5.6".
+AI used: "none", or the tool, and the model and version if you can see them, such as "Claude Code, Opus 5.6".
 Independent review, when AI helped: who or which AI that did not write the change, what it found, what you did about it.
+One round is enough. From outside: if you cannot get one, leave it empty; the maintainer reviews your change anyway.
 Maintainer, when it touches a file in .github/CODEOWNERS, one more: "- **Security review:** <verdict, what was found>". -->
 
 > [!NOTE]

@@ -15,7 +15,9 @@ const [script, pictures] = workflow
   .split(/^ +run: \|\n/m)
   .slice(1)
   .map((part) => part.split(/^ {6}\S/m)[0].replace(/^ {10}/gm, ''))
-const passes = (body: string) => spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, BODY: body } }).status === 0
+const check = (body: string, author = 'ada') =>
+  spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { ...process.env, BODY: body, AUTHOR: author, OWNER: 'ada' } })
+const passes = (body: string, author?: string) => check(body, author).status === 0
 
 const tried = 'How I tried it: iPhone 15, Safari; the label is readable.'
 const ai = 'AI used: Claude Code, Opus 5.6, wrote the change.'
@@ -33,8 +35,10 @@ it.each([
   `${tried}\nAI used: none (typed it myself)`,
   `1. ${tried}\n2. ${ai}\n3. Independent review: Ada; nothing found.`,
   `### ${tried}\n### ${ai}\n### Independent review: none found by Ada, second look by Codex: one typo, fixed.`,
-])('accepts %j', (body) => {
-  expect(passes(body)).toBe(true)
+  `${tried}\nAI used: ChatGPT, version not shown\nIndependent review: Ada; nothing found.`,
+  `${tried}\n2. AI used: Copilot\nIndependent review: Ada; nothing found.`,
+])('accepts %j from everybody, without a warning', (body) => {
+  for (const author of ['ada', 'grace']) expect(check(body, author), author).toMatchObject({ status: 0, stdout: '' })
 })
 
 it.each([
@@ -44,11 +48,13 @@ it.each([
   'AI used: none',
   `${tried}\nAI used:`,
   `${tried}\nAI used: <which tool, for what>`,
-  `${tried}\nAI used: Claude Code, wrote the change\nIndependent review: Ada; 2 findings, fixed.`,
-  `${tried}\nAI used: ChatGPT\nIndependent review: Ada; nothing found.`,
-  `${tried}\n2. AI used: Copilot\nIndependent review: Ada; nothing found.`,
   `How I tried it:\nAI used: none`,
   `How I tried it: n/a\nAI used: none`,
+])('refuses %j from everybody', (body) => {
+  for (const author of ['ada', 'grace']) expect(passes(body, author), author).toBe(false)
+})
+
+it.each([
   `${tried}\n${ai}`,
   `${tried}\n${ai}\nIndependent review:`,
   `${tried}\n${ai}\nIndependent review: none`,
@@ -60,8 +66,14 @@ it.each([
   `${tried}\n${ai}\nIndependent review: pending`,
   `${tried}\n${ai}\n<!-- Independent review: Ada; nothing found. -->`,
   `${tried}\nAI used: none of the code, only the texts`,
-])('refuses %j', (body) => {
-  expect(passes(body)).toBe(false)
+])('without a review, refuses %j from the maintainer and only warns somebody from outside', (body) => {
+  expect(check(body)).toMatchObject({ status: 1, stdout: expect.stringContaining('::error::') })
+  expect(check(body, 'grace')).toMatchObject({ status: 0, stdout: expect.stringMatching(/^::warning::.*Independent review: <.*\n$/) })
+})
+
+it('takes the author and the owner from GitHub: a wrong or missing one would only warn the maintainer', () => {
+  expect(workflow).toContain('          AUTHOR: ${{ github.event.pull_request.user.login }}\n')
+  expect(workflow).toContain('          OWNER: ${{ github.repository_owner }}\n')
 })
 
 it('skips only Dependabot, and asks everybody else for pictures too, the maintainer included', () => {

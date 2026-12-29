@@ -17,5 +17,5 @@ No issue: release
 <!-- Answer on the same line; checks ask for all but "Not tried".
 How I tried it: `npm run verify`, and where you looked at "What's new", if it has an entry.
 Not tried: what in this release nobody has tried for real, such as on a phone or with an outside service. Nothing: delete the line.
-AI used: "none", or the tool and its model with the version, such as "Claude Code, Opus 5.6".
+AI used: "none", or the tool, and the model and version if you can see them, such as "Claude Code, Opus 5.6".
 Security review: "not needed, version only". -->
