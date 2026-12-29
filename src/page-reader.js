@@ -220,8 +220,9 @@
   // Size, weight, material and colour written as lines of text (labelledSpecs in page-facts.ts):
   // only a label followed by a colon or a number, so that "Breite Straße" stays where it is.
   const skip = 'header, nav, footer, aside, dialog, [role="dialog"], input, textarea, select, [contenteditable]'
-  // Nor what others wrote and what else is for sale (ELSEWHERE_NAME in page-facts.ts).
-  const elsewhere = /(^|\s)(woocommerce-|product-)?(reviews?|author|related|recommend|upsell|cross-?sell|bewertung)/i
+  // Nor what others wrote, what else is for sale and the carton (ELSEWHERE_NAME in page-facts.ts).
+  const elsewhere =
+    /(^|\s)(woocommerce-|product-)?(reviews?|author|related|recommend|upsell|cross-?sell|bewertung)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){1,3}reviews(?=\s|$)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){0,3}(packaging|verpackung)(?=\s|$)/i
   const label =
     /^[\s•·*✔✓–-]{0,5}((gesamt|außen|aussen|artikel|produkt|netto|product|overall|net)[- ]?)?(breite|höhe|hoehe|tiefe|gewicht|width|height|depth|weight|maße|masse|abmessung(en)?|größe|groesse|size|dimensions|format|material|farbe|colou?r)( ?\([^()]{0,30}\))?\s{0,3}(:|(ca\.? ?)?([bhtwdl] ?:? ?)?\d)/i
   const foreignPart = (n) => ['class', 'id', 'itemprop'].some((a) => elsewhere.test(n.getAttribute(a) || ''))
@@ -255,7 +256,15 @@
   const copyOf = (el) => {
     const copy = inert.importNode(el === d.documentElement ? d.body : el, true)
     for (const n of Array.from(copy.querySelectorAll(`${PRODUCT}, ${skip}`))) n.remove()
-    for (const n of Array.from(copy.querySelectorAll('[class], [id], [itemprop]'))) if (foreignPart(n)) n.remove()
+    for (const n of Array.from(copy.querySelectorAll('[class], [id], [itemprop]')))
+      if (foreignPart(n)) {
+        // Of the carton its heading stays, in our words, for the measures that may stand behind the part.
+        const carton = ['class', 'id', 'itemprop'].some((a) => /(packaging|verpackung)(\s|$)/i.test(n.getAttribute(a) || ''))
+        const heading = inert.createElement('p')
+        heading.textContent = 'Verpackung'
+        if (carton) n.replaceWith(heading)
+        else n.remove()
+      }
     return copy
   }
   const write = (scope) => {

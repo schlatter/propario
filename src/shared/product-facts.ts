@@ -13,6 +13,8 @@ export interface Spec {
   exact?: boolean
   /** Read from an HTML table rather than the page's structured data: less certain, used only where it fits a field. */
   table?: boolean
+  /** Found in the page's running text or loose lines: never overrules a size the structured data states. */
+  text?: boolean
 }
 
 export interface ProductFacts {
@@ -95,7 +97,14 @@ export function cleanFacts(raw: unknown): ProductFacts {
       const value = plain(o.value, FACT_LIMITS.specValue)
       if (!name || !value) continue
       const unit = plain(o.unit, FACT_LIMITS.unit)
-      specs.push({ name, value, ...(unit ? { unit } : {}), ...(o.table === true ? { table: true } : {}), ...(o.exact === true ? { exact: true } : {}) })
+      specs.push({
+        name,
+        value,
+        ...(unit ? { unit } : {}),
+        ...(o.table === true ? { table: true } : {}),
+        ...(o.text === true ? { text: true } : {}),
+        ...(o.exact === true ? { exact: true } : {}),
+      })
       if (specs.length === FACT_LIMITS.specs) break
     }
     if (specs.length) out.specs = specs

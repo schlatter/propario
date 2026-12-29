@@ -264,8 +264,8 @@ describe('extractProductFacts', () => {
     const f = extractProductFacts(html)
     expect(f).toMatchObject({ name: 'Buffet Arvika weiß', brand: 'Nordhaus', price: 499 })
     expect(f.specs).toEqual([
-      { name: 'Breite', value: '130', unit: 'cm', table: true },
-      { name: 'Höhe', value: '196', unit: 'cm', table: true },
+      { name: 'Breite', value: '130', unit: 'cm', table: true, text: true },
+      { name: 'Höhe', value: '196', unit: 'cm', table: true, text: true },
     ])
   })
 

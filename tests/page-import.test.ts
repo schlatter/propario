@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProperty } from '../src/db/factories'
 import { convert, planFacts, splitDimensions } from '../src/domain/page-import'
-import { cleanFacts } from '../src/shared/product-facts'
+import { cleanFacts, type Spec } from '../src/shared/product-facts'
 
 const props = () => [
   makeProperty('p', { name: 'Breite', type: 'number', unit: 'cm' }),
@@ -88,6 +88,21 @@ describe('planFacts: what a shop page fills in', () => {
       { dimension: 'weight', value: 50 },
     ])
     expect(plan.patch.extra).toEqual({ Abmessungen: 'H/B/T ca. 190/60/40 cm', 'Fach links': 'H/B/T ca. 40/20/30 cm', Finish: 'gewachst' })
+  })
+
+  it('lets no loose text overrule a size in the structured data', () => {
+    const sizes = (specs: Spec[]) => planFacts(makeProduct('p', {}), { specs }, []).create
+    const width = { name: 'Width', value: '49 cm' }
+    const load = { name: 'Load', value: '15 kg' }
+    expect(sizes([width, load, { name: 'Breite', value: '39 cm', table: true, text: true }])).toEqual([{ dimension: 'width', value: 49 }])
+    const choice = makeProperty('p', { name: 'Breite', type: 'select', options: ['39 cm', '49 cm'] })
+    expect(planFacts(makeProduct('p', {}), { specs: [width, { name: 'Breite', value: '39 cm', table: true, text: true }] }, [choice]).patch.values).toEqual({
+      [choice.id]: '49 cm',
+    })
+    // A data-sheet table still counts, and so do two texts that disagree.
+    expect(sizes([width, { name: 'Breite', value: '39 cm', table: true }])).toEqual([])
+    const text = (value: string) => ({ name: 'Breite', value, table: true, text: true })
+    expect(sizes([text('39 cm'), text('49 cm')])).toEqual([])
   })
 
   it('leaves out dimensions the page contradicts, placeholders of 0 and shop or cookie lines', () => {

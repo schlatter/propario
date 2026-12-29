@@ -260,6 +260,14 @@ describe('the bookmark on a shop page', () => {
     expect(specs(run('<body><p>Display: OLED</p><p>Diagonale: 17 cm</p><p>Breite: 7 cm</p></body>'))).toEqual(['Breite=7 cm'])
   })
 
+  it('takes no carton and no review, and sends no list rows, which may be somebody’s account', () => {
+    const address = run(`<body><p>Breite: 81 cm</p><ul><li><span class="x-label">Name</span><span class="x-value">Ada</span></li></ul>
+      <div id="measurements-packaging"><h4>1 × CLEO</h4><ul><li>Breite: 39 cm</li></ul></div>
+      <p>Höhe: 8 cm</p><div class="pipf-seo-reviews"><p>Farbe: schön, sagt Grace</p></div></body>`)
+    expect(decodeURIComponent(address)).not.toMatch(/Ada|Grace|39 cm/)
+    expect(readSharedPage(hashOf(address))!.facts.specs).toEqual([{ name: 'Breite', value: '81 cm', table: true, text: true }])
+  })
+
   it('takes only the data sheet from a page’s preloaded state', () => {
     const state = {
       user: { name: 'Ada' },

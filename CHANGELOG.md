@@ -8,6 +8,11 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 - **Links to Höffner bring width, height and the data sheet.** Doors, shelves and materials come along too,
   with a pasted link; the bookmark brings the size only.
+- **Links to IKEA bring width and height,** and further measures such as the seat height or the load per shelf.
+  The weight stays empty: IKEA states only that of the parcel. The _Add to Propario_ bookmark brings the size,
+  once you set it up again (_Settings_).
+- **Fixed: a size in a shop page's structured data is no longer lost** because its text names another one, such
+  as the carton's.
 - **Fixed: a parcel's size is no longer taken for the product's.** A shop page that lists "Packstück 1" with
   its measures left width and height empty. In the _Add to Propario_ bookmark this works once you set it up
   again (_Settings_).

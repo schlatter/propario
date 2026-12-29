@@ -244,8 +244,8 @@ export function stripSiteName(title: string, site?: string): string {
  * further down (size variants) contradict each other, and such a dimension is left empty
  * (src/domain/page-import.ts).
  */
-export function proseDimensions(text: string): { name: string; value: string; unit: string; table: true }[] {
-  const out: { name: string; value: string; unit: string; table: true }[] = []
+export function proseDimensions(text: string): { name: string; value: string; unit: string; table: true; text: true }[] {
+  const out: { name: string; value: string; unit: string; table: true; text: true }[] = []
   const re = /\b(gesamt)?(breite|höhe|hoehe|tiefe|gewicht)\s*(?:von|:|beträgt|betraegt)?\s*(?:ca\.?\s*)?(\d+(?:[.,]\d+)?)\s*(mm|cm|m|kg|g)\b(?!\s*[-–])/gi
   const seen = new Set<string>()
   for (const m of text.replace(/\s+/g, ' ').matchAll(re)) {
@@ -253,7 +253,7 @@ export function proseDimensions(text: string): { name: string; value: string; un
     // Every mention counts (also repeated ones): differing values must show as a contradiction.
     if (seen.has(`${name} ${m[3]}`)) continue
     seen.add(`${name} ${m[3]}`)
-    out.push({ name, value: m[3], unit: m[4].toLowerCase(), table: true })
+    out.push({ name, value: m[3], unit: m[4].toLowerCase(), table: true, text: true })
   }
   return out
 }
@@ -264,10 +264,13 @@ const UNSHOWN = [/<!--/, /<script\b/, /<style\b/, /<template\b/, /<noscript\b/, 
 )
 const BLOCK = /^(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)$/i
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i
-/** Not about this product: the site's frame, pickers, what others wrote and what else is for sale. */
+/** Not about this product: the site's frame, pickers, what others wrote, what else is for sale and the carton. */
 const ELSEWHERE_TAG = /^(header|nav|footer|aside|dialog|select|textarea)$/i
 /* Also in src/page-reader.js. A class that only mentions them ("has-reviews") does not count. */
-const ELSEWHERE_NAME = /(^|\s)(woocommerce-|product-)?(reviews?|related|recommend|upsell|cross-?sell|bewertung)/i
+const ELSEWHERE_NAME =
+  /(^|\s)(woocommerce-|product-)?(reviews?|related|recommend|upsell|cross-?sell|bewertung)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){1,3}reviews(?=\s|$)|(^|\s)((?!(has|with|without|no|show|hide|and|und)-)[a-z]{1,20}-){0,3}(packaging|verpackung)(?=\s|$)/i
+
+const PACKAGING = /(packaging|verpackung)(\s|$)/i
 
 /** The page without the parts that are elsewhere, in one pass: each ends where its own tag closes. */
 function ownParts(html: string): string {
@@ -286,8 +289,10 @@ function ownParts(html: string): string {
       kept = m.index + tag.length
     } else if (!closing && !VOID.test(kind) && !/^(html|body|main)$/.test(kind)) {
       const named = /(?:class|id|itemprop)\s*=/i.test(rest) ? attrs(tag) : {}
-      if (!ELSEWHERE_TAG.test(kind) && ![named.class, named.id, named.itemprop].some((v) => v && ELSEWHERE_NAME.test(v))) continue
-      out += `${html.slice(kept, m.index)}<br>`
+      const names = [named.class, named.id, named.itemprop].filter((v) => v && ELSEWHERE_NAME.test(v))
+      if (!ELSEWHERE_TAG.test(kind) && !names.length) continue
+      // Of the carton its heading stays, for the measures that may stand behind the part (labelledSpecs).
+      out += `${html.slice(kept, m.index)}<br>${names.some((v) => PACKAGING.test(v!)) ? 'Verpackung<br>' : ''}`
       inside = kind
       depth = 1
     }
@@ -396,6 +401,32 @@ export function labelledSpecs(lines: string[]): { name: string; value: string; t
   return out
 }
 
+/**
+ * Rows of a data sheet written as a list, whose two parts say by their class that they belong together:
+ * `<li><span class="size-name">Sitzhöhe</span><span class="size-value">45 cm</span></li>`. Only those
+ * among the page's own `lines`, and never a size, weight, material or colour: labelledSpecs reads those,
+ * and knows the headings above them.
+ */
+const SIZE_NAME = new RegExp(String.raw`^(?:${MEASURE}|${SIZE}|eigengewicht|gewicht netto|[bhtwd])(?: ?\([^()]{0,30}\))? ?:?$`, 'i')
+function listSpecs(html: string, lines: string[]): { name: string; value: string; table: true }[] {
+  const out: { name: string; value: string; table: true }[] = []
+  const own = new Set(lines)
+  const row =
+    /<li\b[^<>]{0,1000}>\s{0,100}<(span|div|p|b|strong)\b([^<>]{1,1000})>([^<>]{1,80})<\/\1>\s{0,100}<(span|div|p|b|strong)\b([^<>]{1,1000})>([^<>]{1,200})<\/\4>\s{0,100}<\/li>/gi
+  const classes = (rest: string) => (attrs(`<i ${rest}>`).class ?? '').split(/\s+/)
+  const text = (s: string) => decodeEntities(s).replace(/\s+/g, ' ').trim()
+  for (const m of html.matchAll(row)) {
+    if (out.length >= 30) break
+    const values = classes(m[5])
+    if (!classes(m[2]).some((c) => /(^|[-_])(name|label|key)$/i.test(c) && values.includes(c.replace(/(name|label|key)$/i, 'value')))) continue
+    const [name, value] = [text(m[3]), text(m[6])]
+    const line = `${name} ${value}`
+    if (!name || !/[\p{L}\p{N}]/u.test(value) || /\$\{|\{\{/.test(line) || !own.has(line) || SIZE_NAME.test(name) || labelledSpecs([line]).length) continue
+    out.push({ name: name.replace(/ ?:$/, ''), value, table: true })
+  }
+  return out
+}
+
 /** Any other "Label: value" line. Only ever fills a field the comparison already has. */
 function statedLines(lines: string[]): { name: string; value: string }[] {
   const out = new Map<string, { name: string; value: string }>()
@@ -454,7 +485,8 @@ export function extractProductFacts(html: string, page: PageSource = {}): Produc
   // The breadcrumb's last step that is not the product itself names its kind ("Kleiderschränke").
   const own = String(raw.name ?? '').toLowerCase()
   if (whole) raw.category ??= [...found.crumbs].reverse().find((c) => c.toLowerCase() !== own && !own.startsWith(c.toLowerCase()))
-  const table = tableSpecs(shown)
+  const ownLines = withoutParcels(textLines(shown))
+  const table = [...tableSpecs(shown), ...listSpecs(shown, ownLines)]
   if (whole) {
     // A data sheet that names the brand or the GTIN ("Marke", "Global Trade Identification
     // Number", as Amazon's does) fills them when nothing better stated them.
@@ -463,7 +495,7 @@ export function extractProductFacts(html: string, page: PageSource = {}): Produc
     raw.gtin ??= sheet(/^(ean|gtin|ean[- ]?code|global trade identification number)$/i)?.split(/[\s,;]+/)[0]
   }
   const description = String(raw.description ?? '')
-  const lines = [...withoutParcels(textLines(shown)), ...withoutParcels(textLines(description))]
+  const lines = [...ownLines, ...withoutParcels(textLines(description))]
   raw.lines = statedLines(lines)
   // A table row is a line of text too: what the data sheet already says is not said twice.
   const same = (s: { name: string; value: string }) => `${s.name} ${s.value}`.toLowerCase()
@@ -473,7 +505,9 @@ export function extractProductFacts(html: string, page: PageSource = {}): Produc
     ...apolloFeatures(html, raw.sku),
     ...articleFeatures(html, raw.sku),
     ...table,
-    ...labelledSpecs(lines).filter((s) => !listed.has(same(s))),
+    ...labelledSpecs(lines)
+      .filter((s) => !listed.has(same(s)))
+      .map((s) => ({ ...s, text: true })),
     ...proseDimensions([description, found.part].flatMap((part) => withoutParcels(textLines(part, Infinity))).join(' ')),
   ]
   return cleanFacts(raw)

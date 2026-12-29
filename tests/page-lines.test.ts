@@ -65,6 +65,10 @@ describe('labelled lines in a page’s text', () => {
     '<!-- <p>Breite: 99 cm</p> -->',
     '<h3>Verpackung</h3><ul><li>Breite: 30 cm</li><li>Gewicht: 2 kg</li></ul>',
     '<h3>Display</h3><p>Breite: 5 cm</p>',
+    '<div id="measurements-packaging"><h3>Verpackung</h3><h4>1 × CLEO</h4><ul><li>Breite: 39 cm</li><li>Gewicht: 23.30 kg</li></ul></div>',
+    '<h3 class="specs-packaging">Verpackung</h3><p>Breite: 39 cm</p>',
+    '<div class="x-packaging"><p>Packstück 1</p></div><p>Breite: 53 cm</p>',
+    '<div class="pipf-seo-reviews"><p>Bewertung: Ada mag es</p><p>Breite: 90 cm</p></div>',
     '<div>Packstück 1</div><ul><li>Länge: 166 cm</li><li>Höhe: 10 cm</li><li>Volumen: 0,1 m³</li><li>Gewicht: 29,8 kg</li></ul><div>Packstück 2</div><ul><li>Höhe: 14 cm</li></ul>',
     ...['Paket 1 von 2:', 'Packstück 1 (von 2)', 'Paket Nr. 1', '1. Packstück', 'Kollo 1', 'Packstück 1: 166 x 53 cm'].map(
       (heading) => `<h4>${heading}</h4><p>Länge 166 cm</p><p>Volumen: 0,1 m<sup>3</sup></p><p>Breite: 53 cm</p>`,
@@ -76,6 +80,32 @@ describe('labelled lines in a page’s text', () => {
     const facts = extractProductFacts(html)
     expect([facts.specs, facts.lines, facts.color]).toEqual([undefined, undefined, undefined])
   })
+
+  const row = (label: string, value: string, a = 'x-name', b = 'x-value') => `<li><span class="${a}">${label}</span> <span class="${b}">${value}</span></li>`
+
+  it('reads list rows whose parts are marked as name and value', () => {
+    const specs = extractProductFacts(`<ul>${row('Sitzhöhe', '45 cm')}${row('Breite', '60 cm')}</ul>`).specs
+    expect(specs).toEqual([
+      { name: 'Sitzhöhe', value: '45 cm', table: true },
+      { name: 'Breite', value: '60 cm', table: true, text: true },
+    ])
+  })
+
+  it.each([
+    row('Sitzhöhe', '45 cm', 'x-title', 'x-text'),
+    row('Regal Ada', '99 €', 'product-name', 'price-value'),
+    `<div class="product-reviews">${row('Ada', '5')}</div>`,
+    `<template>${row('Sitzhöhe', '55 cm')}</template>`,
+    row('{{ item.name }}', '{{ item.value }}') + row('Sitzhöhe', '-'),
+    `<h3>Verpackung</h3><ul>${row('Breite', '39 cm')}${row('Gewicht', '5 kg')}</ul>`,
+    `<h3>Verpackung</h3><ul>${row('Breite', 'etwa 39 cm')}${row('B', '39 cm')}${row('Eigengewicht', '9 kg')}</ul>`,
+    row('Breite', 'max. 120 cm'),
+    `<h4>Packstück 1</h4><ul>${row('Breite', '53 cm')}${row('Länge', '166 cm')}</ul>`,
+  ])('takes nothing from the list rows %s', (html) => expect(extractProductFacts(html).specs).toBeUndefined())
+
+  it.each(['class="product show-reviews"', 'id="masse-und-verpackung"'])('keeps reading a part with %s', (name) =>
+    expect(extractProductFacts(`<div ${name}><p>Breite: 60 cm</p></div>`).specs).toHaveLength(1),
+  )
 
   it('takes no parcel from a description', () => {
     const data = { '@type': 'Product', name: 'Cleo', description: 'Vitrine\nPackstück 1\nBreite: 53 cm' }
@@ -94,23 +124,23 @@ describe('labelled lines in a page’s text', () => {
 
   it.each(['<h1>Box 4</h1><p>Breite: 30 cm</p>', `<p>Paket 1: ${'Ein Text über das Regal. '.repeat(4)}</p><p>Breite: 30 cm</p>`])(
     'takes no product and no paragraph for a parcel: %s',
-    (html) => expect(extractProductFacts(html).specs).toEqual([{ name: 'Breite', value: '30 cm', table: true }]),
+    (html) => expect(extractProductFacts(html).specs).toEqual([{ name: 'Breite', value: '30 cm', table: true, text: true }]),
   )
 
   it('reads on after the parcels', () => {
     const html = '<p>Packstück 1</p><p>Länge: 90 cm</p><p>Breite: 53 cm</p><h3>Merkmale</h3><p>Breite: 81 cm</p><p>Länge: 40 cm</p>'
     const facts = extractProductFacts(html)
-    expect(facts.specs).toEqual([{ name: 'Breite', value: '81 cm', table: true }])
+    expect(facts.specs).toEqual([{ name: 'Breite', value: '81 cm', table: true, text: true }])
     expect(facts.lines).toEqual([{ name: 'Länge', value: '40 cm' }])
   })
 
   it('ends a comment where a browser does, also at "--!>"', () => {
-    expect(extractProductFacts('<!-- x --!><p>Breite: 9 cm</p><!-- y -->').specs).toEqual([{ name: 'Breite', value: '9 cm', table: true }])
+    expect(extractProductFacts('<!-- x --!><p>Breite: 9 cm</p><!-- y -->').specs).toEqual([{ name: 'Breite', value: '9 cm', table: true, text: true }])
   })
 
   it('keeps reading after a part that is elsewhere, and a wrapper that only has reviews', () => {
     const html = '<div class="product has-reviews"><aside><div>x</div></aside><p>Breite: 9 cm</p></div>'
-    expect(extractProductFacts(html).specs).toEqual([{ name: 'Breite', value: '9 cm', table: true }])
+    expect(extractProductFacts(html).specs).toEqual([{ name: 'Breite', value: '9 cm', table: true, text: true }])
   })
 
   it('lets no later line overrule a material that does not fit its choices', () => {

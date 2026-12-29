@@ -55,6 +55,8 @@ describe('reading a large, hostile page', () => {
       )})</script>`,
     ],
     ['parcels without end', full('<p>Packstück 1</p><p>Länge: 1 cm</p>')],
+    ['list rows never closed', full(`<li><span class="${'x-name '.repeat(100)}">a</span>`)],
+    ['class names of endless parts', full(`<div class="${'a-'.repeat(2_000)}x">`)],
     ['products never closed', full('<div itemscope itemtype="https://schema.org/Product"><h1>')],
     ['brands within brands', full('<b itemscope itemprop="brand">', product)],
     ['comments and scripts never closed', full('<!--<script>')],
