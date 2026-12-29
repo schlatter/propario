@@ -191,7 +191,7 @@ export function Deck({
               <>
                 {' '}
                 <button type="button" className="link-btn inline" onClick={() => void undo()}>
-                  {m.swipe.undo}
+                  <Glyph name="undo" /> {m.swipe.undo}
                 </button>
               </>
             )}
@@ -399,7 +399,7 @@ function Done({ data }: { data: ProjectData }) {
           </Link>
         )}
         <Link to={`/p/${data.project.id}`} className={duelReady ? 'btn' : 'btn primary'}>
-          {m.compare.backToTable}
+          <Glyph name="chevronLeft" /> {m.compare.backToTable}
         </Link>
       </div>
     </div>

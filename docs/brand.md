@@ -143,6 +143,8 @@ People scan, they do not read. The interface shows facts; the help explains them
   a date is a column; a count is a number. Never a sentence that a column could hold.
 - **At most one short sentence in the flow** (120 characters, in every language), and only when
   the page cannot be understood without it. An empty state says what to do in one sentence.
+- **Calm before complete.** Most people find many details at once too much. Show what is needed now;
+  what is needed rarely comes on request.
 - **Everything longer goes behind ⓘ** ([`src/ui/InfoTip.tsx`](../src/ui/InfoTip.tsx)) next to the
   title or the field, or into the `title` of the action it explains. Its key ends in `Hint`
   (or `info`). The full story belongs in `docs/user-guide.md`, not on the screen.
@@ -158,17 +160,30 @@ People scan, they do not read. The interface shows facts; the help explains them
 - **Order in a ⋯ menu:** the usual actions first, then Export (one entry that opens its formats,
   [`src/ui/ExportChoice.tsx`](../src/ui/ExportChoice.tsx)), then a line, then Delete in red as the
   last entry. Delete always asks first.
-- **Closing or clearing is a ✕ at the end** of its bar, or at the top right of a drawer or panel.
+- **Closing or clearing is a ✕ at the end** of its bar, or at the top right of a drawer, panel or
+  dialog (`CloseButton` in [`src/ui/Dialog.tsx`](../src/ui/Dialog.tsx)). A dialog that is only looked at has no
+  second button for it at the bottom. One that saves or asks something keeps its words, such as
+  _Cancel_ and _Save_.
 - **Only what can be done is offered.** An action that is impossible right now is hidden (a viewer
   sees no Delete); one that needs one more step stays visible but disabled (Compare with one
   product selected).
 
 **Symbols and labels**
 
+- **Icons before text.** Where an action has a clear, familiar symbol, a header, a row or a tight bar
+  shows the symbol alone. Menus, and the main action where there is room, show symbol and words.
+  Where no symbol is clear, the words stay: a phone has no tooltip to explain a guess.
+- **What looks familiar is understood.** Before drawing a new glyph, look how
+  [Lucide](https://lucide.dev) shows that meaning, and draw ours after the same idea.
+- **A label is short:** what happens and to what, about 25 characters in every language. The rest
+  goes into its `title`, behind ⓘ, or into the dialog that follows.
+- **How to touch something is shown, not written:** symbols on the thing itself, for a moment, gone
+  at the first touch (`GestureHint` in the 3D view).
 - **One symbol, one meaning,** everywhere: a balance compares side by side, crossed swords start a
   duel, ⋯ holds more, ✕ closes, clears or takes an entry out of a list, a funnel filters, the
-  columns symbol chooses columns, an open circle fetches again from the shop page, a brick asks Brickset about a LEGO set, a ruler
-  is the dimension drawing, a cube 3D, the arrow down exports or downloads, the bin deletes something for good. A new meaning gets a new glyph in [`src/ui/Glyph.tsx`](../src/ui/Glyph.tsx), never
+  columns symbol chooses columns, two arrows in a circle fetch again from the shop page, a brick asks Brickset about a LEGO set, a ruler
+  is the dimension drawing, a cube 3D, a large picture above small ones the main picture, a star a
+  favourite or a rating, a flat hook takes a step or a verdict back, an arrow to the right opens, the arrow down exports or downloads, the bin deletes something for good. A new meaning gets a new glyph in [`src/ui/Glyph.tsx`](../src/ui/Glyph.tsx), never
   a symbol already in use.
 - **A button with only a symbol still has a name:** `aria-label` and `title` with the same words
   the wide screen shows (`hide-narrow` hides only the visible text). The accessible name contains

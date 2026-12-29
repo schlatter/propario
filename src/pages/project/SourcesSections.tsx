@@ -146,7 +146,7 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
         )
       })}
       <button type="button" className="chip" onClick={add}>
-        + {m.offer.add}
+        <Glyph name="plus" /> {m.offer.add}
       </button>
     </div>
   )
@@ -276,7 +276,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
           ])
         }
       >
-        + {m.review.add}
+        <Glyph name="plus" /> {m.review.add}
       </button>
     </div>
   )

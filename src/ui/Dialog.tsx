@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n'
+import { Glyph } from './Glyph'
 
 /** Native <dialog> as modal: focus handling and Escape come from the browser. */
 export function Modal({
@@ -51,6 +52,16 @@ export function Modal({
     >
       {open && children}
     </dialog>
+  )
+}
+
+/** The ✕ at the end of a dialog's title row, for one that is only looked at: nothing to save, nothing to answer. */
+export function CloseButton({ onClose, autoFocus }: { onClose: () => void; autoFocus?: boolean }) {
+  const { m } = useI18n()
+  return (
+    <button type="button" className="icon-btn dialog-close" onClick={onClose} aria-label={m.common.close} title={m.common.close} autoFocus={autoFocus}>
+      <Glyph name="close" />
+    </button>
   )
 }
 

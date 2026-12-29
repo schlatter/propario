@@ -1,4 +1,4 @@
-/** A small set of hand-drawn line glyphs (no icon library). */
+/** A small set of hand-drawn line glyphs (no icon library). What they show follows Lucide where it has a common symbol for it. */
 const paths = {
   plus: 'M8 3v10M3 8h10',
   more: 'M3.5 8h.01M8 8h.01M12.5 8h.01',
@@ -22,6 +22,11 @@ const paths = {
   circle: 'M8 13A5 5 0 1 0 8 3a5 5 0 0 0 0 10z',
   cross: 'M4.5 4.5l7 7M11.5 4.5l-7 7',
   archive: 'M2.5 3.5h11v3h-11zM3.5 6.5v6h9v-6M6.5 9h3',
+  // Out of the archive again: the box with an arrow up.
+  unarchive: 'M2.5 3.5h11v3h-11zM3.5 6.5v6h2M12.5 6.5v6h-2M8 13.5V9M6 11l2-2 2 2',
+  open: 'M3 8h10M9 4l4 4-4 4',
+  // Taking the last step back: a flat hook, unlike the round arrows that turn something.
+  undo: 'M6 3.5L3 6.5l3 3M3 6.5h6.5a3.25 3.25 0 0 1 0 6.5H6',
   edit: 'M10.5 3l2.5 2.5L6 12.5H3.5V10z',
   flag: 'M4 14V2.5M4 3h7.5l-1.5 2.5L11.5 8H4',
   menu: 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11',
@@ -29,6 +34,8 @@ const paths = {
   share:
     'M5.5 7.5a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM1.8 13.5c.3-2.2 1.8-3.6 3.7-3.6s3.4 1.4 3.7 3.6M10.8 7.4a1.9 1.9 0 1 0 0-3.8M11.8 9.9c1.3.4 2.2 1.7 2.4 3.6',
   image: 'M2.5 3.5h11v9h-11zM2.5 10.5l3.2-3 2.6 2.4 1.9-1.6 3.3 2.9M10.2 6.2h.01',
+  // The main one: the large picture above its small ones.
+  mainPicture: 'M2.5 2.5h11v7.5h-11zM3.2 13.2h.01M6.4 13.2h.01M9.6 13.2h.01M12.8 13.2h.01',
   crop: 'M4.5 1.5v10h10M1.5 4.5h10v10',
   room: 'M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3M8 4.5l3 1.7v3.6L8 11.5 5 9.8V6.2zM5 6.2l3 1.7 3-1.7M8 7.9v3.6',
   recentre: 'M8 2v2.5M8 11.5V14M2 8h2.5M11.5 8H14M8 10.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z',
@@ -40,8 +47,8 @@ const paths = {
   thumbDown: 'M5 9V2.5H2.5V9zM5 8.8l2.6 4.4c.6.9 1.9.5 1.9-.6V10h3c.9 0 1.5-.8 1.3-1.6l-1-4.6c-.2-.7-.8-1.3-1.5-1.3H5',
   neutral: 'M8 13.5A5.5 5.5 0 1 0 8 2.5a5.5 5.5 0 0 0 0 11zM5.5 8h5',
   euro: 'M11.5 4.3A4.4 4.4 0 1 0 11.5 11.7M3 7h6.5M3 9.2h6.5',
-  // Fetching again from the shop page: an open circle.
-  refresh: 'M13.5 8A5.5 5.5 0 1 1 9.7 2.77',
+  // Fetching again from the shop page: two arrows in a circle.
+  refresh: 'M2.6 7.2A5.5 5.5 0 0 1 12.9 5.4M13.2 2.4v3h-3M13.4 8.8A5.5 5.5 0 0 1 3.1 10.6M2.8 13.6v-3h3',
   /** A LEGO set, looked up at Brickset. */
   brick: 'M2 7h12v6.5H2zM3.5 7V3.5h3V7M9.5 7V3.5h3V7',
   // Weighing up: a balance with two pans.

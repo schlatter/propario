@@ -8,9 +8,8 @@ import { fitShape } from '../../domain/form'
 import { ShapeEditor } from './ShapeEditor'
 import { PictureViewDialog } from './PictureViewDialog'
 import { useI18n } from '../../i18n'
-import { Modal } from '../../ui/Dialog'
+import { CloseButton, Modal } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
-import { InfoTip } from '../../ui/InfoTip'
 import { atEdge, follow, Gestures, lerpAngle, wrap } from '../../domain/gestures'
 import { picturesOf } from '../../ui/pictures'
 import { drawingTexture, measureOnce, photoCanvas, photoColor, straightened } from './useMeasured'
@@ -27,6 +26,9 @@ export interface Model3DItem {
   /** The main photo, for the product's colour. */
   photo?: string | null
 }
+
+/** How long the symbols for turning and zooming lie on the picture. */
+const HINT_MS = 3000
 
 const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 
@@ -66,6 +68,12 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
   const room = useRef<Room | null>(null)
   const gestures = useRef(new Gestures(() => window.innerWidth))
   const [failed, setFailed] = useState(false)
+  /** How the picture is moved, shown for a moment or until somebody moves it. */
+  const [hinting, setHinting] = useState(true)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHinting(false), HINT_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
   const [arAvailable, setArAvailable] = useState(false)
   const [arState, setArState] = useState<'off' | 'starting' | 'searching' | 'placed'>('off')
   const [arError, setArError] = useState(false)
@@ -465,36 +473,44 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
       <div className="dialog model3d">
         <div className="model3d-head">
           <h2 id="model3d-title">{edit ? m.model3d.titleOne(items[0]?.name ?? '') : m.model3d.title}</h2>
-          <span className="spacer" />
-          <button type="button" className="btn sm" onClick={onClose}>
-            {m.common.close}
-          </button>
+          <CloseButton onClose={onClose} />
         </div>
         {failed ? (
           <p className="muted">{m.model3d.noWebgl}</p>
         ) : (
           <>
             {placed.boxes.length === 0 && <p className="muted">{m.model3d.noSize}</p>}
-            <div className="model3d-stage" ref={host} role="img" aria-label={m.model3d.label(names)} />
-            <p className="muted small model3d-hint">{m.model3d.hint}</p>
-            {/* One row: turning on the left, the room on the right – it stands out. */}
-            <div className="model3d-tools">
-              <button type="button" className="icon-btn" aria-label={m.model3d.left} title={m.model3d.left} onClick={() => turn(-30)}>
-                <Glyph name="turnLeft" />
-              </button>
-              <button type="button" className="icon-btn" aria-label={m.model3d.right} title={m.model3d.right} onClick={() => turn(30)}>
-                <Glyph name="turnRight" />
-              </button>
-              <button type="button" className="icon-btn" aria-label={m.model3d.reset} title={m.model3d.reset} onClick={() => ctx.current?.home()}>
-                <Glyph name="recentre" />
-              </button>
-              <span className="spacer" />
-              {arAvailable && placed.boxes.length > 0 && (
-                <button type="button" className="btn primary" onClick={() => void startAr(arId)}>
-                  <Glyph name="room" /> {m.model3d.ar}
+            <div className="model3d-view" onPointerDown={() => setHinting(false)} onWheel={() => setHinting(false)}>
+              <div className="model3d-stage" ref={host} role="img" aria-label={m.model3d.label(names)} />
+              {hinting && <GestureHint />}
+              {/* On the picture it turns. */}
+              <div className="model3d-turn">
+                <button type="button" className="icon-btn" aria-label={m.model3d.left} title={m.model3d.left} onClick={() => turn(-30)}>
+                  <Glyph name="turnLeft" />
                 </button>
-              )}
+                <button type="button" className="icon-btn" aria-label={m.model3d.right} title={m.model3d.right} onClick={() => turn(30)}>
+                  <Glyph name="turnRight" />
+                </button>
+                <button type="button" className="icon-btn" aria-label={m.model3d.reset} title={m.model3d.reset} onClick={() => ctx.current?.home()}>
+                  <Glyph name="recentre" />
+                </button>
+              </div>
             </div>
+            {edit && (
+              <ShapeEditor
+                product={edit}
+                size={fieldSize}
+                draft={draft}
+                setDraft={setDraft}
+                photoFront={
+                  front ? (
+                    <button type="button" className="btn sm" title={m.model3d.photoFrontHint} onClick={() => setSettingFront(true)}>
+                      <Glyph name="image" /> {m.model3d.photoFront}
+                    </button>
+                  ) : null
+                }
+              />
+            )}
             {arAvailable && placed.boxes.length > 1 && (
               <div className="seg" role="group" aria-label={m.model3d.arWhich}>
                 {placed.boxes.map((b) => (
@@ -504,28 +520,15 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
                 ))}
               </div>
             )}
+            {arAvailable && placed.boxes.length > 0 && (
+              <button type="button" className="btn primary model3d-room" onClick={() => void startAr(arId)}>
+                <Glyph name="room" /> {m.model3d.ar}
+              </button>
+            )}
             {arError && (
               <p className="small" role="alert">
                 {m.model3d.arFailed}
               </p>
-            )}
-            {edit && (
-              <ShapeEditor
-                product={edit}
-                size={fieldSize}
-                draft={draft}
-                setDraft={setDraft}
-                photoFront={
-                  front ? (
-                    <span className="model3d-with-tip">
-                      <button type="button" className="btn sm" onClick={() => setSettingFront(true)}>
-                        <Glyph name="image" /> {m.model3d.photoFront}
-                      </button>
-                      <InfoTip text={m.model3d.photoFrontHint} />
-                    </span>
-                  ) : null
-                }
-              />
             )}
             {edit && settingFront && front && (
               <PictureViewDialog product={edit} src={front} side="front" size={fieldSize} onClose={() => setSettingFront(false)} />
@@ -574,13 +577,13 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
                 {m.model3d.arGhost}
               </button>
               {placed.boxes.length > 1 && (
-                <button type="button" className="btn" onClick={nextInRoom} aria-label={m.model3d.arNextLabel(nextName)}>
-                  {m.model3d.arNext}
+                <button type="button" className="btn icon" onClick={nextInRoom} aria-label={m.model3d.arNextLabel(nextName)} title={m.model3d.arNext}>
+                  <Glyph name="chevronRight" />
                 </button>
               )}
               <span className="spacer" />
-              <button type="button" className="btn primary" onClick={() => void room.current?.session.end()}>
-                {m.model3d.arEnd}
+              <button type="button" className="btn icon" aria-label={m.model3d.arEnd} title={m.model3d.arEnd} onClick={() => void room.current?.session.end()}>
+                <Glyph name="close" />
               </button>
             </div>
           </div>
@@ -772,6 +775,32 @@ function setDownAt(r: Room, p: Vec3, frame: XRFrame, space: XRReferenceSpace) {
     // No anchors here: it stays where it was set down.
   }
   r.onPlaced()
+}
+
+/** Turning and zooming, shown in symbols: a mouse, or fingers where the screen is touched. The buttons do the same for the keyboard. */
+function GestureHint() {
+  const symbol = (className: string, d: string, held?: string) => (
+    <svg className={className} viewBox="0 0 40 24" aria-hidden="true">
+      {held && <path d={held} fill="currentColor" />}
+      <path d={d} />
+    </svg>
+  )
+  const mouse = 'M20 3a5 5 0 0 1 5 5v8a5 5 0 0 1-10 0V8a5 5 0 0 1 5-5z'
+  return (
+    <div className="model3d-gestures">
+      {symbol('fine-only', `${mouse}M20 3v7M15 10h10M10 12H3M6 9l-3 3 3 3M30 12h7M34 9l3 3-3 3`, 'M20 3v7h-5V8a5 5 0 0 1 5-5z')}
+      {symbol('fine-only', `${mouse}M33 5v14M30.5 7.5L33 5l2.5 2.5M30.5 16.5L33 19l2.5-2.5`, 'M18.7 7.3a1.3 1.3 0 0 1 2.6 0v3.4a1.3 1.3 0 0 1-2.6 0z')}
+      {symbol(
+        'coarse-only',
+        'M18 15V8a2 2 0 0 1 4 0v5l4.6 1a2.4 2.4 0 0 1 1.9 2.8l-.5 2.4a3 3 0 0 1-2.9 2.3h-3.6a4 4 0 0 1-3-1.4l-3.4-3.9a1.6 1.6 0 0 1 2.4-2.1zM13 5H4M7 2L4 5l3 3M27 5h9M33 2l3 3-3 3',
+      )}
+      {symbol(
+        'coarse-only',
+        'M10.5 18.5L5.5 22M5.5 17.5V22h4.7M29.5 5.5L34.5 2M34.5 6.5V2h-4.7',
+        'M16 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM24 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+      )}
+    </div>
+  )
 }
 
 /**

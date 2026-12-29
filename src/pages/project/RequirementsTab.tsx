@@ -429,11 +429,11 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
           <span className="rule-cell">
             <span className="muted small">{m.requirements.noRule}</span>
             <button className="link-btn small" onClick={() => setTarget(ruleProps.find((p) => p.type === 'number')?.id ?? 'price')}>
-              + {m.requirements.addRule}
+              <Glyph name="plus" /> {m.requirements.addRule}
             </button>
             {!hasWanted && wanted.value !== undefined && (
               <button className="link-btn small" onClick={() => createField()}>
-                + {m.requirements.newField(wanted.name, wanted.unit)}
+                <Glyph name="plus" /> {m.requirements.newField(wanted.name, wanted.unit)}
               </button>
             )}
           </span>

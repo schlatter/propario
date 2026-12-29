@@ -74,7 +74,7 @@ export function ProjectPage() {
         <div className="empty">
           <p>{m.common.notFound}</p>
           <Link className="btn" to="/" style={{ marginTop: 12 }}>
-            {m.common.back}
+            <Glyph name="chevronLeft" /> {m.common.back}
           </Link>
         </div>
       </main>
@@ -211,7 +211,7 @@ export function ProjectPage() {
                       navigate(`/p/${project.id}/merge`)
                     }}
                   >
-                    <Glyph name="upload" /> {m.merge.menu}
+                    <Glyph name="upload" /> {m.merge.title}
                   </button>
                 )}
                 {role !== 'viewer' && (
@@ -251,7 +251,8 @@ export function ProjectPage() {
                     void updateProject(project.id, { status: project.status === 'archived' ? 'comparing' : 'archived' })
                   }}
                 >
-                  <Glyph name="archive" /> {project.status === 'archived' ? m.common.unarchive : m.common.archive}
+                  <Glyph name={project.status === 'archived' ? 'unarchive' : 'archive'} />{' '}
+                  {project.status === 'archived' ? m.common.unarchive : m.common.archive}
                 </button>
                 {role === 'owner' && <hr />}
                 {role === 'owner' && (

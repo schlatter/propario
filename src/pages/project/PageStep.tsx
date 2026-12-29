@@ -1,6 +1,6 @@
 import { useI18n } from '../../i18n'
 import { BookmarkButtons } from '../../ui/Bookmark'
-import { Modal } from '../../ui/Dialog'
+import { CloseButton, Modal } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 
@@ -60,6 +60,7 @@ export function BookmarkSetup({ href, open, onClose, renew }: { href: string; op
             {m.pageStep.setup}
           </h2>
           <InfoTip text={m.bookmark.hint} />
+          <CloseButton onClose={onClose} />
         </div>
         <ol className="page-steps">
           <li>
@@ -74,11 +75,6 @@ export function BookmarkSetup({ href, open, onClose, renew }: { href: string; op
             </div>
           </li>
         </ol>
-        <div className="dialog-actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {m.common.close}
-          </button>
-        </div>
       </div>
     </Modal>
   )

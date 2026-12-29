@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { useI18n } from '../../i18n'
 import { useMe } from '../../session'
-import { Modal, useToast } from '../../ui/Dialog'
+import { CloseButton, Modal, useConfirm, useToast } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { Field } from '../../ui/inputs'
@@ -48,6 +48,7 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
           </h2>
           {/* What each role may: a viewer judges for themselves, an editor changes the contents too. */}
           <InfoTip text={m.share.rolesHint} />
+          <CloseButton onClose={onClose} />
         </div>
         <p className="muted small">{m.share.hint}</p>
         {people.length === 0 ? (
@@ -71,11 +72,6 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
         {open && <GuestLinks projectId={projectId} />}
         {/* New accounts are the instance's matter: only who looks after it can invite. */}
         {me.isAdmin && open && <InviteSomeone projectId={projectId} />}
-        <div className="dialog-actions">
-          <button type="button" className="btn primary" onClick={onClose}>
-            {m.common.close}
-          </button>
-        </div>
       </div>
     </Modal>
   )
@@ -85,6 +81,7 @@ export function ShareDialog({ projectId, open, onClose }: { projectId: string; o
 function InviteSomeone({ projectId }: { projectId: string }) {
   const { m, fmt } = useI18n()
   const toast = useToast()
+  const confirm = useConfirm()
   const [invites, setInvites] = useState<Invite[]>([])
   const [label, setLabel] = useState('')
   const [role, setRole] = useState<InviteRole>('viewer')
@@ -136,16 +133,19 @@ function InviteSomeone({ projectId }: { projectId: string }) {
                 </span>
                 <button
                   type="button"
-                  className="btn sm ghost"
+                  className="icon-btn"
+                  aria-label={i.label ? `${m.members.revoke}: ${i.label}` : m.members.revoke}
+                  title={m.members.revoke}
                   onClick={() =>
                     void attempt(async () => {
+                      if (!(await confirm({ title: m.members.revokeTitle(i.label), text: m.members.revokeText, confirmLabel: m.members.revoke }))) return
                       await api(`/api/invites/${i.id}`, { method: 'DELETE' })
                       setLink(null)
                       await load()
                     })
                   }
                 >
-                  {m.members.revoke}
+                  <Glyph name="trash" />
                 </button>
               </li>
             ))}

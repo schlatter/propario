@@ -91,13 +91,15 @@ export function GuestLinks({ projectId }: { projectId: string }) {
       setBusy(false)
     }
   }
-  const newLink = (g: Guest) =>
-    attempt(async () => {
-      // The old link stops: asked first, while it still works.
-      if (g.open && !(await confirm({ title: m.guest.renewTitle(g.name), text: m.guest.renewText, confirmLabel: m.guest.renew }))) return
+  // Asked before `attempt` disables the buttons, so the focus finds its way back to the one tapped.
+  const newLink = async (g: Guest) => {
+    // The old link stops: asked first, while it still works.
+    if (g.open && !(await confirm({ title: m.guest.renewTitle(g.name), text: m.guest.renewText, confirmLabel: m.guest.renew }))) return
+    await attempt(async () => {
       const { link } = await api<{ link: string }>(`${path}/${g.id}/link`, { method: 'POST', body: {} })
       setMade({ id: g.id, name: g.name, link })
     })
+  }
   const invite = (g: Guest) =>
     attempt(async () => {
       const r = await api<{ id: string; link: string }>('/api/invites', { body: { projectId, role, guestId: g.id } })
@@ -105,18 +107,21 @@ export function GuestLinks({ projectId }: { projectId: string }) {
       setInviting(null)
       focusNext.current = '.share-link .invite-box button'
     })
-  const revoke = (i: Invite) =>
-    attempt(async () => {
+  const revoke = async (i: Invite, name: string) => {
+    if (!(await confirm({ title: m.members.revokeTitle(name), text: m.members.revokeText, confirmLabel: m.members.revoke }))) return
+    await attempt(async () => {
       await api(`/api/invites/${i.id}`, { method: 'DELETE' })
       setMade((x) => (x?.invite === i.id ? null : x))
       focusNext.current = `#join-${i.guestId}`
     })
-  const remove = (g: Guest) =>
-    attempt(async () => {
-      if (!(await confirm({ title: m.guest.removeTitle(g.name), text: m.guest.removeText, confirmLabel: m.common.remove, danger: true }))) return
+  }
+  const remove = async (g: Guest) => {
+    if (!(await confirm({ title: m.guest.removeTitle(g.name), text: m.guest.removeText, confirmLabel: m.common.remove, danger: true }))) return
+    await attempt(async () => {
       await api(`${path}/${g.id}`, { method: 'DELETE' })
       setMade((x) => (x?.id === g.id ? null : x))
     })
+  }
 
   const link = made && (
     <div ref={box} className="share-link">
@@ -177,9 +182,6 @@ export function GuestLinks({ projectId }: { projectId: string }) {
                   <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void newLink(g)} aria-label={`${m.guest.renew}: ${g.name}`}>
                     {m.guest.renew}
                   </button>
-                  <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void remove(g)} aria-label={`${m.common.remove}: ${g.name}`}>
-                    {m.common.remove}
-                  </button>
                   {isAdmin && !invited && (
                     <button
                       type="button"
@@ -196,6 +198,16 @@ export function GuestLinks({ projectId }: { projectId: string }) {
                       {m.guest.join}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    disabled={busy}
+                    onClick={() => void remove(g)}
+                    aria-label={`${m.common.remove}: ${g.name}`}
+                    title={m.common.remove}
+                  >
+                    <Glyph name="trash" />
+                  </button>
                 </span>
                 {!invited && inviting === g.id && (
                   <form
@@ -224,12 +236,13 @@ export function GuestLinks({ projectId }: { projectId: string }) {
                     </span>
                     <button
                       type="button"
-                      className="btn sm ghost"
+                      className="icon-btn"
                       disabled={busy}
-                      onClick={() => void revoke(invited)}
+                      onClick={() => void revoke(invited, g.name)}
                       aria-label={`${m.members.revoke}: ${g.name}`}
+                      title={m.members.revoke}
                     >
-                      {m.members.revoke}
+                      <Glyph name="trash" />
                     </button>
                   </div>
                 )}

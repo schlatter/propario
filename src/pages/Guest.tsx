@@ -290,8 +290,8 @@ function Done({
                     <Glyph name={VOTE_GLYPH[vote]} />
                   </span>
                   <span className="guest-product">{name}</span>
-                  <button type="button" className="btn sm ghost" onClick={() => takeBack(p)} aria-label={`${m.swipe.undo}: ${name}`}>
-                    {m.swipe.undo}
+                  <button type="button" className="icon-btn" onClick={() => takeBack(p)} aria-label={`${m.swipe.undo}: ${name}`} title={m.swipe.undo}>
+                    <Glyph name="undo" />
                   </button>
                 </li>
               )

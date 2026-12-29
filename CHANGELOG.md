@@ -15,11 +15,17 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   picture is. Deleting a picture now asks first.
 - `New` **The details no longer enlarge a picture under the mouse** by @schlatter in #265<br>
   A click opens it large. The table keeps its preview.
+- `New` **Calmer buttons: a clear symbol before words** by @schlatter<br>
+  Dialogs that are only looked at close with a ✕ at the top right. Undo, remove and revoke are symbols, and long
+  labels are short: _Add from a table_, _Edit fields_, _Move to …_, _Lost your passkey?_
+- `New` **The 3D view shows how to turn and zoom in symbols** by @schlatter<br>
+  They lie on the picture for a moment, in place of the line below it. The buttons that turn it are on the picture too.
+- `New` **Removing a passkey and revoking an invitation ask first** by @schlatter
 - `Fixed` **The 3D view of a product stands in the middle of the screen** by @schlatter in #265<br>
   On a wide screen it stood to the left. It is also larger there.
 - `Fixed` **Some dimension drawings could not be marked** by @schlatter in #265<br>
   Those whose side view has many steps or a very thin part.
-- `Fixed` **_Put the photo on the front_ in 3D lets you choose the picture** by @schlatter in #262<br>
+- `Fixed` **_Front photo_ in 3D lets you choose the picture** by @schlatter in #262<br>
   Before, it always took the main picture and could replace the dimension drawing.
 - `Fixed` **A photo of a room is no longer read as a dimension drawing** by @schlatter in #262<br>
   No front or side view is set in it.

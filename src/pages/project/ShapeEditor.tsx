@@ -28,7 +28,7 @@ export function ShapeEditor({
   size: Size
   draft: ShapePart[]
   setDraft: Dispatch<SetStateAction<ShapePart[]>>
-  /** The way to the photo on the front, beside "Edit 3D model". */
+  /** The way to the photo on the front, beside "Edit shape". */
   photoFront?: ReactNode
 }) {
   const { m, fmt } = useI18n()
@@ -72,12 +72,9 @@ export function ShapeEditor({
     <section className="model3d-form" aria-label={m.model3d.editModel}>
       <div className="row model3d-edit-row">
         {photoFront}
-        <span className="model3d-with-tip">
-          <button type="button" className="btn sm" aria-expanded={open} aria-controls="model3d-parts" onClick={() => void toggle()}>
-            <Glyph name="edit" /> {m.model3d.editModel}
-          </button>
-          <InfoTip text={m.model3d.formHint(cm(full.width), cm(full.height), cm(full.depth))} />
-        </span>
+        <button type="button" className="btn sm" aria-expanded={open} aria-controls="model3d-parts" onClick={() => void toggle()}>
+          <Glyph name="edit" /> {m.model3d.editModel}
+        </button>
       </div>
       {open && (
         <div id="model3d-parts" className="model3d-panel">
@@ -95,7 +92,10 @@ export function ShapeEditor({
                 const top = i === draft.length - 1
                 return (
                   <li key={i}>
-                    <span className="model3d-part-name">{m.model3d.part(i + 1, draft.length)}</span>
+                    <span className="model3d-part-name">
+                      {m.model3d.part(i + 1, draft.length)}
+                      {top && <InfoTip text={m.model3d.formHint(cm(full.width), cm(full.height), cm(full.depth))} />}
+                    </span>
                     {top ? (
                       <span className="model3d-rest">
                         <span>{m.model3d.sides.h}</span>

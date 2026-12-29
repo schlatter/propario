@@ -237,6 +237,10 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   const card = (await one.locator('.model3d').boundingBox())!
   expect(Math.abs(card.x + card.width / 2 - (await page.evaluate(() => document.documentElement.clientWidth)) / 2)).toBeLessThan(2)
   await expect(one.locator('canvas')).toHaveCount(1)
+  // How to turn and zoom is shown in symbols, and gone at the first touch.
+  await expect(one.locator('.model3d-gestures')).toBeVisible()
+  await one.locator('canvas').dispatchEvent('pointerdown')
+  await expect(one.locator('.model3d-gestures')).toHaveCount(0)
   // A finger dragged across the 3D view turns it – it never steps to the next product.
   await one.locator('canvas').evaluate((el) => {
     const at = (x: number) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 })
@@ -246,13 +250,13 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await expect(one).toBeVisible()
   await expect(page.locator('#drawer-title')).toContainText('Arvika')
   // The form was read from the drawing's side view when it was saved: the legs stand further in.
-  await one.getByRole('button', { name: 'Edit 3D model' }).click()
+  await one.getByRole('button', { name: 'Edit shape' }).click()
   await expect(one.locator('.model3d-parts li')).toHaveCount(2)
   await expect(one.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   // Reset: one piece again, saved at once. Opened again, the drawing is read anew.
   await one.getByRole('button', { name: 'Reset' }).click()
   await expect(one.locator('.model3d-parts')).toHaveCount(0)
-  await one.getByRole('button', { name: 'Edit 3D model' }).click()
+  await one.getByRole('button', { name: 'Edit shape' }).click()
   await expect(one.getByText(/Read from the side view/)).toBeVisible()
   // The size stays: the cut moves, the top part takes the rest.
   await one.locator('.model3d-parts li', { hasText: 'Part 1 (bottom)' }).getByLabel('Height').fill('50')
@@ -266,7 +270,7 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await one.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(one.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   // The photo shows Arvika from an angle: its front's corners set, it is straightened onto the front.
-  await one.getByRole('button', { name: 'Put the photo on the front' }).click()
+  await one.getByRole('button', { name: 'Front photo' }).click()
   await expect(for3d.getByRole('button', { name: /^Corner / })).toHaveCount(4)
   // Any of the product's pictures, the main one first.
   await expect(for3d.getByRole('button', { name: 'Use picture 1' })).toHaveAttribute('aria-pressed', 'true')
@@ -293,7 +297,7 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await for3d.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(for3d).toHaveCount(0)
   // Opened again it shows the corners as saved.
-  await one.getByRole('button', { name: 'Put the photo on the front' }).click()
+  await one.getByRole('button', { name: 'Front photo' }).click()
   await expect(for3d.getByRole('button', { name: 'Not for 3D' })).toBeVisible()
   expect(Math.abs(parseFloat(await point('top right').evaluate((el) => el.style.top)) - parseFloat(moved!.split('top:')[1]))).toBeLessThan(0.1)
   await for3d.getByRole('button', { name: 'Cancel' }).click()
@@ -442,7 +446,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   // Columns of one's own are fields, reached from the table's Columns.
   await page.getByRole('tab', { name: /^Products/ }).click()
   await page.getByRole('button', { name: 'Columns' }).click()
-  await page.getByRole('button', { name: 'Add or change fields' }).click()
+  await page.getByRole('button', { name: 'Edit fields' }).click()
   await expect(page.getByRole('tab', { name: /^Fields/ })).toHaveAttribute('aria-selected', 'true')
   // The next purchase of the same kind starts with these fields and requirements, without the products.
   await page.getByRole('button', { name: 'More', exact: true }).click()
@@ -789,9 +793,9 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(page.getByRole('link', { name: 'Amazon' })).toHaveAttribute('href', 'https://www.amazon.de/s?k=4006381333931')
 
   // Offers: the first one starts from the product's price; a cheaper total becomes the price.
-  await page.getByRole('button', { name: '+ Offer' }).click()
+  await page.getByRole('button', { name: 'Offer', exact: true }).click()
   await expect(page.getByLabel('Price, offer 1')).toHaveValue('249')
-  await page.getByRole('button', { name: '+ Offer' }).click()
+  await page.getByRole('button', { name: 'Offer', exact: true }).click()
   await page.getByLabel('Shop, offer 2').fill('Shop B')
   await page.getByLabel('Price, offer 2').fill('199')
   await page.getByLabel('Shipping, offer 2').fill('5')
@@ -800,7 +804,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await expect(page.getByLabel('Price', { exact: true })).toHaveValue('204')
 
   // An outside rating: a known source brings its scale, the value is converted to 0–100.
-  await page.getByRole('button', { name: '+ Source' }).click()
+  await page.getByRole('button', { name: 'Source', exact: true }).click()
   await page.getByLabel('Source, entry 1').fill('Amazon')
   await page.getByLabel('Source, entry 1').press('Tab')
   await expect(page.getByLabel('Scale, source 1')).toHaveValue('stars5')
@@ -862,7 +866,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await page.getByLabel('Requirement', { exact: true }).fill('Budget')
   await page.getByRole('button', { name: 'Add requirement' }).click()
-  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByRole('button', { name: 'Add check' }).click()
   await page.getByLabel('Value: Budget', { exact: true }).fill('250')
   await page.getByLabel('Value: Budget', { exact: true }).press('Tab')
   await page.getByRole('tab', { name: /Products/ }).click()
@@ -1370,7 +1374,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await details.getByRole('button', { name: 'Set up the bookmark' }).click()
   const setup = page.getByRole('dialog', { name: 'Set up the bookmark' })
   await expect(setup.getByRole('button', { name: 'Copy bookmark address' })).toBeVisible()
-  // The steps are in sight, not covered by the ⓘ text.
+  // The steps are in sight, not covered by the ⓘ text: the mouse still is where it opened the dialog.
   await expect(setup.locator('.tip-text')).toBeHidden()
   await accessible(page, 'setting up the bookmark')
   await setup.getByRole('button', { name: 'Close' }).click()
@@ -1419,7 +1423,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await panel.getByRole('tab', { name: 'Ask AI' }).click()
   await expect(panel.getByRole('tab', { name: 'Ask AI' })).toHaveAttribute('aria-selected', 'true')
   await expect(panel.getByRole('searchbox', { name: 'Search for' })).toHaveCount(0)
-  await panel.getByRole('button', { name: 'Find new products', exact: true }).click()
+  await panel.getByRole('button', { name: 'Copy product search', exact: true }).click()
   await expect(page.getByText('Copied – paste it into the AI you use.')).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Suggest up to 5 more products')
   // … or one's own question; the comparison goes with it, without names of people.
@@ -1507,7 +1511,7 @@ test('Ada moves rows and decides by swiping', async () => {
     await expect(page.locator('table.req-table tr.group th', { hasText: category })).toBeVisible()
   }
   await addReq('Maximale Tiefe 40 cm', 'Size')
-  await page.getByRole('button', { name: '+ New field “Tiefe” (cm)' }).click()
+  await page.getByRole('button', { name: 'New field “Tiefe” (cm)' }).click()
   await expect(page.getByLabel('Value: Maximale Tiefe 40 cm')).toHaveValue('40')
   await expect(page.getByRole('tab', { name: /Fields 1/ })).toBeVisible()
   // Fields are a table like the requirements: edited in place, moved by their handle.
@@ -1745,7 +1749,7 @@ test('several products bought in one comparison, one retired, all in the list of
   await page.getByRole('checkbox', { name: /^Select for comparison: .*Evo$/ }).check()
   const bar = page.getByRole('region', { name: 'Side by side' })
   await bar.getByRole('button', { name: 'More', exact: true }).click()
-  await bar.getByRole('button', { name: 'Move to another comparison' }).click()
+  await bar.getByRole('button', { name: 'Move to …' }).click()
   const move = page.getByRole('dialog', { name: 'Move to which comparison?' })
   await expect(move.getByRole('button', { name: /^Tripods/ })).toHaveCount(0)
   await accessible(page, 'move')
@@ -1863,14 +1867,14 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
 
   // A field that was removed stays removed; the Fields tab offers it again.
   await page.getByRole('tab', { name: /Fields/ }).click()
-  await expect(page.getByRole('button', { name: /^\+ LEGO:/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^LEGO:/ })).toHaveCount(0)
   await page
     .getByRole('row', { name: /Subtheme/ })
     .getByRole('button', { name: /Delete/ })
     .click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
-  await page.getByRole('button', { name: '+ LEGO: Subtheme' }).click()
-  await expect(page.getByRole('button', { name: /^\+ LEGO:/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'LEGO: Subtheme' }).click()
+  await expect(page.getByRole('button', { name: /^LEGO:/ })).toHaveCount(0)
   // The price per piece came with them, calculated: 2,345 pieces.
   await expect(page.getByLabel('Factor: Price per piece')).toHaveValue('100')
   await accessible(page, 'a calculated field')
@@ -1887,14 +1891,14 @@ test('a LEGO set: its number from the link, its details from Brickset only when 
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await page.getByPlaceholder('e.g. Maximum depth').fill('Original LEGO')
   await page.getByRole('button', { name: 'Add requirement' }).click()
-  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByRole('button', { name: 'Add check' }).click()
   await page.getByLabel('Field: Original LEGO').selectOption({ label: 'Brand' })
   await page.getByLabel('Value: Original LEGO').fill('lego')
   await page.getByLabel('Value: Original LEGO').press('Enter')
   // Or only whether a field has a value: nothing to type.
   await page.getByPlaceholder('e.g. Maximum depth').fill('Price known')
   await page.getByRole('button', { name: 'Add requirement' }).click()
-  await page.getByRole('button', { name: '+ Add automatic check' }).click()
+  await page.getByRole('button', { name: 'Add check' }).click()
   await page.getByLabel('Field: Price known').selectOption({ label: 'Price' })
   await page.getByLabel('Rule: Price known').selectOption({ label: 'is filled in' })
   await expect(page.getByLabel('Value: Price known')).toHaveCount(0)
@@ -2301,8 +2305,16 @@ test('Joan, asked as a guest, joins with what she said, and a page open elsewher
   await expect(row.getByRole('button', { name: 'Copy link' })).toBeFocused()
   await expect(row.getByText('Invited to join · Can edit')).toBeVisible()
   await accessible(page, 'a guest invited to join')
+  // However far down, the way out stays in sight.
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 })
   // Taken back, the link goes too; the next one is for her.
   await row.getByRole('button', { name: 'Revoke: Joan' }).click()
+  const question = page.getByRole('alertdialog').filter({ hasText: 'Revoke the invitation for Joan?' })
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row.getByText('Invited to join · Can edit')).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Revoke: Joan' })).toBeFocused()
+  await row.getByRole('button', { name: 'Revoke: Joan' }).click()
+  await question.getByRole('button', { name: 'Revoke' }).click()
   await expect(box).toHaveCount(0)
   await expect(row.getByRole('button', { name: 'Invite to join: Joan' })).toBeFocused()
   await row.getByRole('button', { name: 'Invite to join: Joan' }).click()
@@ -2467,10 +2479,10 @@ test('after an update, a long-open app reloads itself instead of going blank', a
   // Opening a part not loaded yet fails – and the app reloads, landing where it was headed.
   const reloaded = page.waitForEvent('load')
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Add or update products' }).click()
+  await page.getByRole('button', { name: 'Add from a table' }).click()
   await reloaded
   gone = false
-  await expect(page.getByRole('heading', { name: 'Add or update products' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add from a table' })).toBeVisible()
 
   // Coming back to the app after an update reloads it before anything is tapped (once a minute
   // at most, so the guard of the reload above is cleared first).
@@ -2488,13 +2500,13 @@ test('after an update, a long-open app reloads itself instead of going blank', a
   await page.evaluate(() => sessionStorage.setItem('propario-reloaded-at', String(Date.now())))
   await page.getByRole('link', { name: 'Kitchen cabinet' }).click()
   await page.getByRole('button', { name: 'More', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Add or update products' }).click()
+  await page.getByRole('button', { name: 'Add from a table' }).click()
   await expect(page.getByRole('heading', { name: 'Propario needs to be reloaded' })).toBeVisible()
   await expect(page.getByText(/reference [0-9a-f]{8}/)).toBeVisible()
   await accessible(page, 'crash screen')
   await context.unrouteAll()
   await page.getByRole('button', { name: 'Reload', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Add or update products' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add from a table' })).toBeVisible()
 })
 
 test('a start that hangs or fails says where, reports it, and resetting the browser helps', async () => {
@@ -2558,7 +2570,7 @@ test('a passkey Ada has confirms a new recovery key and a new passkey', async ()
   await page.getByRole('button', { name: /saved it/ }).click()
 
   await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
-  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await page.getByRole('button', { name: 'Add passkey' }).click()
   const dialog = page.getByRole('dialog', { name: 'Confirmed' })
   await expect(dialog).toBeVisible()
   await accessible(page, 'new passkey')
@@ -2566,7 +2578,7 @@ test('a passkey Ada has confirms a new recovery key and a new passkey', async ()
   await dialog.getByRole('button', { name: 'Create passkey' }).click()
   await expect(page.getByRole('alert')).toContainText('This device already has a passkey.')
   await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(1)
-  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await page.getByRole('button', { name: 'Add passkey' }).click()
   await expect(dialog).toBeVisible()
   // The new one is made on another device.
   await takeAdasDevice()
@@ -2588,24 +2600,24 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
   const context = await browser.newContext()
   const page = await context.newPage()
   await page.goto('/')
-  await page.getByRole('button', { name: /recovery key/ }).click()
+  await page.getByRole('button', { name: 'Lost your passkey?' }).click()
   await page.getByLabel('Recovery key').fill(recoveryKey)
-  await page.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await page.getByRole('button', { name: 'Use recovery key' }).click()
   await expect(page.locator('.recovery-key')).toBeVisible()
   const nextKey = (await page.locator('.recovery-key').textContent())!.trim()
   await page.getByRole('button', { name: /saved it/ }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   // Nothing is left to confirm with: this once, the new passkey is made without.
   await passkeyDevice(context, page)
-  await page.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await page.getByRole('button', { name: 'Add passkey' }).click()
   await expect(page.getByText(/Passkey \d · Added/)).toHaveCount(3)
 
   const again = await browser.newContext()
   const apage = await again.newPage()
   await apage.goto('/')
-  await apage.getByRole('button', { name: /recovery key/ }).click()
+  await apage.getByRole('button', { name: 'Lost your passkey?' }).click()
   await apage.getByLabel('Recovery key').fill(recoveryKey)
-  await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await apage.getByRole('button', { name: 'Use recovery key' }).click()
   await expect(apage.getByRole('alert')).toContainText('not valid')
 
   // The server took the key, but its answer with the next one got lost: she is told what to do.
@@ -2613,12 +2625,24 @@ test('the recovery key gets Ada back in exactly once', async ({ browser }) => {
     await route.fulfill({ response: await route.fetch(), contentType: 'text/html', body: 'Sorry' })
   })
   await apage.getByLabel('Recovery key').fill(nextKey)
-  await apage.getByRole('button', { name: 'Sign in with recovery key' }).click()
+  await apage.getByRole('button', { name: 'Use recovery key' }).click()
   await expect(apage.getByRole('alert')).toContainText('your new key did not arrive')
   await accessible(apage, 'recovery key lost')
   await apage.getByRole('button', { name: 'Continue to Settings' }).click()
   await passkeyDevice(again, apage)
-  await apage.getByRole('button', { name: 'Add passkey for this device' }).click()
+  await apage.getByRole('button', { name: 'Add passkey' }).click()
   await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(4)
+  // Removing one asks first; cancelled, nothing is sent.
+  let removed = 0
+  apage.on('request', (r) => r.method() === 'DELETE' && removed++)
+  await apage.getByRole('button', { name: 'Remove passkey: Passkey 2' }).click()
+  await apage.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(apage.getByRole('alertdialog')).toHaveCount(0)
+  expect(removed).toBe(0)
+  await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(4)
+  await apage.getByRole('button', { name: 'Remove passkey: Passkey 2' }).click()
+  await apage.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+  await expect(apage.getByText(/Passkey \d · Added/)).toHaveCount(3)
+  expect(removed).toBe(1)
   await Promise.all([context.close(), again.close(), ada.context.close(), grace.context.close()])
 })

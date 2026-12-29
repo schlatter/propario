@@ -82,13 +82,22 @@ export function AccountSection() {
               {passkeys.length > 1 && (
                 <button
                   type="button"
-                  className="btn sm ghost"
+                  className="icon-btn"
+                  aria-label={`${m.account.removePasskey}: ${m.account.passkeyLabel(i + 1)}`}
+                  title={m.account.removePasskey}
                   onClick={async () => {
+                    const ok = await confirm({
+                      title: m.account.removePasskey,
+                      text: m.account.removePasskeyText(`${m.account.passkeyLabel(i + 1)} (${m.account.passkeyAdded(fmt.date(iso(p.createdAt)))})`),
+                      confirmLabel: m.common.remove,
+                      danger: true,
+                    })
+                    if (!ok) return
                     await api(`/api/passkeys/${encodeURIComponent(p.id)}`, { method: 'DELETE' })
                     await loadPasskeys()
                   }}
                 >
-                  {m.account.removePasskey}
+                  <Glyph name="trash" />
                 </button>
               )}
             </li>
@@ -237,14 +246,16 @@ export function MembersSection() {
             {p.id !== me.id && (
               <button
                 type="button"
-                className="btn sm ghost"
+                className="icon-btn"
+                aria-label={`${m.members.remove}: ${p.name}`}
+                title={m.members.remove}
                 onClick={async () => {
                   if (!(await confirm({ title: m.members.remove, text: m.members.removeConfirm(p.name), confirmLabel: m.members.remove, danger: true }))) return
                   await api(`/api/users/${p.id}`, { method: 'DELETE' })
                   await load()
                 }}
               >
-                {m.members.remove}
+                <Glyph name="trash" />
               </button>
             )}
           </li>
@@ -288,13 +299,23 @@ export function MembersSection() {
                 <span className="spacer" />
                 <button
                   type="button"
-                  className="btn sm ghost"
+                  className="icon-btn"
+                  aria-label={[m.members.revoke, i.label || (i.guestId && names.get(i.guestId))].filter(Boolean).join(': ')}
+                  title={m.members.revoke}
                   onClick={async () => {
+                    if (
+                      !(await confirm({
+                        title: m.members.revokeTitle(i.label || (i.guestId && names.get(i.guestId)) || ''),
+                        text: m.members.revokeText,
+                        confirmLabel: m.members.revoke,
+                      }))
+                    )
+                      return
                     await api(`/api/invites/${i.id}`, { method: 'DELETE' })
                     await load()
                   }}
                 >
-                  {m.members.revoke}
+                  <Glyph name="trash" />
                 </button>
               </li>
             ))}

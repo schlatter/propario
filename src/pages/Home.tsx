@@ -396,7 +396,9 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
     <Menu label={`${m.common.actions}: ${project.name}`} trigger={<Glyph name="more" />} floating>
       {(close) => (
         <>
-          <button onClick={() => navigate(`/p/${project.id}`)}>{m.common.open}</button>
+          <button onClick={() => navigate(`/p/${project.id}`)}>
+            <Glyph name="open" /> {m.common.open}
+          </button>
           <button
             onClick={() => {
               close()
@@ -430,7 +432,7 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
               await updateProject(project.id, { status: archived ? (project.decisionProductId ? 'decided' : 'comparing') : 'archived' })
             }}
           >
-            <Glyph name="archive" /> {archived ? m.common.unarchive : m.common.archive}
+            <Glyph name={archived ? 'unarchive' : 'archive'} /> {archived ? m.common.unarchive : m.common.archive}
           </button>
           <ExportChoice close={close} run={(f) => exportComparison(project.id, f, m)} />
           <hr />

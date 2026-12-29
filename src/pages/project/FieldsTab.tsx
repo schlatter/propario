@@ -83,13 +83,13 @@ export function FieldsTab({ data }: { data: ProjectData }) {
             .filter(([n]) => !existing.has(n.toLowerCase()))
             .map(([n, t, u]) => (
               <button key={n} className="chip" onClick={() => add(n, t as PropertyType, u)}>
-                + {n}
+                <Glyph name="plus" /> {n}
                 {u ? ` (${u})` : ''}
               </button>
             ))}
           {lego.length > 0 && (
             <button className="chip" onClick={() => addLegoFields(project.id)}>
-              + LEGO: {lego.map((f) => m.lego.field[f.key]).join(', ')}
+              <Glyph name="plus" /> LEGO: {lego.map((f) => m.lego.field[f.key]).join(', ')}
             </button>
           )}
         </div>
@@ -281,7 +281,7 @@ function FormulaRow({ prop: p, properties, offer }: { prop: PropertyDef; propert
           aria-label={named(m.fields.calculate)}
           onClick={() => updateProperty(p, { formula: start, ...(p.unit || start.factor !== 1 ? {} : { unit: '€' }) })}
         >
-          + {m.fields.calculate}
+          <Glyph name="plus" /> {m.fields.calculate}
         </button>
       </span>
     )

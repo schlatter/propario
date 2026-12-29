@@ -29,8 +29,8 @@ Propario has no passwords. You sign in with a **passkey** – your fingerprint, 
    it is the only way back in if all your passkeys are lost.
 
 On another device, sign in with the passkey from your phone, or add a passkey for that device
-under _Settings → Passkeys_; a passkey you already have confirms the new one. Lost your passkeys? Choose **Lost your passkey? Use your recovery
-key** on the sign-in page; the used key is replaced by a new one. Then add a passkey in Settings
+under _Settings → Passkeys_; a passkey you already have confirms the new one. Lost your passkeys? Choose **Lost your
+passkey?** on the sign-in page and enter your recovery key; the used key is replaced by a new one. Then add a passkey in Settings
 within 15 minutes. If that no longer works, sign in with the new recovery key once more.
 
 ## Comparisons
@@ -57,7 +57,7 @@ Both stay as you left them on this device.
   hands your name, text, budget and links to the AI you use, asking for requirements with a rule
   Propario can check, up to five candidates with links and values, and what it still needs to
   know. Paste its answer into the field that then opens, then _Take its table_: requirements and
-  products appear in _Add or update products_, where you tick what to keep. With your AI
+  products appear in _Add from a table_, where you tick what to keep. With your AI
   connected in Settings, _Ask_ sends the request from here instead, and only when you click it.
 - **Stage:** each comparison moves from _Researching_ to _Comparing_, _Decided_ and _Purchased_.
   In a comparison the stage is the coloured dot before its name; select it to change the stage.
@@ -65,7 +65,7 @@ Both stay as you left them on this device.
   your verdict, then **Duel**, once two products are starred or liked by everyone. The other one
   is the first entry of ⋯. **Share comparison** sits next to it.
 - **⋯ menu:** edit _Name & category_, _Duplicate_, _New comparison like this_, _Archive_, _Export_
-  (.xlsx, .ods, .csv or .json), _Add or update products_, _Delete_.
+  (.xlsx, .ods, .csv or .json), _Add from a table_, _Delete_.
 - **New comparison like this:** for the next purchase of the same kind. The new comparison has the
   fields, requirements, budget and category of this one, but none of its products, notes or
   decisions, and opens on its start card.
@@ -109,7 +109,7 @@ seen – older than a week is marked), dimensions and every field, and the secti
   A tap opens them large. _Edit picture_ is the same menu in both places: it makes the picture shown the
   main one, marks it as the dimension drawing or sets it _For 3D_, and adds, updates or deletes pictures. The
   main picture comes first, the dimension drawing last; its front and side view are found for 3D. _For 3D_
-  takes the four corners of the front, side or back in any picture – also from _3D_, with _Put the photo on the front_.
+  takes the four corners of the front, side or back in any picture – also from _3D_, with _Front photo_.
 - **Offers:** what different shops ask. The cheapest total including shipping becomes the price.
   With a shop link, _Cashback (shop)_ opens an overview of cashback portals to look the shop up
   there; nothing of the product goes along.
@@ -121,8 +121,7 @@ seen – older than a week is marked), dimensions and every field, and the secti
 
 Step through the products with the arrows at the top of the details.
 
-**Move to another comparison:** select products in the table and choose _Move to another
-comparison_ in the ⋯ of the selection bar, or in the ⋮ of a product's details, then the
+**Move to another comparison:** select products in the table and choose _Move to …_ in the ⋯ of the selection bar, or in the ⋮ of a product's details, then the
 comparison. Pictures, offers, reviews, comments and the purchase come along; values go into
 fields of the same name and unit, the others are kept under _Imported extras_. Verdicts, stars,
 duel places and requirement checks stay behind, as they belong to the old comparison. You can
@@ -132,7 +131,7 @@ move into every comparison you can change.
 
 Fields are the columns of a comparison; each comparison has its own. Most come by themselves: from
 a requirement such as _Width at most 60 cm_, from a shop page or from an imported table. To add or
-change one yourself, choose _Add or change fields_ at the top of **Columns** above the table, or
+change one yourself, choose _Edit fields_ at the top of **Columns** above the table, or
 open the _Fields_ tab once there is one. A field has a type – text,
 number (with a unit), yes/no, date, choice, rating or link – and can say whether **smaller or
 larger is better**. In _Side by side_ the best value then shows green and the worst red.
@@ -344,7 +343,7 @@ notes and pictures, as a new comparison. That is the way to bring a comparison t
 Propario instance, for example when its pictures were fetched on a laptop the server's shops
 would refuse.
 
-**Into an existing comparison:** **⋯ → Add or update products**, then paste a table or choose a
+**Into an existing comparison:** **⋯ → Add from a table**, then paste a table or choose a
 file. A row with the same link, GTIN or name updates that product; the others are added; empty
 cells change nothing. A table with _Priority_ and _Requirement_ columns adds requirements; its
 _Rule_ (such as `Load capacity (kg) >= 2`) becomes an automatic check, with a number field where
@@ -358,8 +357,8 @@ the comparison has none. You see every change before it is saved.
   told a price. Searches open in a new tab and Propario adds no tracking. Found one? Paste its
   link into the field below.
 - **Ask AI:** _Copy question_ copies the comparison – requirements, products, what is not met or
-  not known – with your question, or, without one, asks which product fits best; _Find new
-  products_ copies it with a request for up to five more products, found on the web with their
+  not known – with your question, or, without one, asks which product fits best; _Copy product
+  search_ copies it with a request for up to five more products, found on the web with their
   links. Choose ChatGPT or Claude under _Open in_ once, and copying opens it too. Then paste its
   answer into _Its answer_:
   - a **table** → _Take its table_ shows every change before it is saved;
@@ -386,7 +385,7 @@ Your comparisons are stored on the server. Under **Backup**:
 
 - **Download backup** saves everything you can see – comparisons, products, fields,
   requirements, ratings, decisions and pictures – in one JSON file.
-- **Restore** loads such a file or a single exported comparison: **Add to my comparisons** keeps
+- **Restore** loads such a file or a single exported comparison: **Add comparisons** keeps
   what you have and adds copies; **Replace my comparisons** adds the
   backup and then deletes the comparisons you owned before. If adding fails, they stay.
 

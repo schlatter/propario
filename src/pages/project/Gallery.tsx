@@ -193,7 +193,7 @@ export function Gallery({
                       }}
                     >
                       <img src={src} alt="" referrerPolicy="no-referrer" draggable={false} />
-                      <PictureMarks main={src === main} uses={use} />
+                      <PictureMarks uses={use} />
                     </button>
                   )
                 })}
@@ -207,9 +207,9 @@ export function Gallery({
   )
 }
 
-/** What a picture is, on its thumbnail; `pictureWords` says the same in its label. */
-export function PictureMarks({ main, uses }: { main: boolean; uses: PictureUse[] }) {
-  const glyphs = [...(main ? (['star'] as const) : []), ...uses.map((u) => (u === 'drawing' ? ('ruler' as const) : ('cube' as const)))]
+/** What a picture is used for, on its thumbnail. The main one needs no mark, it always comes first; `pictureWords` says it in its label. */
+export function PictureMarks({ uses }: { uses: PictureUse[] }) {
+  const glyphs = uses.map((u) => (u === 'drawing' ? ('ruler' as const) : ('cube' as const)))
   return (
     <span className="gallery-marks" aria-hidden="true">
       {glyphs.map((g) => (

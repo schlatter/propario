@@ -177,7 +177,7 @@ export function Comparison({
   if (duelMode && products.length < 2) {
     const takeBackLast = mine.results.length > 0 && (
       <button type="button" className="btn" onClick={undo}>
-        {m.duel.undo}
+        <Glyph name="undo" /> {m.duel.undo}
       </button>
     )
     return (
@@ -204,7 +204,7 @@ export function Comparison({
         <div className="empty">
           <p>{m.compare.tooFew}</p>
           <Link className="btn" to={back} style={{ marginTop: 12 }}>
-            {m.compare.backToTable}
+            <Glyph name="chevronLeft" /> {m.compare.backToTable}
           </Link>
         </div>
       </main>
@@ -582,7 +582,7 @@ export function Comparison({
           {mine.results.length > 0 && (
             <div className="duel-more">
               <button type="button" className="link-btn small" onClick={undo}>
-                {m.duel.undo}
+                <Glyph name="undo" /> {m.duel.undo}
               </button>
             </div>
           )}

@@ -45,7 +45,7 @@ _Import_ restores it whole, pictures included (`parseBackup`, `restoreMerge` in
 
 Every decision above is visible and changeable in the import wizard before anything is saved.
 
-**Pasted into an existing comparison** (_Add or update products_, also an AI's answer to the start
+**Pasted into an existing comparison** (_Add from a table_, also an AI's answer to the start
 request): the first product table updates and adds products as above; the first requirement table
 (`Priority | Requirement | Rule | Description`, German headers too) adds the requirements the
 comparison does not have in the same words. Here the comparison's fields count as known columns:

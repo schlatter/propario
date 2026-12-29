@@ -220,7 +220,7 @@ export function ProductImage({
               <>
                 <p className="menu-head">{m.pictureView.use}</p>
                 <button type="button" aria-pressed={i === 0} onClick={act(() => i > 0 && makeMain(i))}>
-                  <Glyph name="star" /> {m.gallery.isMain} {i === 0 && tick()}
+                  <Glyph name="mainPicture" /> {m.gallery.isMain} {i === 0 && tick()}
                 </button>
                 <button type="button" aria-pressed={uses.includes('drawing')} onClick={act(() => void toggleDrawing(i))}>
                   <Glyph name="ruler" /> {m.pictureView.drawing} {uses.includes('drawing') && tick()}

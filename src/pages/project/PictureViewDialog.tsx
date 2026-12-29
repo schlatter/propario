@@ -171,7 +171,7 @@ export function PictureViewDialog({
                   onClick={() => choose(c)}
                 >
                   <img src={c} alt="" draggable={false} />
-                  <PictureMarks main={i === 0} uses={usesOf(product, c)} />
+                  <PictureMarks uses={usesOf(product, c)} />
                 </button>
               ))}
             </div>

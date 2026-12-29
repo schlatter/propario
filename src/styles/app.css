@@ -1079,6 +1079,34 @@ dialog::backdrop {
   gap: 8px;
   margin-top: 4px;
 }
+/* Its title row stays in sight while the rest scrolls, so the way out is always there. */
+.dialog > :has(> .dialog-close) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: -24px -24px 0;
+  padding: 24px 24px 8px;
+  border-radius: 14px 14px 0 0;
+  background: var(--surface);
+}
+/* The ✕ of a dialog that is only looked at, at the end of its title row; its symbol ends at the dialog's edge. */
+.dialog-close {
+  flex: none;
+  margin: -4px -8px -4px auto;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .dialog-close {
+    width: 44px;
+    height: 44px;
+    margin: -10px -12px -10px auto;
+  }
+}
+@media (pointer: coarse) {
+  .plain-list .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
 /* The details: the whole screen on a phone, a sheet in the middle on a wide screen. */
 dialog.drawer {
   margin: 0;
@@ -1864,6 +1892,10 @@ table.matrix {
   cursor: pointer;
   color: var(--ink-2);
 }
+.chip > .glyph,
+.link-btn > .glyph {
+  vertical-align: -3px;
+}
 .chip:hover {
   border-style: solid;
   border-color: var(--ink-2);
@@ -2387,6 +2419,13 @@ table.map {
 }
 .page-setup h2:focus {
   outline: none;
+}
+/* At the end of the row: beside the title it would lie under the mouse that has just opened the dialog, and its text over the steps. */
+.page-setup .dialog-head .info-tip {
+  margin-left: auto;
+}
+.page-setup .dialog-close {
+  margin-left: 0;
 }
 .page-steps {
   display: grid;
@@ -3229,6 +3268,13 @@ table.map {
 /* On a phone the buttons go below the name together, not beside a sliver of it. */
 .share-guest-name {
   flex-basis: 224px;
+}
+/* The bin of every row at the same edge, whatever stands before it. */
+.share-guest-name + .row {
+  flex: 1 0 auto;
+}
+.share-guest-name + .row > .icon-btn:last-child {
+  margin-left: auto;
 }
 .guest-vote {
   display: inline-flex;
@@ -4511,7 +4557,7 @@ dialog.gallery::backdrop {
   height: 100%;
   object-fit: contain;
 }
-/* What a picture is: a star the main one, a ruler the dimension drawing, a cube one used in 3D. */
+/* What a picture is used for: a ruler the dimension drawing, a cube one used in 3D. */
 .gallery-marks {
   position: absolute;
   inset: 2px 2px auto;
@@ -7484,6 +7530,8 @@ dialog.model3d-modal {
   /* As wide as its dialog: a narrower card would stand at the dialog's left edge. */
   width: 100%;
   display: grid;
+  /* The canvas has a width of its own; it must not hold the dialog open when the screen gets narrower. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .model3d-head {
@@ -7501,18 +7549,64 @@ dialog.model3d-modal {
   overflow: hidden;
   touch-action: none;
 }
+/* What lies on the picture: the turning buttons, and for a moment the symbols for finger or mouse. */
+.model3d-view {
+  position: relative;
+  min-width: 0;
+}
+.model3d-turn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.model3d-gestures {
+  position: absolute;
+  /* Over the empty wall, not over the product. */
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 20px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--ink);
+  pointer-events: none;
+  animation: model3d-gestures 3s ease both;
+}
+.model3d-gestures svg {
+  width: 80px;
+  height: 48px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes model3d-gestures {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .model3d-gestures {
+    animation: none;
+  }
+}
 .model3d-stage canvas {
   display: block;
-}
-.model3d-tools,
-.model3d-ar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.model3d-tools p {
-  margin: 0;
 }
 /* Over the camera picture. In the room the browser shows this element across the whole screen
    and keeps it see-through; only the bar at the bottom has a surface – and only it stops a tap
@@ -7583,6 +7677,7 @@ dialog.model3d-modal {
 }
 .model3d-ar-bar .btn.icon {
   min-width: 44px;
+  padding: 0;
   justify-content: center;
 }
 .model3d-ar-bar .btn[aria-pressed='true'] {
@@ -7616,8 +7711,6 @@ dialog.model3d-modal {
 .model3d-form {
   display: grid;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
 }
 .model3d-form h3,
 .model3d-form p {
@@ -7632,7 +7725,7 @@ dialog.model3d-modal {
 }
 .model3d-parts li {
   display: grid;
-  grid-template-columns: minmax(96px, auto) repeat(3, minmax(0, 1fr)) 44px;
+  grid-template-columns: minmax(136px, auto) repeat(3, minmax(0, 1fr)) 44px;
   align-items: end;
   gap: 8px;
 }
@@ -7646,6 +7739,8 @@ dialog.model3d-modal {
   min-height: 44px;
 }
 .model3d-part-name {
+  /* The ⓘ text of the first part hangs from here. */
+  position: relative;
   align-self: center;
   font-size: 13px;
   font-weight: 600;
@@ -7666,20 +7761,33 @@ dialog.model3d-modal {
   }
 }
 
-/* The 3D view's controls: a calm hint, one row of tools with the room on the right, then what
-   can be set for this product. A tip's text hangs from the control it belongs to. */
-.model3d-hint {
-  margin: 0;
-  text-align: center;
+/* Below the picture: what can be set for this product, then the way into the room. */
+.model3d-form-actions .btn.primary {
+  margin-left: auto;
 }
-.model3d-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* One main action: while the shape is being set, that is saving it. */
+.model3d:has(#model3d-parts) .model3d-room {
+  display: none;
 }
-.model3d-tools .btn.primary .glyph {
+.model3d-room .glyph {
   width: 18px;
   height: 18px;
+}
+@media (max-width: 600px) {
+  .model3d-edit-row > .btn {
+    flex: 1 0 auto;
+  }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .model3d-turn .icon-btn,
+  .model3d-parts .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .model3d-room,
+  .model3d-form .btn {
+    min-height: 44px;
+  }
 }
 .model3d-edit-row {
   gap: 8px;

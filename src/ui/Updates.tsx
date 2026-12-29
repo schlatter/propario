@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { db, getSettings, saveSettings } from '../db/db'
 import { useI18n } from '../i18n'
 import { notesFor, releaseOf } from '../releases'
-import { Modal } from './Dialog'
+import { CloseButton, Modal } from './Dialog'
 
 const RUNNING = __APP_VERSION__
 
@@ -68,17 +68,15 @@ export function WhatsNew() {
   return (
     <Modal open={open && !!notes} onClose={close} labelledBy="whats-new-title">
       <div className="dialog">
-        <h2 id="whats-new-title">{m.updates.whatsNew(release)}</h2>
+        <div className="title-row">
+          <h2 id="whats-new-title">{m.updates.whatsNew(release)}</h2>
+          <CloseButton onClose={close} autoFocus />
+        </div>
         <ul>
           {notes?.notes[locale].map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <div className="dialog-actions">
-          <button type="button" className="btn primary" onClick={close} autoFocus>
-            {m.common.close}
-          </button>
-        </div>
       </div>
     </Modal>
   )

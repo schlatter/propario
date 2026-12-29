@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { currentStep, errorText, report, type Step } from '../diagnostics'
 import { useI18n } from '../i18n'
 import { downloadSupportPackage } from '../debug'
+import { Glyph } from './Glyph'
 
 /** How long starting may take before it counts as stuck. */
 export const STUCK_AFTER = 10_000
@@ -46,7 +47,7 @@ export function StartProblem({ step, refId, error }: { step: Step; refId: string
         </p>
         {error !== undefined && <pre className="small">{errorText(error)}</pre>}
         <button type="button" className="btn sm" onClick={() => void downloadSupportPackage()}>
-          {m.debug.download}
+          <Glyph name="download" /> {m.debug.download}
         </button>
       </details>
     </main>
