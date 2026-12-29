@@ -13,6 +13,7 @@
 /.pre-commit-config.yaml @schlatter
 /AGENTS.md @schlatter
 /SECURITY.md @schlatter
+/docs/maintaining.md @schlatter
 /scripts/ @schlatter
 
 # What Propario is built from

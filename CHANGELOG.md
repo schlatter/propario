@@ -2,7 +2,7 @@
 
 What each version can do. Newest first. Versions follow [Semantic Versioning](https://semver.org):
 while Propario is 0.x, the middle number goes up for new features or changed behaviour, the last
-for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
+for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 

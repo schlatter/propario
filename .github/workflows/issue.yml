@@ -1,7 +1,7 @@
 name: Issue
 
-# Every change has an issue, so the board shows what is being worked on (CONTRIBUTING.md, "How we
-# work"). Asks every pull request to name it, or to say why there is none; only Dependabot's are
+# Changes people notice have an issue, so the board shows what is being worked on (CONTRIBUTING.md,
+# "How we work"). Asks every pull request to name it, or to say why there is none; only Dependabot's are
 # not asked. Reads the description only: no checkout, no permissions.
 #
 # pull_request_target: GitHub always runs the version on main, whatever the pull request changes

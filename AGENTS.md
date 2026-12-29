@@ -1,7 +1,8 @@
 # Propario – working agreements
 
 Compare faster, decide better. Self-hosted web app, AGPL. Read `README.md` for what it
-does, `CONTRIBUTING.md` for how the code is organised, tested and released, `SECURITY.md` for
+does, `CONTRIBUTING.md` for how the code is organised and tested, `docs/maintaining.md` for the board,
+pull requests from outside and releases, `SECURITY.md` for
 the baseline, `docs/excel-import.md` before changing the importer, and `docs/brand.md` (vision,
 mission, design guide, a page's frame, how short its texts are, and where actions and symbols go) before changing the interface, its texts or the logo. User-facing
 docs live in `docs/user-guide.md` and `docs/self-hosting.md`; keep them true when a change makes
@@ -68,11 +69,14 @@ by it.
 
 ## Work starts from an issue
 
-"How we work" in `CONTRIBUTING.md` explains the board. For work the maintainer ordered, agents keep
+"The board" in `docs/maintaining.md` explains its columns. For work the maintainer ordered, agents keep
 it (without rights here, comment on the issue instead of steps 1 and 2):
 
 1. Search open and closed issues. If there is none, open one with the sections of
-   `.github/ISSUE_TEMPLATE/task.yml` and its label (`bug`, `enhancement`); one issue per change.
+   `.github/ISSUE_TEMPLATE/task.yml` and its label (`bug`, `enhancement`); one issue per change. None is
+   needed for a typo, a release, or a small change by the maintainer to the docs or to how we work: the
+   pull request says `No issue: <reason>`. Anything users notice, or that needs a decision, has one.
+   The person decides what is small, and a file in `.github/CODEOWNERS` still gets its security review.
 2. Take it: `gh issue edit <n> --add-assignee @me`, then
    `gh api -X PATCH repos/schlatter/propario/issues/<n> -f status="In progress"`. Before the
    first push, name the branch `schlatter/<n>-<slug>`, such as `schlatter/193-offer-price`; without
@@ -128,7 +132,7 @@ container changes: `docker build .`. A change users notice gets a line under _Un
 complete and verified – tried in a browser, outside services called for real at least once – it
 ships; what is finished at the same time ships together. Fixes for bugs and security ship at once
 as a patch. Docs, tests and refactoring alone are no release. A release raises `version` in `package.json`, dates its
-CHANGELOG entry and groups it under headings ("Its notes" in `CONTRIBUTING.md`), adds at most four
+CHANGELOG entry and groups it under headings ("Its notes" in `docs/maintaining.md`), adds at most four
 lines per language to `src/releases.ts`, is merged as a pull request; `scripts/release-tag.sh` then tags `origin/main` and pushes the annotated tag, which
 publishes image and release (`.github/workflows/release.yml`). See "Releases" in
-`CONTRIBUTING.md`. Commit only when asked.
+`docs/maintaining.md`. Commit only when asked.

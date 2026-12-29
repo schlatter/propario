@@ -1,7 +1,7 @@
 name: Review
 
 # Good changes were tried by a person and, when AI helped, read by somebody who did not write them
-# (CONTRIBUTING.md, "How we work"). Asks every pull request but Dependabot's for these answers, and
+# (CONTRIBUTING.md, "Pull requests"). Asks every pull request but Dependabot's for these answers, and
 # suggests pictures when a screen changes. A missing review stops only the maintainer's own; from
 # outside it warns, as the maintainer reviews those. The maintainer reads the answers. Reads the
 # description and the names of the changed files only: no checkout.

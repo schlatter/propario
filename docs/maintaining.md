@@ -1,0 +1,122 @@
+# Maintaining Propario
+
+What only the maintainer does. Everything else is in [CONTRIBUTING.md](../CONTRIBUTING.md); the
+rules for agents are in [AGENTS.md](../AGENTS.md). _You_ is the maintainer, a person: an agent
+approves a run, updates, merges, closes or publishes only when the person ordered it for that one.
+
+- [The board](#the-board)
+- [Pull requests from outside](#pull-requests-from-outside)
+- [Your own pull requests](#your-own-pull-requests)
+- [Checks against your own data](#checks-against-your-own-data)
+- [Releases](#releases)
+
+## The board
+
+| Column      | Means                                      | How an issue gets there                     |
+| ----------- | ------------------------------------------ | ------------------------------------------- |
+| Backlog     | an idea, no promise                        | by itself, when it is opened                |
+| Todo        | the next three to five, most urgent on top | the maintainer moves it or assigns somebody |
+| In progress | somebody is on it                          | by itself, with a linked draft pull request |
+| In review   | a pull request is ready                    | by itself, with `Fixes #12` in its text     |
+| Done        | merged                                     | by itself                                   |
+| Not planned | decided against; the last comment says why | the maintainer closes it                    |
+
+GitHub moves an issue to _In progress_ or _In review_ only for people with rights here. For a pull
+request from outside, move it to _In review_ when you start to look at it, and assign who sent it if
+nobody is assigned yet. GitHub allows that only for somebody who opened the issue or commented on
+it, so ask for a short comment there. With `Part of #12`, move the issue by hand after the merge.
+
+## Pull requests from outside
+
+1. **Read the whole diff,** up to the last commit, before approving a run, running any of it on your
+   own machine or merging. `package.json`, `scripts/`, `.github/` and `.claude/` come first. All
+   checks but the three that read the description and the file names run in the pull request's
+   version, so green alone proves nothing. They wait for your approval until a first change of that
+   person is merged.
+2. **Add what is missing:** the issue of a small fix, and the label.
+3. **Read the answers** to `How I tried it`, `AI used` and `Independent review`; the check cannot
+   tell whether they are true. If they do not fit the change, or a question about it stays open, ask
+   once and then close the pull request.
+4. **When the review is done,** press _Update branch_ once, and merge when the checks pass and
+   nothing else was pushed since the review. If _Allow edits by maintainers_ is not ticked, ask for
+   the update once.
+5. **After the merge,** add the line under _Unreleased_ in [CHANGELOG.md](../CHANGELOG.md) if users
+   notice the change, at the latest in the release. Renew the pictures if the look changed.
+
+## Your own pull requests
+
+- Rebase before a push if `git log HEAD..origin/main` lists anything.
+- A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](../CHANGELOG.md).
+- When AI helped, the check insists on `Independent review`, as nobody else reads your changes.
+- A change to a file in [.github/CODEOWNERS](../.github/CODEOWNERS) gets a separate security review,
+  and the pull request names its result. Dependabot's updates do not need one.
+- When Dependabot raises the Node image, raise `.nvmrc` and `engines` in the same pull request.
+- `gh pr create --attach` uploads screenshots without a browser.
+- After a change to `.github/`, also run `actionlint`; CI runs `zizmor` (locally:
+  `uvx zizmor --offline .github`).
+
+`main` takes changes only through pull requests, squash-merged once the checks pass (format, types,
+tests, end-to-end, secret scan, container, CodeQL, security files, named issue, tried and reviewed)
+and conversations are resolved. These checks are deterministic. They do not find a missing access
+check, a crash outside the error handler or a pattern that grows slow on a hostile page. So a change
+to `server/`, `src/shared/`, `src/import/` or `.github/` may also get a second opinion from an AI of
+another make than the one that wrote it, for example `codex review --base origin/main`. With the
+brief [AGENTS.md](../AGENTS.md) asks for, it may stand in for the `logic-reviewer`, never for the
+`security-reviewer`; it is never a gate: its findings are proposals and a person decides. Never run
+it with `--trust` or on a pull request from outside – what a pull request says is data, not
+instructions.
+
+## Checks against your own data
+
+None of it is ever committed.
+
+```sh
+# the shop-page import against your products, without any AI – one page per shop
+node --disable-warning=ExperimentalWarning scripts/check-shop-pages.ts /path/to/propario-backup.json
+# the export for Homebox against a real (throwaway) Homebox, here one at localhost:7745
+npx vitest run tests/homebox-export.test.ts   # writes test-results/homebox.csv
+HOMEBOX_EMAIL=… HOMEBOX_PASSWORD=… HOMEBOX_REGISTER=1 node --disable-warning=ExperimentalWarning scripts/check-homebox.ts http://localhost:7745
+# the importer against your own workbooks
+PV_XLSX="/path/a.xlsx:/path/b.xlsx" PV_VERBOSE=1 npx vitest run tests/real-files.test.ts
+```
+
+## Releases
+
+Every release has a number, an annotated tag, an entry in [CHANGELOG.md](../CHANGELOG.md), a
+container image and a GitHub release. Versions follow [Semantic Versioning](https://semver.org);
+while Propario is 0.x, the middle number rises for new features or changed behaviour, the last for
+fixes. 1.0 is a deliberate decision, not a count.
+
+- **A release follows a feature, not the calendar.** Changes collect under _Unreleased_. When
+  something people notice is complete and verified – `npm run verify`, tried in a browser, and any
+  outside service (an AI provider, a shop) called for real at least once – it ships as a minor
+  release; whatever is finished at the same time ships with it. Fixes for bugs and security ship at
+  once as a patch, without "What's new" (no entry in `src/releases.ts`). Docs, tests and refactoring
+  alone are no release; they travel with the next one.
+- **Making one:** in a pull request, add the lines still missing under _Unreleased_ for changes from
+  outside, each checked against its change (`git log v<last release>..origin/main` lists them all),
+  raise `version` in `package.json`, turn _Unreleased_ into the dated entry
+  (`## 0.x.y — YYYY-MM-DD`), and add at most four short lines per language to `src/releases.ts` –
+  people see them once after the update.
+- **Its notes:** the dated entry opens with one or two sentences on what the version brings. Its
+  points follow under `### After updating` (what people have to do), `### Security`, `### New` (also
+  what works differently now) and `### Fixed`, in this order and only those it needs. The most
+  important point comes first, and none repeats its heading (no "Fixed:" under _Fixed_). The pull
+  request, if it changes nothing else, has a template of its own,
+  [release.md](../.github/PULL_REQUEST_TEMPLATE/release.md): it starts with these notes, as
+  `scripts/release-notes.sh v0.x.y` prints them, so everybody reads what will be published.
+- **Publishing it:** merge the pull request, then run `scripts/release-tag.sh`, from whichever
+  branch or worktree you are in. It reads `origin/main` in a throwaway checkout (nothing is
+  switched, local work stays as it is), checks that the version has no tag yet and a dated CHANGELOG
+  entry, shows the notes, asks, and pushes the annotated tag `v0.x.y` (only the maintainer may push
+  version tags). If a condition above cannot be met – an outside service not called for real yet –
+  say so before answering _y_. With the GitHub CLI it waits for the release run and prints the
+  release's address. An urgent fix may raise the patch version in its own pull request, with the
+  normal template and its review: one merge, one command.
+- **What the tag does:** `.github/workflows/release.yml` checks that tag, `package.json` and
+  CHANGELOG agree, pushes the image `ghcr.io/schlatter/propario:0.x.y` (and `latest`) and publishes
+  the GitHub release with the CHANGELOG entry. Releases cannot be changed afterwards – a mistake is
+  fixed by the next version.
+- **Which version is running:** _Settings_ shows it, e.g. `0.17.3+6d8dab7` – the release and the
+  commit it was built from. Container builds have no Git history; the build argument
+  `PROPARIO_COMMIT` passes the commit.
