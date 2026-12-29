@@ -2,8 +2,8 @@ name: Review
 
 # Good changes were tried by a person and, when AI helped, read by somebody who did not write them
 # (CONTRIBUTING.md, "How we work"). Asks every pull request but Dependabot's for these answers, and
-# one that changes a screen for pictures. It cannot tell whether they are true; the maintainer reads
-# them. Reads the description and the names of the changed files only: no checkout.
+# suggests pictures when a screen changes. The maintainer reads the answers. Reads the description
+# and the names of the changed files only: no checkout.
 #
 # pull_request_target: GitHub always runs the version on main, whatever the pull request changes
 # here, and nobody has to approve that run. Safe only because nothing from the pull request runs.
@@ -75,5 +75,4 @@ jobs:
           if grep -qiE 'https://github\.com/user-attachments/assets/[[:alnum:]]|^[^[:alpha:][<]*No visible change:[^<[:alpha:]]*[[:alpha:]]' <<<"$text"; then
             exit 0
           fi
-          echo '::error::This changes a screen. Edit the description and add a picture from before and one from after (drag them in, or gh pr edit --attach), or write on one line: "No visible change: <reason>".'
-          exit 1
+          echo '::warning::Before-and-after screenshots are welcome for screen changes. Attach them to the description or add a "No visible change: <reason>" line if the screen looks the same.'

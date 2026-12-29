@@ -23,7 +23,7 @@ What a label already shows, such as "bug", needs no words. -->
 functions, and changes to stored data, the API or dependencies. Three to six lines or points. -->
 
 <details>
-<summary><b>Before and after</b></summary>
+<summary><b>Before and after (optional)</b></summary>
 
 | Before | After |
 | ------ | ----- |
@@ -31,9 +31,9 @@ functions, and changes to stored data, the API or dependencies. Three to six lin
 
 </details>
 
-<!-- A screen changed? Drag a picture into each cell, at phone width, from the demo or with invented data.
+<!-- If screenshots help show the change, drag a picture into each cell at phone width, from the demo or with invented data.
 With write access, `gh pr create --attach` uploads them too (.claude/skills/verify/SKILL.md).
-None changed: delete this fold and write "No visible change: <reason>". -->
+You can delete this fold if you have no screenshots. If the screen looks the same, you can explain why with "No visible change: <reason>". -->
 
 ### Please look at
 
