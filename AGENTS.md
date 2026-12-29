@@ -83,7 +83,10 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
    an issue, `schlatter/<slug>`. Branch names are public: a security fix gets a neutral slug.
 3. Pull request with `Fixes #<n>`, the sections of `.github/pull_request_template.md` and the
    issue's label; GitHub does the rest. Before pushing the maintainer's own branch, rebase if
-   `git log HEAD..origin/main` lists anything. One from outside may stay behind `main` until its
+   `git log HEAD..origin/main` lists anything. Before opening or merging the maintainer's own pull
+   request, run `gh pr list --search "-author:@me draft:false"`: if it lists one from outside, tell
+   the person, who decides which goes first. Telling is all: without an order, do not check it out,
+   run it, or approve it or its workflow runs. One from outside may stay behind `main` until its
    review is done. Updating and merging it is the person's step: never push to, update or merge
    somebody else's branch unless the person ordered it for that pull request. Only a release that
    changes nothing but the version and its texts takes `.github/PULL_REQUEST_TEMPLATE/release.md`

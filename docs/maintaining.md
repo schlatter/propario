@@ -46,6 +46,8 @@ it, so ask for a short comment there. With `Part of #12`, move the issue by hand
 ## Your own pull requests
 
 - Rebase before a push if `git log HEAD..origin/main` lists anything.
+- Before merging your own work, look for a new push from outside: if it is ready, see if it can go
+  first.
 - A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](../CHANGELOG.md).
 - When AI helped, the check insists on `Independent review`, as nobody else reads your changes.
 - A change to a file in [.github/CODEOWNERS](../.github/CODEOWNERS) gets a separate security review,
