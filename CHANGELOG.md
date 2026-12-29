@@ -6,6 +6,8 @@ for fixes. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Unreleased
 
+## 0.41.0 — 2026-12-29
+
 - **Security: a tab left open stops when somebody else signs in in the same browser.** It starts anew as
   the person who is signed in now, instead of going on under the old name.
 - **Ask somebody for an opinion, without an account.** In _Share comparison_, enter a name and send the

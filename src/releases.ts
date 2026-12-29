@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.41.0',
+    notes: {
+      en: [
+        'Ask somebody for an opinion without an account: send a guest link from “Share comparison”.',
+        'Guests can join later, and their verdicts and duel come along.',
+        'A shop page with several products no longer mixes up names and prices.',
+        'Please set up the “Add to Propario” bookmark again (Settings), or a price may be missing.',
+      ],
+      de: [
+        'Frag jemanden ohne Konto nach der Meinung: mit einem Gastlink aus „Vergleich teilen“.',
+        'Gäste können später beitreten; ihre Urteile und ihr Duell kommen mit.',
+        'Eine Shopseite mit mehreren Produkten bringt Namen und Preise nicht mehr durcheinander.',
+        'Richte das Lesezeichen „Zu Propario hinzufügen“ neu ein (Einstellungen), sonst fehlt evtl. ein Preis.',
+      ],
+    },
+  },
+  {
     version: '0.40.0',
     notes: {
       en: [
