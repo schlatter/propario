@@ -195,7 +195,8 @@ Non-root user, read-only root file system, all capabilities dropped, `no-new-pri
 memory/CPU/process limits, a health check, rotated logs, published on `127.0.0.1` only (reach it
 through the reverse proxy). Dependencies are pinned in `package-lock.json` and installed without
 lifecycle scripts; npm adds a version only once it has been out for a week (`.npmrc`). The
-runtime image contains only the server's one dependency.
+only npm packages installed on top of the base image are the `dependencies` in `package.json` and
+what those need themselves.
 
 ### Operations
 
