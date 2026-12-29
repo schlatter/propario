@@ -39,6 +39,22 @@ describe('reading a large, hostile page', () => {
         '{}]}]}}}</script>',
       ),
     ],
+    ['router state never closed', full('<script>window.__staticRouterHydrationData=JSON.parse(', sku)],
+    [
+      'a data sheet with endless lines and values',
+      `${sku}<script>window.__staticRouterHydrationData=JSON.parse(${JSON.stringify(
+        JSON.stringify({
+          loaderData: {
+            a: {
+              articleInfo: {
+                article: { articleNo: '1', productSpecifications: [{ values: Array(40_000).fill({ label: 'a', values: Array(20).fill('b') }) }] },
+              },
+            },
+          },
+        }),
+      )})</script>`,
+    ],
+    ['parcels without end', full('<p>Packstück 1</p><p>Länge: 1 cm</p>')],
     ['products never closed', full('<div itemscope itemtype="https://schema.org/Product"><h1>')],
     ['brands within brands', full('<b itemscope itemprop="brand">', product)],
     ['comments and scripts never closed', full('<!--<script>')],
@@ -118,6 +134,15 @@ describe('reading a large, hostile page', () => {
     },
     120_000,
   )
+
+  it('does not take a long string in the page state apart', () => {
+    const state = JSON.stringify(JSON.stringify({ loaderData: 'a'.repeat(MB4) }))
+    const html = `${sku}<script>window.__staticRouterHydrationData=JSON.parse(${state})</script>`
+    const start = performance.now()
+    extractProductFacts(html)
+    // About 10 ms; more than a second and half a gigabyte when every character became a value.
+    expect(performance.now() - start).toBeLessThan(500)
+  })
 
   it('still reads rows, terms and lists of a data sheet', () => {
     const html =

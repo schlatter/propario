@@ -245,6 +245,21 @@ describe('the bookmark on a shop page', () => {
     expect(readSharedPage(hashOf(address))!.facts.specs?.map((s) => `${s.name}=${s.value}`)).toEqual(['Breite=60 cm', 'Material=Eiche'])
   })
 
+  it('takes no parcel for the product', () => {
+    const address = run(`<body><p>Breite: 81 cm</p>
+      <div>Packstück 1</div><ul><li>Länge: 166 cm</li><li>Höhe: 10 cm</li><li>Breite: 53 cm</li></ul>
+      <div>Packstück 2</div><ul><li>Länge: 100 cm</li><li>Gewicht: 22 kg</li></ul></body>`)
+    const specs = (a: string) => readSharedPage(hashOf(a))!.facts.specs?.map((s) => `${s.name}=${s.value}`)
+    expect(specs(address)).toEqual(['Breite=81 cm'])
+    const parcels = Array.from({ length: 50 }, (_, i) => `<p>Packstück ${i + 1}</p><p>Länge: 90 cm</p><p>Breite: 53 cm</p>`).join('')
+    expect(specs(run(`<body>${parcels}<h3>Merkmale</h3><p>Breite: 81 cm</p></body>`))).toEqual(['Breite=81 cm'])
+    const product = run(`<body><div itemscope itemtype="https://schema.org/Product"><h1 itemprop="name">Cleo</h1>${parcels}</div></body>`)
+    expect(specs(product)).toBeUndefined()
+    expect(specs(run('<body><p>Pack&shy;stück 1</p><p>Höhe:</p><p>10 cm</p><p>Breite: 53 cm</p></body>'))).toBeUndefined()
+    expect(specs(run('<body><h1>Box 4</h1><p>Breite: 30 cm</p></body>'))).toEqual(['Breite=30 cm'])
+    expect(specs(run('<body><p>Display: OLED</p><p>Diagonale: 17 cm</p><p>Breite: 7 cm</p></body>'))).toEqual(['Breite=7 cm'])
+  })
+
   it('takes only the data sheet from a page’s preloaded state', () => {
     const state = {
       user: { name: 'Ada' },

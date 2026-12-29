@@ -6,7 +6,7 @@
  */
 import { attrs, between, decodeEntities, SCRIPT_END, stripTags } from './page-html.ts'
 import { amount, isEuro, pageProduct, type PageSource } from './page-products.ts'
-import { cleanFacts, type ProductFacts } from './product-facts.ts'
+import { cleanFacts, FACT_LIMITS, type ProductFacts } from './product-facts.ts'
 
 /** Each opening tag named like `name` (a pattern) with its attributes, in one pass over the page. */
 function openTags(html: string, name: string) {
@@ -114,6 +114,38 @@ export function apolloFeatures(html: string, sku: string | undefined): { name: s
 }
 
 /**
+ * The data sheet that Höffner keeps in its page's preloaded state: sections of lines, each a label
+ * with one or more values. Only that of the article with this SKU; the same list also holds
+ * highlights without a label. "4 Stück" is the number 4.
+ */
+export function articleFeatures(html: string, sku: string | undefined): { name: string; value: string; table: true }[] {
+  if (!sku) return []
+  const [preloaded] = between(html, /<script>window\.__staticRouterHydrationData\s*=\s*JSON\.parse\(/, SCRIPT_END)
+  if (!preloaded) return []
+  let routes: any
+  try {
+    // The state is JSON written as a string.
+    routes = JSON.parse(JSON.parse(preloaded.body.trim().replace(/\);?$/, '')))?.loaderData
+  } catch {
+    return []
+  }
+  // Only of an object: the values of a long string would be its characters, millions of them.
+  if (!routes || typeof routes !== 'object') return []
+  const article = Object.values<any>(routes).find((route) => route?.articleInfo?.article?.articleNo === sku)?.articleInfo.article
+  const out: { name: string; value: string; table: true }[] = []
+  for (const section of Array.isArray(article?.productSpecifications) ? article.productSpecifications : []) {
+    if (typeof section?.name === 'string' && /verpackung|packstück|paket|karton/i.test(section.name)) continue
+    for (const line of Array.isArray(section?.values) ? section.values : []) {
+      if (out.length >= FACT_LIMITS.specs) return out
+      if (typeof line?.label !== 'string' || !Array.isArray(line.values)) continue
+      const values = line.values.slice(0, 20).filter((v: unknown) => typeof v === 'string')
+      out.push({ name: line.label, value: values.join(', ').replace(/^(\d+) Stück$/, '$1'), table: true })
+    }
+  }
+  return out
+}
+
+/**
  * Label – value pairs of data-sheet tables (`<th>/<td>` or two cells) and definition lists.
  * A value given as a list ("H/B/T ca. 198/66/39 cm", "Fach links: H/B/T ca. 48/18/34 cm") counts
  * with its first item; further items of the form "Label: value" become lines of their own.
@@ -206,16 +238,11 @@ export function stripSiteName(title: string, site?: string): string {
 }
 
 /**
- * The visible text of the page part that declares itself the product, for dimensions named in
- * running text. Short descriptions often carry no itemprop of their own. Different values further
- * down (size variants) make the dimension contradictory, and a contradictory dimension is left
- * empty (src/domain/page-import.ts).
- */
-const productText = (part: string) => decodeEntities(stripTags(part.replace(/<style\b[\s\S]*?<\/style>/gi, ' '))).replace(/\s+/g, ' ')
-
-/**
- * Dimensions named in running text: "eine Gesamtbreite von 130 cm, eine Höhe von 196 cm".
- * Only a named dimension with one number and a unit counts; "39-43 cm" does not.
+ * Dimensions named in the running text of the part that declares itself the product – short
+ * descriptions often carry no itemprop of their own – and of its description: "eine Gesamtbreite
+ * von 130 cm, eine Höhe von 196 cm". Only a named dimension with one number and a unit counts; "39-43 cm" does not. Different values
+ * further down (size variants) contradict each other, and such a dimension is left empty
+ * (src/domain/page-import.ts).
  */
 export function proseDimensions(text: string): { name: string; value: string; unit: string; table: true }[] {
   const out: { name: string; value: string; unit: string; table: true }[] = []
@@ -270,7 +297,7 @@ function ownParts(html: string): string {
 }
 
 /** The text of a page or description, one line per block, however its source is wrapped. */
-function textLines(html: string): string[] {
+function textLines(html: string, longest = 600): string[] {
   let source = html
   for (const [open, close] of UNSHOWN) {
     let shown = ''
@@ -288,7 +315,7 @@ function textLines(html: string): string[] {
   return decodeEntities(marked)
     .split(/[\r\n]+/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter((line) => line && line.length <= 600)
+    .filter((line) => line && line.length <= longest)
 }
 
 /* Also in src/page-reader.js, which picks the same lines from the open page. */
@@ -296,6 +323,32 @@ const MEASURE = '(?:(?:gesamt|außen|aussen|artikel|produkt|netto)[- ]?|(?:produ
 const SIZE = '(?:(?:produkt|artikel|außen|aussen)[- ]?|(?:product|overall) )?(?:maße|masse|abmessungen|abmessung|größe|groesse|size|dimensions|format)'
 const LABEL = new RegExp(String.raw`(?<![\p{L}\p{N}-])(?:(${MEASURE}|${SIZE})|material|farbe|colou?r)(?: ?\([^()]{0,30}\))?\s{0,3}(:?)\s{0,3}`, 'giu')
 const BULLETS = /^[\s•·*✔✓–-]{0,5}$/
+
+/* These three also in src/page-reader.js. */
+/** The heading of one of several parcels: "Packstück 1", "Paket 2 von 3:", "1. Karton". "Box 4" may be a product. */
+const PARCEL =
+  /^((packstück|paket|karton|kollo|package|parcel|box(?= ?\d{1,2} ?\(?(of|von|\/))) ?((nr|no)\.? ?|# ?)?\d{1,2}|\d{1,2}\. ?(packstück|paket|karton|kollo|package|parcel))( ?\(?(von|of|\/) ?\d{1,2}\)?)? ?(:.*)?$/i
+const LABELLED = /^[^:]{1,40}: ?\S/
+/** A measure's name alone, its value in the next block. */
+const MEASURE_NAME = /^(länge|breite|höhe|hoehe|tiefe|gewicht|volumen|length|width|height|depth|weight|volume):?$/i
+
+/**
+ * The lines without the parcels a product comes in: from such a heading on, every short line with
+ * a number or only a measure's name is the parcel's, until one that is no "Label: value" line ("Retoure:").
+ */
+function withoutParcels(lines: string[]): string[] {
+  let parcel = false
+  return lines.filter((line) => {
+    const short = line.length <= 60
+    if (short && PARCEL.test(line)) parcel = true
+    else if (!parcel) return true
+    else if (!short || !(/\d/.test(line) || MEASURE_NAME.test(line))) {
+      parcel = short && LABELLED.test(line)
+      return true
+    }
+    return false
+  })
+}
 
 /** Without the separators at its end – read from the back: `[…]+$` retries from every one. */
 function trimEnd(s: string): string {
@@ -409,7 +462,8 @@ export function extractProductFacts(html: string, page: PageSource = {}): Produc
     raw.brand ??= sheet(/^(marke|brand)$/i) ?? sheet(/^(hersteller|manufacturer)$/i)
     raw.gtin ??= sheet(/^(ean|gtin|ean[- ]?code|global trade identification number)$/i)?.split(/[\s,;]+/)[0]
   }
-  const lines = [...textLines(shown), ...textLines(String(raw.description ?? ''))]
+  const description = String(raw.description ?? '')
+  const lines = [...withoutParcels(textLines(shown)), ...withoutParcels(textLines(description))]
   raw.lines = statedLines(lines)
   // A table row is a line of text too: what the data sheet already says is not said twice.
   const same = (s: { name: string; value: string }) => `${s.name} ${s.value}`.toLowerCase()
@@ -417,9 +471,10 @@ export function extractProductFacts(html: string, page: PageSource = {}): Produc
   raw.specs = [
     ...(raw.specs ?? []),
     ...apolloFeatures(html, raw.sku),
+    ...articleFeatures(html, raw.sku),
     ...table,
     ...labelledSpecs(lines).filter((s) => !listed.has(same(s))),
-    ...proseDimensions(`${stripTags(String(raw.description ?? ''))} ${productText(ownParts(found.part))}`),
+    ...proseDimensions([description, found.part].flatMap((part) => withoutParcels(textLines(part, Infinity))).join(' ')),
   ]
   return cleanFacts(raw)
 }

@@ -79,6 +79,60 @@ const mediaMarktLike = (img: string) => {
   </head><body><script>window.__PRELOADED_STATE__ = ${state}</script></body></html>`
 }
 
+/** A page built like Höffner's (invented product): the data sheet in the router's state, the parcels as text. */
+const hoeffnerLike = (articleNo = '30000001') => {
+  const ld = {
+    '@type': 'Product',
+    sku: '30000001',
+    name: 'Nordhaus Vitrine Cleo',
+    brand: { '@type': 'Brand', name: 'Nordhaus' },
+    width: { '@type': 'QuantitativeValue', value: 81, unitCode: 'CMT' },
+    height: { '@type': 'QuantitativeValue', value: 177, unitCode: 'CMT' },
+  }
+  const productSpecifications = [
+    { name: 'highlights', values: ['Mit "Soft Close"'] },
+    {
+      name: 'Merkmale',
+      values: [
+        { label: 'Gesamtbreite', values: ['81 cm'] },
+        { label: 'Anzahl Türen', values: ['4 Stück'] },
+        { label: 'Türanschlag', values: ['links', 'rechts'] },
+        { label: 'Leer', values: [] },
+      ],
+    },
+    { name: { toString: null }, values: [] },
+    { name: 'Verpackung', values: [{ label: 'Breite', values: ['53 cm'] }] },
+  ]
+  const state = { loaderData: { root: null, '0-2': { articleInfo: { article: { articleNo, productSpecifications } } } } }
+  const written = JSON.stringify(JSON.stringify(state)).replace(/</g, '\\u003c')
+  return `<html><head><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body>
+  <ul><li><div>Packstück 1</div><ul><li>Länge: 166 cm</li><li>Höhe: 10 cm</li><li>Breite: 53 cm</li><li>Gewicht: 29,8 kg</li></ul></li></ul>
+  <script>window.__staticRouterHydrationData = JSON.parse(${written});</script></body></html>`
+}
+
+describe('a page like Höffner’s', () => {
+  const size = [
+    { name: 'Width', value: '81', unit: 'cm', exact: true },
+    { name: 'Height', value: '177', unit: 'cm', exact: true },
+  ]
+
+  it('gives the article’s size and data sheet, and nothing of its parcels', () => {
+    const facts = extractProductFacts(hoeffnerLike())
+    expect(facts.specs).toEqual([
+      ...size,
+      { name: 'Gesamtbreite', value: '81 cm', table: true },
+      { name: 'Anzahl Türen', value: '4', table: true },
+      { name: 'Türanschlag', value: 'links, rechts', table: true },
+    ])
+    expect(facts.lines).toBeUndefined()
+  })
+
+  it('takes no data sheet of another article, nor a broken one', () => {
+    expect(extractProductFacts(hoeffnerLike('30000002')).specs).toEqual(size)
+    expect(extractProductFacts(hoeffnerLike().replace('JSON.parse("', 'JSON.parse("x')).specs).toEqual(size)
+  })
+})
+
 describe('extractImageCandidates', () => {
   it('prefers og:image, resolves relative URLs and decodes entities', () => {
     const html = `<head>

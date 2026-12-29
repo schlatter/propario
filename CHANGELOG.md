@@ -6,6 +6,12 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
+- **Links to Höffner bring width, height and the data sheet.** Doors, shelves and materials come along too,
+  with a pasted link; the bookmark brings the size only.
+- **Fixed: a parcel's size is no longer taken for the product's.** A shop page that lists "Packstück 1" with
+  its measures left width and height empty. In the _Add to Propario_ bookmark this works once you set it up
+  again (_Settings_).
+
 ## 0.41.0 — 2026-12-29
 
 - **Security: a tab left open stops when somebody else signs in in the same browser.** It starts anew as

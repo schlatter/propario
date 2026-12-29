@@ -178,11 +178,42 @@
     }
   }
 
+  // The text as shown, a line per block, without the parcels a product comes in ("Packstück 1",
+  // "Höhe: 10 cm"): withoutParcels in page-facts.ts, by the same rule.
+  const parcelHeading =
+    /^((packstück|paket|karton|kollo|package|parcel|box(?= ?\d{1,2} ?\(?(of|von|\/))) ?((nr|no)\.? ?|# ?)?\d{1,2}|\d{1,2}\. ?(packstück|paket|karton|kollo|package|parcel))( ?\(?(von|of|\/) ?\d{1,2}\)?)? ?(:.*)?$/i
+  const measureName = /^(länge|breite|höhe|hoehe|tiefe|gewicht|volumen|length|width|height|depth|weight|volume):?$/i
+  const shownLines = (copy) => {
+    let parcel = false
+    return bare(copy)
+      .replace(/\s+/g, ' ')
+      .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
+      .replace(/<[^<>]*>|&nbsp;/g, ' ')
+      .split('\n')
+      .map((line) =>
+        line
+          .replace(/\u00ad/g, '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+      .filter((line) => {
+        if (!line) return false
+        const short = line.length <= 60
+        if (short && parcelHeading.test(line)) parcel = true
+        else if (!parcel) return true
+        else if (!short || !(/\d/.test(line) || measureName.test(line))) {
+          parcel = short && /^[^:]{1,40}: ?\S/.test(line)
+          return true
+        }
+        return false
+      })
+  }
+
   // Dimensions named in the product's running text. Whole words in the text as shown: "Sitzhöhe"
   // is not the height, and scripts do not count.
   const dimensions = /\b(gesamt)?(breite|höhe|hoehe|tiefe|gewicht)\s*(von|:|beträgt|betraegt)?\s*(ca\.?\s*)?\d+([.,]\d+)?\s*(mm|cm|m|kg|g)\b(\s*[-–])?/gi
-  const named = (html) => {
-    const text = html.replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ')
+  const named = (copy) => {
+    const text = shownLines(copy).join(' ')
     for (const found of (text.match(dimensions) || []).slice(0, 20)) add(`<p>${found}</p>`)
   }
 
@@ -202,13 +233,8 @@
     const found = []
     const seen = new Set()
     let foreign = false
-    for (const raw of bare(copy)
-      .replace(/\s+/g, ' ')
-      .replace(/<\/?(br|p|li|ul|ol|div|tr|table|dt|dd|dl|h[1-6]|section|article)(?![a-z0-9])[^<>]*>/gi, '\n')
-      .replace(/<[^<>]*>|&nbsp;/g, ' ')
-      .split('\n')) {
-      const line = raw.replace(/\s+/g, ' ').trim()
-      if (!line || found.length >= 40) continue
+    for (const line of shownLines(copy)) {
+      if (found.length >= 40) break
       if (line.length <= 200 && label.test(line)) {
         const key = `${foreign} ${line}`
         if (!seen.has(key)) found.push(line)
@@ -240,7 +266,7 @@
     sheets(scope)
     if (!outside(scope) && !inForeignPart(scope)) {
       const copy = copyOf(scope)
-      named(bare(copy))
+      named(copy)
       lines(copy)
     }
     for (const inner of products) if (ownerOf(inner.parentElement) === scope) write(inner)
