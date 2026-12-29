@@ -76,10 +76,13 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(bin, { recursive: true, force: true }))
 
-const shows = (body: string, files = ['CHANGELOG.md', 'src/pages/Compare.tsx'], gh = '0', count = String(files.length)) =>
+const checkPictures = (body: string, files = ['CHANGELOG.md', 'src/pages/Compare.tsx'], gh = '0', count = String(files.length)) =>
   spawnSync('bash', ['-e', '-c', pictures], {
+    encoding: 'utf8',
     env: { PATH: `${bin}:${process.env.PATH}`, REPO: 'ada/propario', NUMBER: '1', BODY: body, FILES: files.join('\n'), GH_EXIT: gh, COUNT: count },
-  }).status === 0
+  })
+
+const screenshotWarning = { status: 0, stdout: expect.stringContaining('::warning::') }
 
 it.each([
   'Before ![before](https://github.com/user-attachments/assets/1-2) after ![](https://github.com/user-attachments/assets/3-4)',
@@ -88,8 +91,8 @@ it.each([
   'No visible change: only the order of the hooks.\r\n',
   '- **No visible change:** types only',
   'No visible change: none of the texts or colours differ',
-])('a changed screen passes with %j', (body) => {
-  expect(shows(body)).toBe(true)
+])('a changed screen passes without a warning with %j', (body) => {
+  expect(checkPictures(body)).toMatchObject({ status: 0, stdout: '' })
 })
 
 it.each([
@@ -110,17 +113,20 @@ it.each([
   '<?No visible change: types only ?>',
   '<!-- ![before](https://github.com/user-attachments/assets/1-2) -->',
   read('.github/pull_request_template.md'),
-])('a changed screen does not pass with %j', (body) => {
-  expect(shows(body)).toBe(false)
-  expect(shows(body, ['src/styles/app.css'])).toBe(false)
+])('a changed screen passes with a warning with %j', (body) => {
+  expect(checkPictures(body)).toMatchObject(screenshotWarning)
+  expect(checkPictures(body, ['src/styles/app.css'])).toMatchObject(screenshotWarning)
 })
 
 it('asks for pictures only when a screen changes, and fails when it cannot tell', () => {
-  expect(shows('', ['README.md', 'src/domain/duel.ts', 'src/i18n/en.ts', 'tests/duel.test.ts', 'docs/src/a.css'])).toBe(true)
-  expect(shows('', [], '1')).toBe(false)
-  expect(shows('', [])).toBe(false)
-  expect(shows('', ['README.md'], '0', '3000')).toBe(false)
-  expect(shows('', ['README.md'], '0', '')).toBe(false)
+  expect(checkPictures('', ['README.md', 'src/domain/duel.ts', 'src/i18n/en.ts', 'tests/duel.test.ts', 'docs/src/a.css'])).toMatchObject({
+    status: 0,
+    stdout: '',
+  })
+  expect(checkPictures('', [], '1').status).toBe(1)
+  expect(checkPictures('', []).status).toBe(1)
+  expect(checkPictures('', ['README.md'], '0', '3000').status).toBe(1)
+  expect(checkPictures('', ['README.md'], '0', '').status).toBe(1)
 })
 
 it('refuses the template as it comes, and asks for the same lines', () => {
@@ -132,6 +138,6 @@ it('refuses the template as it comes, and asks for the same lines', () => {
     .replace('**Independent review:**', '**Independent review:** Ada; nothing found.')
   expect(passes(filled)).toBe(true)
   const picture = '<img width="390" src="https://github.com/user-attachments/assets/1-2" />'
-  expect(shows(filled)).toBe(false)
-  expect(shows(filled.replace(/^\| +\| +\|$/m, `| ${picture} | ${picture} |`))).toBe(true)
+  expect(checkPictures(filled)).toMatchObject(screenshotWarning)
+  expect(checkPictures(filled.replace(/^\| +\| +\|$/m, `| ${picture} | ${picture} |`))).toMatchObject({ status: 0, stdout: '' })
 })
