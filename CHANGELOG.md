@@ -21,6 +21,10 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `New` **The 3D view shows how to turn and zoom in symbols** by @schlatter in #271<br>
   They lie on the picture for a moment, in place of the line below it. The buttons that turn it are on the picture too.
 - `New` **Removing a passkey and revoking an invitation ask first** by @schlatter in #271
+- `New` **Shorter messages when your own AI does not answer** by @dcgrosi in #227<br>
+  What is wrong, then what to do next. The details are in the guide.
+- `New` **Shorter introductions on _Import_ and _Add from a table_** by @dcgrosi in #272<br>
+  One sentence each, the details are behind ⓘ.
 - `Fixed` **The 3D view of a product stands in the middle of the screen** by @schlatter in #265<br>
   On a wide screen it stood to the left. It is also larger there.
 - `Fixed` **Some dimension drawings could not be marked** by @schlatter in #265<br>
