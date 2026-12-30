@@ -1497,12 +1497,17 @@ test('Ada moves rows and decides by swiping', async () => {
   await panel.getByRole('tab', { name: 'Ask AI' }).click()
   // An AI proposes, it does not decide: its columns about that are left out, and it says so. The same
   // table pasted as one's own keeps them, and the preview shows them.
-  const deciding = '| Model | Price | Selection | Exclusion reason | Purchased |\n|---|---|---|---|---|\n| Edda | 199 | excluded | too wide | yes |'
+  const deciding =
+    '| Link | Model | Price | Image | Selection | Exclusion reason | Purchased |\n|---|---|---|---|---|---|---|\n| https://shop.example/edda | Edda | 199 | https://pictures.example/edda.jpg?size=2 | excluded | too wide | yes |'
   await pasteBox.fill(deciding)
   await panel.getByRole('button', { name: 'Take its table' }).click()
   const edda = page.locator('.merge-item', { hasText: 'Edda' })
   await expect(page.locator('.merge-columns')).toContainText('Selection, Exclusion reason, Purchased → left out, you decide')
   await expect(edda.locator('.pill')).toHaveText(['New'])
+  // Saving reads these addresses, so they are seen before.
+  await expect(page.getByText('After saving, Propario reads these addresses once.')).toBeVisible()
+  await expect(edda).toContainText('shop.example /edda')
+  await expect(edda).toContainText('Image URL: pictures.example /edda.jpg?size=2')
   await page.getByRole('button', { name: 'Other table' }).click()
   await page.getByRole('textbox', { name: 'Table' }).fill(`${deciding}\n`)
   await page.getByRole('button', { name: 'Read table' }).click()

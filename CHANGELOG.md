@@ -18,6 +18,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   an unticked field stays out
 - `Fixed` The preview of a table shows when it excludes a new product, stars it or marks it as bought. In your AI's answer
   such columns are left out: it proposes, you decide
+- `Fixed` The preview of a table shows the link and picture address of each new product, which Propario reads after saving
 - `Fixed` The request for your AI no longer states an unwanted budget limit of an older comparison as wanted
 - `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres. A limit or a column of a table whose unit does not fit its field is no longer taken as a number
 

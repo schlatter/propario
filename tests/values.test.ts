@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coerceValue, isTyped, parseBoolean, parseDate, parseNumber, parseLeadingNumber, parsePrice, safeHref } from '../src/domain/values'
+import { coerceValue, isTyped, parseBoolean, parseDate, parseNumber, parseLeadingNumber, parsePrice, safeHref, shortPath } from '../src/domain/values'
 import { makeFormatters } from '../src/i18n'
 import { splitUnit } from '../src/import/normalize'
 import { makeProperty } from '../src/db/factories'
@@ -115,5 +115,18 @@ describe('what is stored but cannot be right never breaks a page', () => {
       for (let i = 0; i < 20; i++) expect(splitUnit(long)).toEqual({ name: long, unit: '' })
       expect(performance.now() - start).toBeLessThan(1000) // before: about a second for one
     }
+  })
+})
+
+describe('the part of a link after the shop', () => {
+  it('shows path and query, and says when there is more', () => {
+    expect(shortPath('https://shop.example/edda/')).toBe('/edda')
+    expect(shortPath('https://shop.example/search?q=oak%20board')).toBe('/search?q=oak board')
+    expect(shortPath(`https://shop.example/${'a'.repeat(80)}`)).toMatch(/^\/a{45}…$/)
+    expect(shortPath(`https://shop.example/oak-100%/${'a'.repeat(80)}`)).toMatch(/^\/oak-100%\/a+…$/)
+  })
+
+  it('hides nothing behind characters nobody sees', () => {
+    expect(shortPath('https://shop.example/%E2%80%8B%E2%80%AEx')).toBe('/%E2%80%8B%E2%80%AEx')
   })
 })

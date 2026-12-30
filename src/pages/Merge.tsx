@@ -4,7 +4,7 @@
  * and what changes; only what stays ticked is saved. Requirements come after the products, so
  * their checks find the fields the products brought.
  */
-import { hostOf, written } from '../domain/values'
+import { hostOf, shortPath, written } from '../domain/values'
 import { isFavorite, statusOf } from '../domain/verdict'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
@@ -358,6 +358,7 @@ export function MergePage() {
                   )}
                 </ul>
               </section>
+              {adds.some((p) => p.url) && <p className="muted small">{m.merge.willRead}</p>}
               <ul className="merge-items" aria-label={m.merge.items}>
                 {plan.items.map((item, i) =>
                   item.kind === 'same' ? null : (
@@ -368,6 +369,7 @@ export function MergePage() {
                         <b>{productName(item.existing ?? item.incoming, m.product.unnamed)}</b>
                         {item.kind === 'new' && item.incoming.price !== null && <span className="muted">{fmt.money(item.incoming.price)}</span>}
                       </label>
+                      {item.kind === 'new' && <Addresses p={item.incoming} />}
                       {item.kind === 'new' && <Decided p={item.incoming} />}
                       {item.kind === 'update' && (
                         <ul className="merge-changes">
@@ -408,6 +410,25 @@ export function MergePage() {
       )}
     </main>
   )
+}
+
+/** Where a new product's picture and details are read once it is saved: no address is asked unseen. */
+function Addresses({ p }: { p: Product }) {
+  const { m } = useI18n()
+  return p.url || p.imageUrl ? (
+    <ul className="merge-changes">
+      {p.url && (
+        <li>
+          <b>{hostOf(p.url)}</b> <span className="muted">{shortPath(p.url)}</span>
+        </li>
+      )}
+      {p.imageUrl && (
+        <li>
+          <span className="muted">{m.field.imageUrl}:</span> <b>{hostOf(p.imageUrl)}</b> <span className="muted">{shortPath(p.imageUrl)}</span>
+        </li>
+      )}
+    </ul>
+  ) : null
 }
 
 /** What a table decides about a new product, with the marks used elsewhere and what comes with each: nothing is decided unseen. */

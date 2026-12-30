@@ -184,6 +184,23 @@ export function hostOf(url: string): string {
   }
 }
 
+/** The part of a link after the shop's name, short enough for one line. Characters nobody sees, or that turn the text around, stay written out. */
+export function shortPath(url: string): string {
+  try {
+    const u = new URL(url)
+    let path = u.pathname + u.search
+    try {
+      path = decodeURIComponent(path).replace(/[\p{C}\p{Z}]/gu, (c) => (c === ' ' ? c : encodeURIComponent(c)))
+    } catch {
+      /* a "%" that stands for itself: as it is written */
+    }
+    path = path.replace(/\/$/, '')
+    return path.length > 48 ? `${path.slice(0, 46)}…` : path
+  } catch {
+    return url
+  }
+}
+
 /**
  * Converts input for a property of the given type. Returns `{ ok: false }`
  * when the text does not fit; callers then keep the raw text instead of losing it.

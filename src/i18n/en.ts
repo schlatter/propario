@@ -772,6 +772,7 @@ export const en = {
     another: 'Other table',
     nothing: 'Nothing to change – the table matches the comparison.',
     reading: 'Pictures and details come from the shop pages.',
+    willRead: 'After saving, Propario reads these addresses once.',
     done: (added: number, updated: number, reqs = 0) =>
       `${added} added, ${updated} updated${reqs ? `, ${reqs} ${reqs === 1 ? 'requirement' : 'requirements'}` : ''}.`,
   },

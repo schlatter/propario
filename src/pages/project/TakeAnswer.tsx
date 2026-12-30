@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { updateProject } from '../../db/repo'
 import { answerLinks, lostTable, splitAnswer } from '../../domain/ai-export'
 import { fieldFor } from '../../domain/page-import'
-import { hostOf } from '../../domain/values'
+import { hostOf, shortPath } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
@@ -100,15 +100,4 @@ export function TakeAnswer({ data, text, canEdit, pasted }: { data: ProjectData;
       )}
     </div>
   )
-}
-
-/** The part of a link after the shop's name, short enough for one line. */
-function shortPath(url: string): string {
-  try {
-    const u = new URL(url)
-    const path = decodeURIComponent(u.pathname + u.search).replace(/\/$/, '')
-    return path.length > 48 ? `${path.slice(0, 46)}…` : path
-  } catch {
-    return url
-  }
 }
