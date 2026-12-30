@@ -4685,6 +4685,19 @@ dialog.gallery::backdrop {
 .merge-changes li {
   overflow-wrap: anywhere;
 }
+/* A field a requirement brings: in line with the description above it. */
+.merge-changes.check input {
+  margin-left: 0;
+}
+.merge-tables:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  .merge-table .select,
+  .merge-item .check {
+    min-height: 44px;
+  }
+}
 .merge-changes s {
   color: var(--muted);
 }

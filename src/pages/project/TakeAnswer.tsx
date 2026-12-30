@@ -1,7 +1,8 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { updateProject } from '../../db/repo'
-import { answerLinks, splitAnswer } from '../../domain/ai-export'
+import { answerLinks, lostTable, splitAnswer } from '../../domain/ai-export'
+import { fieldFor } from '../../domain/page-import'
 import { hostOf } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../ui/Dialog'
@@ -20,9 +21,10 @@ export function TakeAnswer({ data, text, canEdit, pasted }: { data: ProjectData;
   const toast = useToast()
   const navigate = useNavigate()
   const id = useId()
-  const { rows, requirements, linked } = splitAnswer(text)
+  const { rows, requirements, linked } = useMemo(() => splitAnswer(text, (header) => fieldFor(data.properties, header) !== undefined), [text, data.properties])
   const tables = rows + requirements
-  const links = answerLinks(text, data.products)
+  const lost = useMemo(() => lostTable(text), [text])
+  const links = lost ? [] : answerLinks(text, data.products)
   /** Links the person unticked. */
   const [skip, setSkip] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -34,9 +36,9 @@ export function TakeAnswer({ data, text, canEdit, pasted }: { data: ProjectData;
       <p className="small" role="status">
         {m.ai.linksAdded(added)}
       </p>
-    ) : pasted && text.trim() ? (
+    ) : (pasted || lost) && text.trim() ? (
       <p className="small muted" role="status">
-        {m.ai.noTable}
+        {lost ? m.ai.lostTable : m.ai.noTable}
       </p>
     ) : null
 
@@ -54,6 +56,11 @@ export function TakeAnswer({ data, text, canEdit, pasted }: { data: ProjectData;
 
   return (
     <div className="take-answer">
+      {lost && (
+        <p className="small muted" role="status">
+          {m.ai.lostTable}
+        </p>
+      )}
       {tables > 0 && (
         <>
           <p className="muted small">{m.ai.answerTable(rows, requirements)}</p>

@@ -519,6 +519,7 @@ export const de: Messages = {
     pasteAnswer: 'Ihre Antwort',
     readAnswer: 'Tabelle übernehmen',
     tableWithoutLinks: 'Keine Links in der Tabelle, also keine Bilder. Bitte deine KI um die vollen Adressen.',
+    lostTable: 'Eine Tabelle ging beim Kopieren kaputt. Nimm den Kopieren-Knopf deiner KI und füge sie neu ein.',
     noTable: 'Darin sind weder eine Tabelle noch Produktlinks. Bitte deine KI um die Tabelle aus der Kopie oder um die Links der Produkte.',
     linksFound: (n) => `Links in der Antwort (${n})`,
     linksHint: 'Hak die Produkte an. Propario liest jede Seite für Bild, Preis und Maße.',
@@ -762,6 +763,9 @@ export const de: Messages = {
     unchanged: (n) => `${n} ${n === 1 ? 'Produkt ist' : 'Produkte sind'} unverändert.`,
     apply: (added, updated, reqs = 0) =>
       `${added} hinzufügen, ${updated} aktualisieren${reqs ? `, ${reqs} ${reqs === 1 ? 'Anforderung' : 'Anforderungen'}` : ''}`,
+    requirementTable: 'Anforderungen aus',
+    productTable: 'Produkte aus',
+    tableOption: (first, rows) => `${first || 'Tabelle'}${first && rows > 1 ? ' …' : ''} (${rows} ${rows === 1 ? 'Zeile' : 'Zeilen'})`,
     requirements: (n) => `Anforderungen (${n})`,
     byHand: 'wird von Hand geprüft',
     another: 'Andere Tabelle',

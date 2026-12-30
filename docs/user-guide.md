@@ -349,8 +349,9 @@ would refuse.
 **Into an existing comparison:** **⋯ → Add from a table**, then paste a table or choose a
 file. A row with the same link, GTIN or name updates that product; the others are added; empty
 cells change nothing. A table with _Priority_ and _Requirement_ columns adds requirements; its
-_Rule_ (such as `Load capacity (kg) >= 2`) becomes an automatic check, with a number field where
-the comparison has none. A number in another unit is converted, such as 35 cm for a field in mm. Where
+_Rule_ (such as `Load capacity (kg) >= 2`, `Pressure sensor = yes` or `Type = sonic`) becomes an
+automatic check. A field the comparison lacks is created with it: for a number, yes/no or text. Untick
+one you do not want, and its requirement is checked by hand. A text has to match word for word. A number in another unit is converted, such as 35 cm for a field in mm. Where
 the units do not belong together, the requirement is checked by hand and the column is not used. You
 see every change before it is saved.
 
@@ -366,7 +367,8 @@ see every change before it is saved.
   search_ copies it with a request for up to five more products, found on the web with their
   links. Choose ChatGPT or Claude under _Open in_ once, and copying opens it too. Then paste its
   answer into _Its answer_:
-  - a **table** → _Take its table_ shows every change before it is saved;
+  - a **table** → _Take its table_ shows every change before it is saved. A long chat with several
+    tables gives the last ones; choose another above the preview;
   - **product links**, when it has no table of products → tick the ones you want and _Add_;
     Propario reads each page itself for picture, price and dimensions, so these come from the
     shop, not from the AI.

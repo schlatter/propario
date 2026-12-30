@@ -17,9 +17,10 @@ import type { Messages } from '../i18n/en'
 import { isFavorite, statusOf } from './verdict.ts'
 import { linkKey, unescapeLinks, withoutTracking } from './links.ts'
 import { displayName, exclusionText, formatValue } from './display.ts'
-import { evaluate, opText, type Summary } from './requirements.ts'
+import { evaluate, isReversed, opText, type Summary } from './requirements.ts'
 import { reviewSummary } from './reviews.ts'
 import { productTargetFor, reqTargetFor } from '../import/synonyms.ts'
+import type { Cell, Grid } from '../import/excel'
 import { markdownGrids } from '../import/table-text.ts'
 import { leanText, rowName, taste, type Lean, type Taste } from './taste.ts'
 
@@ -163,9 +164,12 @@ export function startForAi(d: Pick<Input, 'project' | 'products' | 'rules' | 'pr
   const p = d.project
   const lines: string[] = [`# ${p.name}${p.category ? ` (${p.category})` : ''}`, '', m.ai.startPrompt, '']
   if (p.description.trim()) lines.push(`## ${m.project.descriptionLabel}`, '', p.description.trim(), '')
-  if (p.budget != null) lines.push(`- ${m.budget.label}: ≤ ${fmt.money(p.budget)}`)
-  if (p.budgetMin != null) lines.push(`- ${m.budget.label}: ≥ ${fmt.money(p.budgetMin)}`)
-  if (p.budget != null || p.budgetMin != null) lines.push('')
+  // A limit an older comparison holds as unwanted stands only below, with that word: here it would read as wanted.
+  const budget = [
+    p.budget != null && !isReversed(p.budgetPriority ?? 'must') && `- ${m.budget.label}: ≤ ${fmt.money(p.budget)}`,
+    p.budgetMin != null && !isReversed(p.budgetMinPriority ?? 'wish') && `- ${m.budget.label}: ≥ ${fmt.money(p.budgetMin)}`,
+  ].filter((l) => l !== false)
+  if (budget.length) lines.push(...budget, '')
   if (d.rules.length) {
     lines.push(`## ${m.product.requirements}`)
     for (const r of d.rules) lines.push(`- [${m.priority[r.priority]}] ${r.label}`)
@@ -248,16 +252,98 @@ export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messa
 }
 
 /** A column that says which product a row is. */
-const NAMES_PRODUCT = new Set(['url', 'brand', 'model'])
+const NAMES_PRODUCT = new Set(['url', 'link', 'brand', 'model', 'gtin'])
+
+const isLink = (c: Cell | null) => /^https?:\/\//i.test(c?.link ?? c?.w ?? '')
+
+export interface AnswerTables {
+  /** In the order of the text; only tables with rows that the import can read. */
+  products: Grid[]
+  requirements: Grid[]
+  /** The one of each kind that is read unless the person chooses another; -1 when there is none. */
+  product: number
+  requirement: number
+}
+
+/** Whether a column header is a field of the comparison. */
+type IsField = (header: string) => boolean
+
+/**
+ * The tables of an AI's answer, by kind, told apart as the import does (src/import/excel.ts
+ * `detectHeader`). A long chat holds several of a kind: proposals first, the final one at the end,
+ * so the last is read – of the product tables the last with product links and a price or brand, as
+ * a short one after it only sums up or names sources.
+ */
+export function answerTables(text: string, isField: IsField = () => false): AnswerTables {
+  const products: Grid[] = []
+  const requirements: Grid[] = []
+  for (const grid of markdownGrids(text)) {
+    if (grid.length < 2) continue
+    const names = grid[0].map((c) => c?.w ?? '')
+    const about = new Set(names.map(reqTargetFor))
+    if (about.has('priority') && about.has('label')) requirements.push(grid)
+    else if (namesProducts(names, isField)) products.push(grid)
+  }
+  const last = (f: (g: Grid) => boolean) => products.findLastIndex(f)
+  const full = last((g) => {
+    const targets = g[0].map((c) => productTargetFor(c?.w ?? ''))
+    return (targets.includes('price') || targets.includes('brand')) && g.slice(1).some((row) => row.some((c, i) => LINK.has(targets[i] ?? '') && isLink(c)))
+  })
+  // "Priority | Name | Price | Link" can be meant as either; one without a price or link is surely about requirements.
+  const plain = requirements.findLastIndex((g) => !g[0].some((c) => ABOUT_PRODUCT.has(productTargetFor(c?.w ?? '') ?? '')))
+  const linked = last((g) => g.slice(1).some((row) => row.some(isLink)))
+  return {
+    products,
+    requirements,
+    product: full >= 0 ? full : linked >= 0 ? linked : products.length - 1,
+    requirement: plain >= 0 ? plain : requirements.length - 1,
+  }
+}
+const LINK = new Set(['url', 'link'])
+const ABOUT_PRODUCT = new Set(['url', 'link', 'price'])
+
+/** A column that says which product a row is, and one more that says something about it. */
+function namesProducts(names: string[], isField: IsField): boolean {
+  const targets = new Set<string>()
+  let fields = 0
+  for (const n of names) {
+    const t = productTargetFor(n)
+    if (t && t !== 'ignore' && !targets.has(t)) targets.add(t)
+    else if (n && isField(n)) fields++
+  }
+  return [...NAMES_PRODUCT].some((t) => targets.has(t)) && targets.size + fields >= 2
+}
+
+/**
+ * Whether a table lost its format on the way: marked and copied from the chat's page, its cells
+ * stand one below the other or between tabs. Seen by its header: three of the names we ask for in
+ * a row. Not when a table of products is there, and a list ("- Price") is none.
+ */
+export function lostTable(text: string): boolean {
+  let run = 0
+  for (const line of text.split('\n')) {
+    if (line.trim().startsWith('|')) continue
+    for (const cell of line.split('\t')) {
+      const word = cell.trim()
+      if (!word) continue
+      run =
+        word.length <= MAX_HEADER && /^\p{L}/u.test(word) && (HEADER.has(reqTargetFor(word) ?? '') || HEADER.has(productTargetFor(word) ?? '')) ? run + 1 : 0
+      if (run === 3) return !answerTables(text).products.length
+    }
+  }
+  return false
+}
+const HEADER = new Set(['priority', 'label', 'rule', 'description', 'url', 'brand', 'model', 'price'])
+const MAX_HEADER = 40
 
 /**
  * An AI's answer as the panel shows it: the prose to read – without Markdown's emphasis marks and
- * without its tables – and what its tables hold. A table with a priority column holds
- * requirements, one with a link, brand or model column products (`linked`: with addresses to
- * read); any other table, such as pros and cons, is neither. The tables themselves are read only
+ * without its tables – and what the tables hold that will be read (`answerTables`). A table with
+ * priority and requirement columns holds requirements, one with a link, brand or model column
+ * products (`linked`: with addresses to read); any other table, such as pros and cons, is neither. The tables themselves are read only
  * by "Add or update products".
  */
-export function splitAnswer(text: string): { prose: string; rows: number; requirements: number; linked: boolean } {
+export function splitAnswer(text: string, isField?: IsField): { prose: string; rows: number; requirements: number; linked: boolean } {
   const prose = text
     .split('\n')
     .filter((l) => !l.trim().startsWith('|'))
@@ -265,18 +351,9 @@ export function splitAnswer(text: string): { prose: string; rows: number; requir
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-  let rows = 0
-  let requirements = 0
-  let linked = false
-  for (const [header, ...data] of markdownGrids(text)) {
-    const names = header.map((c) => c?.w ?? '')
-    if (names.some((n) => reqTargetFor(n) === 'priority')) requirements += data.length
-    else if (names.some((n) => NAMES_PRODUCT.has(productTargetFor(n) ?? ''))) {
-      rows += data.length
-      linked ||= data.some((row) => row.some((c) => /^https?:\/\//i.test(c?.link ?? c?.w ?? '')))
-    }
-  }
-  return { prose, rows, requirements, linked }
+  const t = answerTables(text, isField)
+  const products = t.products[t.product]?.slice(1) ?? []
+  return { prose, rows: products.length, requirements: (t.requirements[t.requirement]?.length ?? 1) - 1, linked: products.some((row) => row.some(isLink)) }
 }
 
 const MAX_LINKS = 20
@@ -288,7 +365,8 @@ const PICTURE = /^https?:\/\/(images\.openai\.com\/|[^?#]*\/s2\/favicons\?|[^?#]
  * The product links an answer names in its text – as it does after searching the web – that the
  * comparison does not have yet: each once, without trailing punctuation or pictures, at most 20.
  * None when the answer has a table of products: that is what to take, and adding links beside it
- * would make each product twice. Which of them are products the person decides; Propario then
+ * would make each product twice. Not asked when that table was lost in copying
+ * (`lostTable`): its links are the sources too. Which of them are products the person decides; Propario then
  * reads each page itself. Tracking parameters (utm_source=chatgpt.com …) are dropped.
  */
 export function answerLinks(text: string, known: { url: string; links?: string[] }[]): string[] {

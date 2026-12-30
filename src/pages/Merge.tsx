@@ -4,23 +4,26 @@
  * and what changes; only what stays ticked is saved. Requirements come after the products, so
  * their checks find the fields the products brought.
  */
-import { written } from '../domain/values'
+import { hostOf, written } from '../domain/values'
 import { statusOf } from '../domain/verdict'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { addRequirementsWithRules, mergeProducts } from '../db/repo'
+import { mergeProducts } from '../db/repo'
 import { loadProductImage } from '../images'
-import type { Product } from '../db/types'
+import { makeProperty } from '../db/factories'
+import type { Product, PropertyDef } from '../db/types'
+import { answerTables, type AnswerTables } from '../domain/ai-export'
 import { formatValue, productName } from '../domain/display'
 import { useI18n } from '../i18n'
+import { fieldFor } from '../domain/page-import'
 import { opText } from '../domain/requirements'
-import { rulesByHand } from '../domain/start'
+import { fieldKey, planRules } from '../domain/start'
 import type { DraftRequirement, Grid } from '../import/excel'
 import { planMerge, planRequirements, type MergeChange, type MergePlan } from '../import/merge'
 import { readTableFile, TABLE_FILES } from '../import/read-file'
 import { textToGrids } from '../import/table-text'
-import type { FieldTarget } from '../import/synonyms'
+import { productTargetFor, reqTargetFor, type FieldTarget } from '../import/synonyms'
 import { rolesOf } from '../sync'
 import { useToast } from '../ui/Dialog'
 import { InfoTip } from '../ui/InfoTip'
@@ -42,27 +45,27 @@ export function MergePage() {
   const arrived = location.state as { text?: unknown; read?: unknown } | null
   const [text, setText] = useState(() => String(arrived?.text ?? ''))
   const readOnArrival = useRef(arrived?.read === true)
+  /** The tables of an AI's answer and which are read; null for the person's own table. */
+  const [tables, setTables] = useState<AnswerTables | null>(null)
   const [plan, setPlan] = useState<MergePlan | null>(null)
   /** Requirements the table brings (an AI's answer to the start request has them). */
   const [reqs, setReqs] = useState<DraftRequirement[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  /** Items (by index) and new fields (by key) the person unticked. */
+  /** What the person unticked: items by index, new fields of columns by key, those of requirements by `fieldKey`. */
   const [skip, setSkip] = useState<Set<number>>(new Set())
   const [skipFields, setSkipFields] = useState<Set<string>>(new Set())
+  const [skipOwn, setSkipOwn] = useState<Set<string>>(new Set())
   const [skipReqs, setSkipReqs] = useState<Set<number>>(new Set())
   const [over, setOver] = useState(false)
 
+  /** Shows an answer's tables, as the last render does it: the comparison may still be loading in the first. */
+  const showAnswer = useRef<(t: AnswerTables, changed?: 'products' | 'requirements') => void>(() => undefined)
   useEffect(() => {
     if (!data || !readOnArrival.current) return
     readOnArrival.current = false
-    const grids = textToGrids(text)
-    const next = planMerge(grids, data.products, data.properties)
-    const found = planRequirements(grids, data.requirements)
-    setPlan(next)
-    setReqs(found)
-    setError(next || found.length ? '' : m.merge.noTable)
-  }, [data, text, m])
+    showAnswer.current(answerTables(text, isField(data.properties)))
+  }, [data, text])
 
   if (data === undefined) return <main aria-busy="true" />
   if (data === null)
@@ -73,19 +76,36 @@ export function MergePage() {
     )
   const back = `/p/${data.project.id}`
 
-  const show = (grids: Grid[]) => {
+  /** `changed`: only this kind comes from another table; the ticks of the other stay. */
+  const show = (grids: Grid[], changed?: 'products' | 'requirements') => {
     const next = planMerge(grids, data.products, data.properties)
     const found = planRequirements(grids, data.requirements)
-    setSkip(new Set())
-    setSkipFields(new Set())
-    setSkipReqs(new Set())
+    if (changed !== 'requirements') {
+      setSkip(new Set())
+      setSkipFields(new Set())
+    }
+    if (changed !== 'products') setSkipReqs(new Set())
+    if (!changed) setSkipOwn(new Set())
     setPlan(next)
     setReqs(found)
     setError(next || found.length ? '' : m.merge.noTable)
   }
-  const readText = () => show(textToGrids(text))
+  showAnswer.current = (t, changed) => {
+    setTables(t)
+    show(
+      [t.requirements[t.requirement], t.products[t.product]].filter((g) => g !== undefined),
+      changed,
+    )
+  }
+  const readText = () => {
+    // The answer it came with is read as one again; anything else is the person's own table.
+    if (arrived?.read === true && text === arrived.text) return showAnswer.current(answerTables(text, isField(data.properties)))
+    setTables(null)
+    show(textToGrids(text))
+  }
   const readFile = async (file: File) => {
     setBusy(true)
+    setTables(null)
     try {
       show(Object.values(await readTableFile(file)))
     } catch {
@@ -129,23 +149,36 @@ export function MergePage() {
   const fields = (plan?.newFields ?? []).filter((f) => !skipFields.has(f.key) && used.has(f.key))
   const count = (kind: 'new' | 'update' | 'same') => plan?.items.filter((x) => x.kind === kind).length ?? 0
   const takenReqs = reqs.filter((_, i) => !skipReqs.has(i))
-  const shown = !!plan || reqs.length > 0
+  // Also when the table chosen brings nothing new, so another can be chosen.
+  const shown = !!plan || reqs.length > 0 || (tables !== null && Math.max(tables.requirements.length, tables.products.length) > 1)
   const ruleText = (r: DraftRequirement) =>
     r.condition
       ? `${r.condition.propertyName ?? m.field.price} ${opText(r.condition.op, m)} ${written(r.condition.value, fmt.decimal)} ${r.condition.unit ?? ''}`.trim()
-      : /[\p{L}\p{N}]/u.test(r.rule ?? '')
-        ? r.rule!
-        : ''
+      : fromWords(r) || (/[\p{L}\p{N}]/u.test(r.rule ?? '') ? r.rule! : '')
 
-  // Fields left out below take the checks on them along.
-  const byHand = rulesByHand(takenReqs, [...data.properties, ...fields.map((f) => ({ ...f, id: f.key }))])
+  // Fields the person does not want, for the requirements too; of two columns with one name, one may stay.
+  const kept = new Set(fields.map((f) => fieldKey(f.name)))
+  const unwanted = (plan?.newFields ?? []).filter((f) => skipFields.has(f.key)).map((f) => fieldKey(f.name))
+  const leaveOut = new Set([...skipOwn, ...unwanted.filter((k) => !kept.has(k))])
+  // The plan saving applies (src/db/repo.ts).
+  const properties = [...data.properties, ...fields.map(({ key, ...f }) => ({ ...makeProperty(data.project.id, f), id: key }))]
+  const { byHand, conditions, fields: asked } = planRules(takenReqs, properties, { leaveOut, decimal: fmt.decimal })
+  /** The check its words give ("Depth at most 40 cm"), where the table has no rule for it. */
+  const fromWords = (r: DraftRequirement) => {
+    const c = conditions[takenReqs.indexOf(r)]
+    if (!c || c.value === undefined) return ''
+    const { target: t } = c
+    const field = t.kind === 'property' ? [...properties, ...asked.map((f) => f.record)].find((p) => p.id === t.propertyId) : undefined
+    return `${field?.name ?? m.field.price} ${opText(c.op, m)} ${written(c.value, fmt.decimal)} ${field?.unit ?? ''}`.trim()
+  }
   const checkedByHand = (r: DraftRequirement) => byHand.has(takenReqs.indexOf(r))
+  /** The field each requirement asks for. One its table's column brings is ticked there, if at all. */
+  const ownFields = new Map(asked.filter((f) => !(f.left && unwanted.includes(fieldKey(f.record.name)))).map((f) => [takenReqs[f.draft], f.record.name]))
 
   const apply = async () => {
     setBusy(true)
     try {
-      const added = adds.length || updates.length ? await mergeProducts(data.project.id, fields, adds, updates) : []
-      if (takenReqs.length) await addRequirementsWithRules(data.project.id, takenReqs)
+      const added = await mergeProducts(data.project.id, fields, adds, updates, takenReqs, leaveOut)
       // Each new product's page is read once, as for a pasted link: picture and the values still
       // empty come from the shop; what the table said stays. One after the other, in the background.
       const withPage = added.filter((p) => p.url)
@@ -233,6 +266,29 @@ export function MergePage() {
       ) : (
         <div className="stack">
           {plan && <p role="status">{m.merge.summary(count('new'), count('update'), count('same'))}</p>}
+          <div className="grid-2 merge-tables">
+            {tables && tables.requirements.length > 1 && (
+              <TableChoice
+                label={m.merge.requirementTable}
+                grids={tables.requirements}
+                name={(row, col) => row[col('label', reqTargetFor)]?.w ?? ''}
+                value={tables.requirement}
+                onChange={(requirement) => showAnswer.current({ ...tables, requirement }, 'requirements')}
+              />
+            )}
+            {tables && tables.products.length > 1 && (
+              <TableChoice
+                label={m.merge.productTable}
+                grids={tables.products}
+                name={(row, col) => {
+                  const cell = (target: FieldTarget) => row[col(target, productTargetFor)]
+                  return productName({ brand: cell('brand')?.w ?? '', model: cell('model')?.w ?? '' }, '') || hostOf(cell('url')?.link ?? cell('url')?.w ?? '')
+                }}
+                value={tables.product}
+                onChange={(product) => showAnswer.current({ ...tables, product }, 'products')}
+              />
+            )}
+          </div>
           {reqs.length > 0 && (
             <section className="panel stack" aria-labelledby="merge-reqs">
               <h2 id="merge-reqs">{m.merge.requirements(reqs.length)}</h2>
@@ -250,7 +306,17 @@ export function MergePage() {
                         </span>
                       )}
                     </label>
-                    {r.description && <p className="muted small merge-changes">{r.description}</p>}
+                    {(r.category || r.description) && <p className="muted small merge-changes">{[r.category, r.description].filter(Boolean).join(' – ')}</p>}
+                    {ownFields.has(r) && (
+                      <label className="check merge-changes">
+                        <input
+                          type="checkbox"
+                          checked={!skipOwn.has(fieldKey(ownFields.get(r)!))}
+                          onChange={() => toggle(skipOwn, fieldKey(ownFields.get(r)!), setSkipOwn)}
+                        />{' '}
+                        {m.merge.createField(ownFields.get(r)!)}
+                      </label>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -316,6 +382,7 @@ export function MergePage() {
               type="button"
               className="btn ghost"
               onClick={() => {
+                setTables(null)
                 setPlan(null)
                 setReqs([])
               }}
@@ -327,5 +394,36 @@ export function MergePage() {
         </div>
       )}
     </main>
+  )
+}
+
+const isField = (properties: PropertyDef[]) => (header: string) => fieldFor(properties, header) !== undefined
+
+/** Which of an answer's tables is read, each named by its first row; numbered only where two would read the same. */
+function TableChoice(props: {
+  label: string
+  grids: Grid[]
+  name: (row: Grid[number], col: <T>(target: T, of: (header: string) => T | null) => number) => string
+  value: number
+  onChange: (i: number) => void
+}) {
+  const { m } = useI18n()
+  const texts = props.grids.map((g) =>
+    m.merge.tableOption(
+      props.name(g[1], (target, of) => g[0].findIndex((c) => of(c?.w ?? '') === target)),
+      g.length - 1,
+    ),
+  )
+  return (
+    <label className="field merge-table">
+      <span>{props.label}</span>
+      <select className="select" value={props.value} onChange={(e) => props.onChange(Number(e.target.value))}>
+        {texts.map((text, i) => (
+          <option key={i} value={i}>
+            {texts.indexOf(text) === texts.lastIndexOf(text) ? text : `${i + 1}. ${text}`}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }

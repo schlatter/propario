@@ -13,6 +13,10 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   their meaning and are marked _must not_ and _better not_, _Info_ is a note
 - `Fixed` _What's new_ has space between its entries, so it is clear where each one starts by @schlatter in #278
 - `Fixed` A requirement's result set by hand goes back to automatic with the third click
+- `Fixed` Requirements an AI proposes without products are checked: _Pressure sensor = yes_ and _Type = sonic_ create their
+  fields, as numbers do. From a long chat the last tables are taken, a table that lost its format in copying says so, and
+  an unticked field stays out
+- `Fixed` The request for your AI no longer states an unwanted budget limit of an older comparison as wanted
 - `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres. A limit or a column of a table whose unit does not fit its field is no longer taken as a number
 
 ## 0.43.0 — 2026-12-30

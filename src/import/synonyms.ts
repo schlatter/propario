@@ -1,5 +1,5 @@
 import type { Priority } from '../db/types'
-import { norm } from './normalize'
+import { MAX_NAME, norm } from './normalize'
 
 /** Targets a spreadsheet column can be mapped to. */
 export type FieldTarget =
@@ -130,12 +130,25 @@ const REQ_SYNONYMS: Record<Exclude<ReqTarget, 'ignore'>, string[]> = {
   rule: ['regel', 'rule', 'grenzwert', 'wert', 'value', 'threshold', 'prüfung', 'check'],
 }
 
+/** Each table's names, normalised once: a pasted text asks for every one of its lines. */
+const NAMES = new WeakMap<object, Map<string, string>>()
+function namesOf(table: Partial<Record<string, string[]>>): Map<string, string> {
+  let names = NAMES.get(table)
+  if (!names) {
+    names = new Map()
+    for (const [target, list] of Object.entries(table)) for (const s of list ?? []) if (!names.has(norm(s))) names.set(norm(s), target)
+    NAMES.set(table, names)
+  }
+  return names
+}
+
 function lookup<T extends string>(table: Partial<Record<T, string[]>>, header: string): T | null {
+  // No name is that long, and the pattern below takes ever longer on many open brackets.
+  if (header.length > MAX_NAME) return null
   const h = norm(header)
   if (!h) return null
-  for (const [target, list] of Object.entries(table) as [T, string[]][]) {
-    if (list.some((s) => norm(s) === h)) return target
-  }
+  const target = namesOf(table).get(h)
+  if (target) return target as T
   // header with a trailing unit, e.g. "Preis (€)" → "preis"
   const stripped = norm(header.replace(/\([^)]*\)/g, ''))
   if (stripped !== h) return lookup(table, stripped)

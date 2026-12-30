@@ -6,18 +6,17 @@
 import { isTournament } from '../domain/duel'
 import { db, newId, nowIso, type AppDB } from './db'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from './factories'
-import type { Condition, Offer, Priority, Product, Project, PropertyDef, Requirement, Review, Vote } from './types'
+import type { Offer, Product, Project, PropertyDef, Requirement, Review, Vote } from './types'
 import { sanitize, withoutGuests, type Change } from '../shared/records.ts'
 import { commit, pull, rolesOf, setLocalRole } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
 import { makeLegoFields } from '../domain/lego'
-import { planRule } from '../domain/start'
+import { planRules, type RuleDraft } from '../domain/start'
 import { asReference } from '../domain/owned'
 import { asMoved } from '../domain/move'
 import { favoritePatch } from '../domain/verdict'
-import type { DraftCondition } from '../import/excel'
 import { DIMENSION_UNIT, planFacts } from '../domain/page-import'
 import { activeDecimal, activeMessages } from '../i18n/active'
 import type { ProductFacts } from '../shared/product-facts.ts'
@@ -197,6 +196,9 @@ async function nextOrder(table: 'products' | 'properties' | 'requirements', proj
   return rows.reduce((m, r) => Math.max(m, r.order), -1) + 1
 }
 
+/** In their order, as every page has them: of two fields that fit a rule equally, both take the same. */
+const fieldsOf = (projectId: string) => db.properties.where('projectId').equals(projectId).sortBy('order')
+
 // ---------- products ----------
 
 export async function addProduct(projectId: string, data: Partial<Product> = {}): Promise<Product> {
@@ -209,17 +211,21 @@ export async function addProduct(projectId: string, data: Partial<Product> = {})
 
 /**
  * Applies a table merge (src/import/merge.ts) in one go: creates the new fields, adds the new
- * products and patches the updated ones. Values keyed by a new field's key go to that field.
- * Returns the added products as saved.
+ * products, patches the updated ones and adds the requirements the table brings, whose checks
+ * find the new fields. Values keyed by a new field's key go to that field. `leaveOut`: fields the
+ * person unticked, which no requirement may bring back (src/domain/start.ts `planRules`). Returns the added products as saved.
  */
 export async function mergeProducts(
   projectId: string,
   fields: { key: string; name: string; type: PropertyDef['type']; unit: string; options: string[] }[],
   adds: Product[],
   updates: { product: Product; patch: Partial<Product> }[],
+  requirements: NewRequirement[] = [],
+  leaveOut?: Set<string>,
 ): Promise<Product[]> {
   const me = (await db.meta.get('me'))?.value as { name?: string } | undefined
-  let fieldOrder = await nextOrder('properties', projectId)
+  const there = await fieldsOf(projectId)
+  let fieldOrder = there.reduce((n, p) => Math.max(n, p.order), -1) + 1
   let order = await nextOrder('products', projectId)
   const created = fields.map(({ key, ...f }) => [key, makeProperty(projectId, { ...f, order: fieldOrder++ })] as const)
   const ids = new Map(created.map(([key, prop]) => [key, prop.id]))
@@ -245,6 +251,7 @@ export async function mergeProducts(
       if ('price' in next && next.price !== product.price) next.priceDate = next.price === null ? '' : today
       return patch('products', product, next)
     }),
+    ...(await requirementChanges(projectId, requirements, [...there, ...created.map(([, record]) => record)], leaveOut)),
   ])
   return added
 }
@@ -484,27 +491,26 @@ export async function addRequirement(projectId: string, data: Partial<Requiremen
   return req
 }
 
-/**
- * Requirements as typed or read from a table, each with its automatic check where its rule or
- * words give one (src/domain/start.ts `planRule`): a number field it needs and the comparison
- * lacks is added first. One after the other, so a field added for one is found by the next.
- */
-export async function addRequirementsWithRules(
-  projectId: string,
-  drafts: { label: string; priority: Priority; description?: string; category?: string; condition?: DraftCondition | null; unit?: string }[],
-): Promise<void> {
-  for (const d of drafts) {
-    const properties = await db.properties.where('projectId').equals(projectId).toArray()
-    const rule = planRule(d.label, d.condition ?? null, properties, d.unit, activeDecimal())
-    let condition: Condition | null = null
-    if (rule) {
-      const t = rule.target
-      const propertyId =
-        t.kind === 'field' ? t.id : t.kind === 'newField' ? (await addProperty(projectId, { name: t.name, type: 'number', unit: t.unit })).id : null
-      condition = { target: propertyId ? { kind: 'property', propertyId } : { kind: t.kind === 'brand' ? 'brand' : 'price' }, op: rule.op, value: rule.value }
-    }
-    await addRequirement(projectId, { label: d.label, priority: d.priority, description: d.description ?? '', category: d.category ?? '', condition })
-  }
+/** Requirements as typed or read from a table; each gets its automatic check where its rule or words give one. */
+export type NewRequirement = RuleDraft & Pick<Requirement, 'priority'> & Partial<Pick<Requirement, 'description' | 'category'>>
+
+/** The changes that add requirements with the fields their checks need, as src/domain/start.ts `planRules` plans them. */
+async function requirementChanges(projectId: string, drafts: NewRequirement[], properties: PropertyDef[], leaveOut?: Set<string>): Promise<Change[]> {
+  const { conditions, fields } = planRules(drafts, properties, { leaveOut, projectId, decimal: activeDecimal() })
+  const fieldOrder = properties.reduce((n, p) => Math.max(n, p.order), -1) + 1
+  const order = await nextOrder('requirements', projectId)
+  return [
+    ...fields.filter((f) => !f.left).map(({ record }, i): Change => ({ op: 'create', kind: 'properties', record: { ...record, order: fieldOrder + i } })),
+    ...drafts.map(({ label, priority, description = '', category = '' }, i): Change => ({
+      op: 'create',
+      kind: 'requirements',
+      record: makeRequirement(projectId, { label, priority, description, category, condition: conditions[i], order: order + i }),
+    })),
+  ]
+}
+
+export async function addRequirementsWithRules(projectId: string, drafts: NewRequirement[]): Promise<void> {
+  await commit(await requirementChanges(projectId, drafts, await fieldsOf(projectId)))
 }
 
 export async function updateRequirement(req: Requirement, fields: Partial<Requirement>) {

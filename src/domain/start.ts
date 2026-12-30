@@ -5,9 +5,25 @@
  * a candidate is in.
  */
 import type { Decimal } from './values.ts'
-import type { ConditionOp, Product, Project, PropertyDef, Requirement } from '../db/types'
+import { makeProperty } from '../db/factories'
+import type { Condition, ConditionOp, Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { DraftCondition } from '../import/excel'
-import { bracketUnit, fieldFromRequirement, fieldUnit, isBrandName, isUnit, nameTokens, norm, splitUnit, unitWord, wordAfterNumber } from '../import/normalize'
+import {
+  bracketUnit,
+  fieldFromRequirement,
+  fieldUnit,
+  GTE,
+  isBrandName,
+  isUnit,
+  LTE,
+  MAX_NAME,
+  nameTokens,
+  norm,
+  splitUnit,
+  unitWord,
+  wordAfterNumber,
+} from '../import/normalize'
+import { productTargetFor } from '../import/synonyms'
 import { inUnit } from './page-import'
 
 export interface StartSteps {
@@ -63,41 +79,112 @@ export function untouched(project: Project, firstName: string, products: Product
   )
 }
 
-/** Where a requirement's automatic check looks: the price, a field of the comparison, or a number field still to add. */
-export type RuleTarget = { kind: 'price' } | { kind: 'brand' } | { kind: 'field'; id: string } | { kind: 'newField'; name: string; unit: string }
+/** Where a requirement's automatic check looks: the price, the brand, a field of the comparison, or one still to add. */
+export type RuleTarget =
+  { kind: 'price' } | { kind: 'brand' } | { kind: 'field'; id: string } | { kind: 'newField'; name: string; unit: string; type: 'number' | 'boolean' | 'text' }
 export interface PlannedRule {
   target: RuleTarget
   op: ConditionOp
   value: number | string
 }
 
-/**
- * The requirements whose rule cannot be checked automatically when they are added, by index: it
- * was not understood, or its field is neither in the comparison nor added along the way. For the preview, with
- * the same decisions as adding them (src/db/repo.ts `addRequirementsWithRules`), in the same order.
- */
-export function rulesByHand(
-  drafts: { label: string; condition: DraftCondition | null; rule?: string }[],
-  properties: Pick<PropertyDef, 'id' | 'name' | 'unit' | 'type'>[],
-): Set<number> {
-  const there = [...properties] as PropertyDef[]
-  const byHand = new Set<number>()
-  drafts.forEach((d, i) => {
-    const rule = planRule(d.label, d.condition, there)
-    if ((d.condition || d.rule) && !rule) byHand.add(i)
-    if (rule?.target.kind === 'newField') there.push({ id: `new-${i}`, name: rule.target.name, unit: rule.target.unit, type: 'number' } as PropertyDef)
-  })
-  return byHand
+export interface RuleDraft {
+  label: string
+  condition?: DraftCondition | null
+  /** The rule as the table words it, also when no check could be made of it. */
+  rule?: string
+  unit?: string
 }
+
+export interface RulePlan {
+  /** By draft: its check (null: checked by hand). A field to add is meant by its record's id. */
+  conditions: (Condition | null)[]
+  /** The drafts whose rule cannot be checked: not understood, or no field answers it. */
+  byHand: Set<number>
+  /** The fields the drafts ask for, each once, with the draft that does. One left out is not added. */
+  fields: { record: PropertyDef; draft: number; left: boolean }[]
+}
+
+/** A field by its name without the unit: what is left out in the preview is left out everywhere. */
+export const fieldKey = (name: string) => nameOnly(name)
+
+/**
+ * The checks of several requirements and the fields they add, one after the other, so a field
+ * added for one is found by the next. The preview shows this plan and saving applies it
+ * (src/db/repo.ts), so both decide the same. `leaveOut`: fields the person does not want, by
+ * `fieldKey`; every requirement that needs one is checked by hand, instead of asking for another.
+ */
+export function planRules(
+  drafts: RuleDraft[],
+  properties: PropertyDef[],
+  { leaveOut = new Set<string>(), projectId = '', decimal = '.' as Decimal } = {},
+): RulePlan {
+  const there = [...properties]
+  const fields: RulePlan['fields'] = []
+  const conditions = drafts.map((d, draft): Condition | null => {
+    const rule = planRule(d.label, d.condition ?? null, there, d.unit, decimal)
+    if (!rule) return null
+    const { target: t, op, value } = rule
+    if (t.kind === 'price' || t.kind === 'brand') return { target: { kind: t.kind }, op, value }
+    if (t.kind === 'field') return fields.some((f) => f.left && f.record.id === t.id) ? null : { target: { kind: 'property', propertyId: t.id }, op, value }
+    const record = makeProperty(projectId, { name: t.name, unit: t.unit, type: t.type })
+    const left = leaveOut.has(fieldKey(t.name))
+    there.push(record)
+    fields.push({ record, draft, left })
+    if (left) return null
+    return { target: { kind: 'property', propertyId: record.id }, op, value }
+  })
+  return { conditions, fields, byHand: new Set(drafts.flatMap((d, i) => ((d.condition || d.rule) && !conditions[i] ? [i] : []))) }
+}
+
+/** Whether a check can be answered by this field. A yes/no rule on a number never could. */
+function fits({ type, options }: Pick<PropertyDef, 'type' | 'options'>, op: ConditionOp, value: number | string): boolean {
+  if (op === 'filled') return true
+  if (op === 'isTrue' || op === 'isFalse') return type === 'boolean' || type === 'text' || type === 'select'
+  if (typeof value === 'number') return !['boolean', 'date', 'url'].includes(type)
+  if (op === 'eq' || op === 'neq' || op === 'contains')
+    return !['boolean', 'number', 'rating'].includes(type) && (!vague(value) || options.some((o) => norm(o) === norm(value)))
+  return type === 'date' || type === 'text'
+}
+
+/**
+ * Words and signs that make a written value more than one name: "sonic or rotating", "at least 14
+ * days", "40-60 cm", "14+", "any". No product has exactly that, and a must-have compared with it
+ * word for word would rule out every one. In doubt a requirement is checked by hand.
+ */
+const vague = (v: string) =>
+  !/^\d{4}-\d{2}-\d{2}$/.test(v) &&
+  (/[,;/|?&+<>≤≥=()[\]*~]|\d\s*[-–—]\s*\d|\s[-–—]\s/.test(v) ||
+    LTE.test(v) ||
+    GTE.test(v) ||
+    v
+      .toLowerCase()
+      .split(/[\s.]+/)
+      .some((w) => VAGUE.has(w)))
+const VAGUE = new Set(
+  (
+    'yes no ja nein not nicht non none kein keine keinen without ohne any anything egal beliebig all alle various diverse or oder and und to vs bzw sowie but except außer ' +
+    'least most minimum maximum than als from about around approx approximately roughly ca circa etwa rund ungefähr wenigstens ' +
+    'preferred preferably bevorzugt ideally idealerweise optional required erforderlich nötig available verfügbar included inklusive enthalten present vorhanden ' +
+    'with mit after nach before vor unknown unbekannt tbd'
+  ).split(' '),
+)
+
+/**
+ * A plain name a new text field can be compared with: one or two words, such as "sonic", "USB-C" or
+ * "standing dock". Longer ones are rather a description, and one that begins with a number a limit.
+ */
+const oneName = (v: string) => /^\p{L}[\p{L}\p{N}.'’-]*(\s[\p{L}\p{N}.'’-]+)?$/u.test(v) && !vague(v)
 
 const PRICE = /^(preis|price|budget|kosten|cost|gesamtpreis|max preis)$/
 
 /**
  * The automatic check for a requirement, from its rule ("Traglast (kg) >= 2", as an AI or the
  * Excel export writes it) or, without one, from its words ("Breite max. 60 cm"). A field of the
- * comparison is used when its name (with or without unit) matches; a number limit without such a
- * field asks for a new number field. The limit is converted into the field's unit. Null: checked
- * by hand, also when the units do not belong together. `unit` is the suggestion's unit for a
+ * comparison is used when its name (with or without unit) matches. Without such a field, a number
+ * limit asks for a new number field, a written yes/no rule for a yes/no field and a written value
+ * for a text field. The limit is converted into the field's unit. Null: checked by hand, also when
+ * the units do not belong together or the field's type cannot answer the rule. `unit` is the suggestion's unit for a
  * number typed without one.
  */
 export function planRule(label: string, condition: DraftCondition | null, properties: PropertyDef[], unit = '', decimal: Decimal = '.'): PlannedRule | null {
@@ -106,21 +193,37 @@ export function planRule(label: string, condition: DraftCondition | null, proper
     return properties.find((p) => norm(p.name) === n || norm(`${p.name} (${p.unit})`) === n || norm(`${p.name} ${p.unit}`) === n)
   }
   if (condition) {
+    if ((condition.propertyName?.length ?? 0) > MAX_NAME) return null
     if (condition.propertyName === null || PRICE.test(norm(condition.propertyName.replace(/\([^)]*\)/g, ''))))
-      return condition.op === 'contains' ? null : { target: { kind: 'price' }, op: condition.op, value: condition.value }
+      return condition.op !== 'contains' && fits({ type: 'number', options: [] }, condition.op, condition.value)
+        ? { target: { kind: 'price' }, op: condition.op, value: condition.value }
+        : null
     if (typeof condition.value === 'number') {
       const name = condition.propertyName
       const fields = properties.filter((p) => norm(p.name) === norm(name) || (p.type === 'number' && nameOnly(p.name) === nameOnly(name)))
-      if (fields.length) return limitFor(fields, condition.op, condition.value, condition.unit || bracketUnit(name).unit)
+      if (fields.length)
+        return limitFor(
+          fields.filter((p) => fits(p, condition.op, condition.value)),
+          condition.op,
+          condition.value,
+          condition.unit || bracketUnit(name).unit,
+        )
     }
     const prop = find(condition.propertyName)
-    if (prop) return { target: { kind: 'field', id: prop.id }, op: condition.op, value: condition.value }
+    if (prop) return fits(prop, condition.op, condition.value) ? { target: { kind: 'field', id: prop.id }, op: condition.op, value: condition.value } : null
     if (isBrandName(condition.propertyName)) return { target: { kind: 'brand' }, op: condition.op, value: condition.value }
-    if (typeof condition.value !== 'number') return null
+    if (!norm(condition.propertyName)) return null
+    if (typeof condition.value !== 'number') {
+      const { op, value, propertyName: name } = condition
+      // A product's own data ("Model", "Art"): a field of that name would take its column away.
+      if (productTargetFor(name)) return null
+      const type = op === 'isTrue' || op === 'isFalse' ? 'boolean' : (op === 'eq' || op === 'neq' || op === 'contains') && oneName(value) ? 'text' : null
+      return type && { target: { kind: 'newField', name: name.trim(), unit: '', type }, op, value }
+    }
     const split = splitUnit(condition.propertyName)
     const unit = [condition.unit ?? '', unitWord(condition.unit ?? '')].find(isUnit) ?? ''
     return {
-      target: { kind: 'newField', name: split.name || condition.propertyName, unit: split.unit || unit },
+      target: { kind: 'newField', name: split.name || condition.propertyName, unit: split.unit || unit, type: 'number' },
       op: condition.op,
       value: condition.value,
     }
@@ -133,7 +236,7 @@ export function planRule(label: string, condition: DraftCondition | null, proper
   const whole = called(nameTokens(label).join(' '))
   const fields = whole.length ? whole : called(norm(rule.name))
   if (fields.length) return limitFor(fields, rule.op, rule.value, wordAfterNumber(label) || rule.unit)
-  return { target: { kind: 'newField', name: rule.name, unit: rule.unit }, op: rule.op, value: rule.value }
+  return { target: { kind: 'newField', name: rule.name, unit: rule.unit, type: 'number' }, op: rule.op, value: rule.value }
 }
 
 /** The name without the unit in brackets: "Tiefe (mm)" is the field Tiefe. */

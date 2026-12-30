@@ -17,8 +17,8 @@ import type { Product, PropertyDef, PropertyType, PropertyValue, Requirement } f
 import { productName } from '../domain/display'
 import { sameLink, withoutTracking } from '../domain/links'
 import { hostOf } from '../domain/values'
-import { inUnit, meaning } from '../domain/page-import'
-import { analyzeSheet, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
+import { byMeaning, byName, fieldFor, inUnit } from '../domain/page-import'
+import { analyzeSheet, parseRuleText, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
 import { bracketUnit, fieldUnit, norm, splitUnit } from './normalize'
 
 export interface MergeColumn {
@@ -122,6 +122,11 @@ export function planRequirements(grids: Grid[], existing: Pick<Requirement, 'lab
           seen.add(key)
           return true
         })
+        // An AI may put the whole value in quotes: Type = "sonic"; 2' 6" are feet and inches. In a workbook they may belong to the value.
+        .map((r) => {
+          const bare = r.rule?.replace(/([=≠≤≥<>]\s*|\s(?:contains|enthält)\s+)["'`“„]([^"'`“”„]+)["'`”“]\s*$/i, '$1$2') ?? ''
+          return r.condition && bare !== r.rule ? { ...r, condition: parseRuleText(bare) } : r
+        })
         // "Packed length (cm) = 3": a number that must be met exactly is almost always a slip (an AI
         // mixing up rows); such a requirement is kept, checked by hand.
         .map((r) =>
@@ -131,13 +136,6 @@ export function planRequirements(grids: Grid[], existing: Pick<Requirement, 'lab
   }
   return []
 }
-
-/** By its name, or name and unit as an export writes them ("Price per piece (ct)"). */
-const byName = (properties: PropertyDef[], name: string) =>
-  properties.find((p) => norm(p.name) === norm(name)) ?? properties.find((p) => p.unit && norm(`${p.name} (${p.unit})`) === norm(name))
-const byMeaning = (properties: PropertyDef[], name: string) => properties.find((p) => meaning(p.name) === meaning(name))
-/** The comparison's field a column header means, if any. */
-const fieldFor = (properties: PropertyDef[], header: string) => byName(properties, header) ?? byMeaning(properties, header)
 
 function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof analyzeSheet>, products: Product[], properties: PropertyDef[]): MergePlan {
   const columns: MergeColumn[] = []

@@ -51,8 +51,14 @@ request): the first product table updates and adds products as above; the first 
 comparison does not have in the same words. Here the comparison's fields count as known columns:
 a column that names the product (model, brand, link or GTIN) and one of its fields make a product
 table. A rule names a field with its unit in brackets, a
-comparison and a number; it checks the field of that name, or a new number field, and `Price`
-checks the price. Without a rule, a limit and a number in the requirement's words do the same.
+comparison and a value: a number, yes or no, or a plain name of one or two words (`Type = sonic`,
+compared word for word). It checks the field of that name, or a new number, yes/no or text field, and `Price` checks
+the price. Checked by hand are a rule the field's type cannot answer, several values in one rule
+(`sonic or rotating`) and a number that must be met exactly. Without a rule, a limit and a number in
+the requirement's words do the same as a rule.
+
+An AI's answer taken from the chat field (_Take its table_) may hold several tables of a kind: the
+last requirement table and the last product table with links are read, and the preview offers the others.
 
 **Columns only the export needs** (such as the verdicts column of _Copy question_, `Verdicts (A, B …)`)
 carry a name no workbook uses by itself, and the import ignores exactly that header

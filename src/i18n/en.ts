@@ -518,6 +518,7 @@ export const en = {
     pasteAnswer: 'Its answer',
     readAnswer: 'Take its table',
     tableWithoutLinks: 'No links in its table, so no pictures. Ask your AI for the full addresses.',
+    lostTable: 'A table broke in copying. Use your AI’s copy button and paste it again.',
     noTable: 'No table and no product links in it. Ask your AI for the table from the copy, or for the products’ links.',
     linksFound: (n: number) => `Links in the answer (${n})`,
     linksHint: 'Tick the products. Propario reads each page for picture, price and dimensions.',
@@ -761,6 +762,9 @@ export const en = {
     unchanged: (n: number) => `${n} ${n === 1 ? 'product is' : 'products are'} unchanged.`,
     apply: (added: number, updated: number, reqs = 0) =>
       `Add ${added}, update ${updated}${reqs ? `, ${reqs} ${reqs === 1 ? 'requirement' : 'requirements'}` : ''}`,
+    requirementTable: 'Requirements from',
+    productTable: 'Products from',
+    tableOption: (first: string, rows: number) => `${first || 'Table'}${first && rows > 1 ? ' …' : ''} (${rows} ${rows === 1 ? 'row' : 'rows'})`,
     requirements: (n: number) => `Requirements (${n})`,
     byHand: 'checked by hand',
     another: 'Other table',

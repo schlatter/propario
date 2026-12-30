@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/db/factories'
 import { splitAnswer, startForAi } from '../src/domain/ai-export'
 import { evaluate } from '../src/domain/requirements'
-import { planRule, rulesByHand } from '../src/domain/start'
+import { planRule, planRules } from '../src/domain/start'
 import type { Formatters } from '../src/i18n'
 import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
@@ -162,6 +162,7 @@ describe('the check a requirement gets', () => {
       kind: 'newField',
       name: 'Packed length',
       unit: 'cm',
+      type: 'number',
     })
     expect(planRule('Price', { propertyName: null, op: 'lte', value: 80 }, [])?.target).toEqual({ kind: 'price' })
     expect(planRule('Preis max. 100', null, [])).toEqual({ target: { kind: 'price' }, op: 'lte', value: 100 })
@@ -201,7 +202,7 @@ describe('the check a requirement gets', () => {
     it('checked by hand when the units do not belong together', () => {
       for (const label of ['Tiefe max. 35 kg', 'Tiefe max. 14 Zoll']) expect(typed(label)).toBeNull()
       for (const rule of ['Tiefe (kg) <= 35', 'Tiefe <= 35 kg', 'Tiefe <= 14 inches', 'Tiefe (Zoll) <= 14']) expect(pasted(rule)).toBeNull()
-      expect(rulesByHand([{ label: 'x', condition: parseRuleText('Tiefe (kg) <= 35') }], [mm])).toEqual(new Set([0]))
+      expect(planRules([{ label: 'x', condition: parseRuleText('Tiefe (kg) <= 35') }], [mm]).byHand).toEqual(new Set([0]))
     })
 
     it('of two fields with one name, the one in its own unit', () => {
@@ -310,7 +311,7 @@ describe('the check a requirement gets', () => {
   })
 
   it('reads the words when there is no rule, and stays manual without a number', () => {
-    expect(planRule('Breite max. 60 cm', null, [])?.target).toEqual({ kind: 'newField', name: 'Breite', unit: 'cm' })
+    expect(planRule('Breite max. 60 cm', null, [])?.target).toEqual({ kind: 'newField', name: 'Breite', unit: 'cm', type: 'number' })
     expect(planRule('Holds a phone too', null, [])).toBeNull()
   })
 })

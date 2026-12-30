@@ -13,7 +13,7 @@
  *   the shop rather than the product (shipping, payment, manufacturer address, notes).
  */
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
-import { norm, splitUnit, unitWord } from '../import/normalize.ts'
+import { MAX_NAME, norm, splitUnit, unitWord } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
 import { isLego, legoField, legoUnit, setNumber } from './lego.ts'
 import { bestOffer } from './offers.ts'
@@ -79,6 +79,14 @@ export function meaning(name: string): string {
   for (const [g, names] of Object.entries(GROUPS)) if (names.includes(n)) return g
   return n
 }
+
+/** By its name, or name and unit as an export writes them ("Price per piece (ct)"). */
+export const byName = (properties: PropertyDef[], name: string) =>
+  properties.find((p) => norm(p.name) === norm(name)) ?? properties.find((p) => p.unit && norm(`${p.name} (${p.unit})`) === norm(name))
+export const byMeaning = (properties: PropertyDef[], name: string) => properties.find((p) => meaning(p.name) === meaning(name))
+/** The comparison's field a column header means, if any. */
+export const fieldFor = (properties: PropertyDef[], header: string) =>
+  header.length > MAX_NAME ? undefined : (byName(properties, header) ?? byMeaning(properties, header))
 
 const LENGTH: Record<string, number> = { mm: 0.1, cm: 1, m: 100 }
 const MASS: Record<string, number> = { g: 0.001, kg: 1 }

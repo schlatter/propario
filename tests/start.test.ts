@@ -3,7 +3,7 @@ import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/
 import { planRequirements } from '../src/import/merge'
 import { textToGrids } from '../src/import/table-text'
 import { linksIn } from '../src/domain/links'
-import { ruleFromText, rulesByHand, startNeeded, startSteps, untouched } from '../src/domain/start'
+import { planRules, ruleFromText, startNeeded, startSteps, untouched } from '../src/domain/start'
 
 describe('links in a free text', () => {
   it('finds each link once, in order, without the punctuation after it', () => {
@@ -81,7 +81,7 @@ describe('rules of a table that cannot be checked automatically', () => {
   })
   const text = makeProperty('c', { name: 'Set number', type: 'text' })
 
-  it('are those about a text field the comparison lacks', () => {
+  it('are those that only ask whether a field the comparison lacks is filled in', () => {
     const drafts = [
       draft('Set number', 'filled', ''),
       draft('Theme', 'contains', 'City'),
@@ -89,24 +89,24 @@ describe('rules of a table that cannot be checked automatically', () => {
       draft(null, 'lte', 80),
       { label: 'Sturdy', condition: null },
     ]
-    expect([...rulesByHand(drafts, [text])]).toEqual([1])
-    expect([...rulesByHand(drafts, [])]).toEqual([0, 1])
+    expect([...planRules(drafts, [text]).byHand]).toEqual([])
+    expect([...planRules(drafts, []).byHand]).toEqual([0])
   })
 
   it('are those not understood, unless the words give a check', () => {
     const lost = (label: string) => ({ label, condition: null, rule: 'Theme: City' })
-    expect([...rulesByHand([lost('City'), lost('Price max. 80')], [])]).toEqual([0])
+    expect([...planRules([lost('City'), lost('Price max. 80')], []).byHand]).toEqual([0])
     const table = '| Priority | Requirement | Rule |\n|---|---|---|\n| Must | Exact | Set number = 10316 |\n| Must | City | Theme: City |'
     const drafts = planRequirements(textToGrids(table), [])
     expect(drafts.map((d) => [d.condition, d.rule])).toEqual([
       [null, 'Set number = 10316'],
       [null, 'Theme: City'],
     ])
-    expect([...rulesByHand(drafts, [text])]).toEqual([0, 1])
+    expect([...planRules(drafts, [text]).byHand]).toEqual([0, 1])
   })
 
   it('are not those about a number field an earlier rule adds', () => {
-    expect([...rulesByHand([draft('Load (kg)', 'gte', 2), draft('Load (kg)', 'filled', '')], [])]).toEqual([])
-    expect([...rulesByHand([draft('Load (kg)', 'filled', ''), draft('Load (kg)', 'gte', 2)], [])]).toEqual([0])
+    expect([...planRules([draft('Load (kg)', 'gte', 2), draft('Load (kg)', 'filled', '')], []).byHand]).toEqual([])
+    expect([...planRules([draft('Load (kg)', 'filled', ''), draft('Load (kg)', 'gte', 2)], []).byHand]).toEqual([0])
   })
 })

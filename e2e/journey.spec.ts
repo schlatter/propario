@@ -1466,6 +1466,35 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(panel.getByRole('checkbox', { name: /shop\.example \/dora$/ })).toBeChecked()
   await panel.getByRole('checkbox', { name: /edda/ }).uncheck()
   await expect(panel.getByRole('button', { name: 'Add 1 product' })).toBeEnabled()
+  // Marked and copied from the chat's page, a table loses its format: said so, its links not offered.
+  await pasteBox.fill('Link\n\nBrand\n\nModel\n\nPrice\n\nhttps://shop.example/dora')
+  await expect(panel.getByText('A table broke in copying.')).toBeVisible()
+  await expect(panel.getByRole('checkbox', { name: /dora/ })).toHaveCount(0)
+  // A whole chat: its last criteria are read, the first can be chosen. A yes/no rule brings its
+  // field; unticked, the requirement is checked by hand and the field stays out.
+  const criteria = (rows: string) => `| Priority | Requirement | Rule |\n| --- | --- | --- |\n${rows}\n\n`
+  await pasteBox.fill(
+    `${criteria('| Must | First idea | |')}Better:\n\n${criteria('| Must | Closes gently | Soft close = yes |\n| Wish | Built well | Joint = dovetail |\n| Wish | Inside at most 40 cm | |\n| Wish | Price max. 80 | Theme: City |')}`,
+  )
+  await expect(panel.getByText('Its answer has 4 requirements in tables.')).toBeVisible()
+  await panel.getByRole('button', { name: 'Take its table' }).click()
+  const criteriaFrom = page.getByRole('combobox', { name: 'Requirements from' })
+  await expect(criteriaFrom.locator('option:checked')).toHaveText('Closes gently … (4 rows)')
+  // A check taken from the words is shown as it is saved, also beside a rule nobody understands.
+  await expect(page.locator('.merge-item', { hasText: 'Inside at most' })).toContainText('Inside ≤ 40 cm')
+  await expect(page.locator('.merge-item', { hasText: 'Price max. 80' })).toContainText('Price ≤ 80')
+  await criteriaFrom.selectOption('First idea (1 row)')
+  await expect(page.locator('.merge-item')).toHaveText([/First idea/])
+  await criteriaFrom.selectOption('Closes gently … (4 rows)')
+  await page.getByRole('checkbox', { name: 'new field “Joint”' }).uncheck()
+  await expect(page.locator('.merge-item', { hasText: 'Built well' })).toContainText('checked by hand')
+  await accessible(page, 'requirements of an answer')
+  // Another table: the field comes back, with the answer in it.
+  await page.getByRole('button', { name: 'Other table' }).click()
+  await expect(page.getByRole('textbox', { name: 'Table' })).toHaveValue(/Closes gently/)
+  await page.goBack()
+  await page.getByRole('button', { name: 'Find and ask' }).click()
+  await panel.getByRole('tab', { name: 'Ask AI' }).click()
   await pasteBox.fill(answer)
   await panel.getByRole('button', { name: 'Take its table' }).click()
   await expect(page.getByRole('status').filter({ hasText: '1 new, 1 with changes' })).toBeVisible()
