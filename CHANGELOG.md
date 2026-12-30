@@ -30,6 +30,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres. A limit or a column of a table whose unit does not fit its field is no longer taken as a number
 - `Fixed` A product you accepted by hand although it is outside the budget stays accepted when the comparison is
   duplicated or restored from a backup
+- `Fixed` The demo no longer says that pictures come from the shop pages: it reads none
 
 ## 0.43.0 — 2026-12-30
 

@@ -10,6 +10,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { mergeProducts } from '../db/repo'
+import { isDemo } from '../demo'
 import { loadProductImage } from '../images'
 import { makeProperty } from '../db/factories'
 import type { Product, PropertyDef } from '../db/types'
@@ -293,7 +294,8 @@ export function MergePage() {
       const added = await mergeProducts(data.project.id, fields, adds, updates, takenReqs, leaveOut)
       // Each new product's page is read once, as for a pasted link: picture and the values still
       // empty come from the shop; what the table said stays. One after the other, in the background.
-      const withPage = added.filter((p) => p.url)
+      // The demo reads no shop pages, so it does not say so either.
+      const withPage = isDemo() ? [] : added.filter((p) => p.url)
       void (async () => {
         for (const p of withPage) await loadProductImage(p).catch(() => undefined)
       })()
@@ -496,7 +498,7 @@ export function MergePage() {
             )}
           </div>
           <div className="sticky-actions">
-            {adds.some((p) => p.url) && <p className="muted small merge-reads">{m.merge.willRead}</p>}
+            {!isDemo() && adds.some((p) => p.url) && <p className="muted small merge-reads">{m.merge.willRead}</p>}
             <button type="button" className="btn primary" disabled={busy || !(adds.length + updates.length + takenReqs.length)} onClick={apply}>
               {m.merge.apply(adds.length, updates.length, takenReqs.length)}
             </button>
