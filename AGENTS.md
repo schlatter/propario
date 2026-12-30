@@ -77,6 +77,8 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
    needed for a typo, a release, or a small change by the maintainer to the docs or to how we work: the
    pull request says `No issue: <reason>`. Anything users notice, or that needs a decision, has one.
    The person decides what is small, and a file in `.github/CODEOWNERS` still gets its security review.
+   When you open an issue, tell the person in one line whether it meets the five rules for a good first
+   issue (`docs/maintaining.md`), and if not, which one fails.
 2. Take it: `gh issue edit <n> --add-assignee @me`, then
    `gh api -X PATCH repos/schlatter/propario/issues/<n> -f status="In progress"`. Before the
    first push, name the branch `schlatter/<n>-<slug>`, such as `schlatter/193-offer-price`; without
