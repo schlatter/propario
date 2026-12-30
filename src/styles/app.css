@@ -664,7 +664,7 @@ svg.glyph {
 }
 .prio {
   display: inline-block;
-  min-width: 74px;
+  min-width: 109px;
   padding: 1px 8px;
   border-radius: 4px;
   font-size: 12px;
@@ -697,6 +697,19 @@ svg.glyph {
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+}
+.rowhead .prio-tag {
+  margin-right: 8px;
+}
+.rowhead .prio {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  /* The name on a line of its own, instead of wrapping back under its tag. */
+  .rowhead .prio-tag {
+    display: flex;
+    margin: 0 0 2px;
+  }
 }
 .prio-choice {
   display: inline-flex;

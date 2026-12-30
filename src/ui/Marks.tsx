@@ -111,7 +111,7 @@ function MustNot({ p }: { p: Priority }) {
   const { m } = useI18n()
   return isReversed(p) ? (
     <span className="prio-not" title={m.level.mustNotHint}>
-      {m.level.mustNot}
+      {levelOf(p) === 'must' ? m.level.mustNot : m.level.ratherNot}
     </span>
   ) : null
 }

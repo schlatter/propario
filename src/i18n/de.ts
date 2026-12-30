@@ -92,6 +92,7 @@ export const de: Messages = {
     nice: 'Wunsch',
     note: 'Notiz',
     mustNot: 'darf nicht',
+    ratherNot: 'lieber nicht',
     mustNotHint: 'Beschreibt Unerwünschtes: Ein Produkt, das es hat, erfüllt es nicht',
   },
   levelHint: {

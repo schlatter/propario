@@ -93,6 +93,7 @@ export const en = {
     nice: 'Nice to have',
     note: 'Note',
     mustNot: 'must not',
+    ratherNot: 'better not',
     mustNotHint: 'Describes what is unwanted: a product that has it does not meet it',
   },
   levelHint: {
