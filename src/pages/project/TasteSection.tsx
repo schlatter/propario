@@ -32,7 +32,7 @@ export function TasteSection({ data, canEdit }: { data: ProjectData; canEdit: bo
   const several = t.people.length > 1
   const name = (id: string) => (id === me.id ? m.taste.you : (users.get(id) ?? '?'))
   /** Fields whose value a requirement already checks: their lean is not offered as a wish again. */
-  const checked = new Set(data.rules.flatMap((r) => (r.condition && r.condition.op !== 'filled' ? [targetKey(r.condition.target)] : [])))
+  const checked = new Set(data.checkable.flatMap((r) => (r.condition && r.condition.op !== 'filled' ? [targetKey(r.condition.target)] : [])))
 
   const addWish = async (row: TasteRow) => {
     const w = row.together && wishFrom(row.together, row.prop)

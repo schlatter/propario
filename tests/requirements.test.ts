@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProperty, makeRequirement } from '../src/db/factories'
 import { PRIORITIES, type Priority } from '../src/db/types'
+import { de } from '../src/i18n/de'
+import { en } from '../src/i18n/en'
+import { priorityFor } from '../src/import/synonyms'
+import { priorityText } from '../src/ui/Marks'
 import { directionOf } from '../src/domain/ranking'
 import { atLevel, evaluate, isReversed, levelOf, summarize, withBudget } from '../src/domain/requirements'
 
@@ -109,6 +113,14 @@ describe('the seven stored priorities, read as Must have and Nice to have', () =
       ['exclusion', 'avoid'],
       ['must', 'wish'],
     ])
+  })
+
+  it('the marks on the screen are read back from a table', () => {
+    for (const m of [en, de]) {
+      expect(priorityFor(`${m.level.must} (${m.level.mustNot})`)).toBe('exclusion')
+      expect(priorityFor(`${m.level.nice} (${m.level.ratherNot})`)).toBe('avoid')
+      expect(PRIORITIES.map((p) => priorityText(p, m))[4]).toBe(`${m.level.must}, ${m.level.mustNot}`)
+    }
   })
 
   it('a note has no say in which value is better', () => {

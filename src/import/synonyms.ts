@@ -175,8 +175,25 @@ const PRIORITY_WORDS: [Priority, string[]][] = [
       'extra',
     ],
   ],
-  ['exclusion', ['ausschluss', 'ausschlusskriterium', 'exclusion', 'no go', 'nogo', 'ko', 'k o', 'knock out', 'darf nicht', 'must not', 'must not have']],
-  ['avoid', ['vermeiden', 'eher nicht', 'avoid', 'lieber nicht', 'better not', 'negativ']],
+  [
+    'exclusion',
+    [
+      'ausschluss',
+      'ausschlusskriterium',
+      'exclusion',
+      'no go',
+      'nogo',
+      'ko',
+      'k o',
+      'knock out',
+      'darf nicht',
+      'must not',
+      'must not have',
+      'must have must not',
+      'muss darf nicht',
+    ],
+  ],
+  ['avoid', ['vermeiden', 'eher nicht', 'avoid', 'lieber nicht', 'better not', 'nice to have better not', 'wunsch lieber nicht', 'negativ']],
   ['info', ['info', 'information', 'offen', 'open', 'positiv', 'positive', 'favorit', 'favorite', 'referenz', 'reference', 'hinweis', 'notiz', 'note']],
 ]
 

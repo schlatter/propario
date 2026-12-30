@@ -137,9 +137,9 @@ export const en = {
     fail: 'Not met',
     unknown: 'Unknown',
     summary: (pass: number, fail: number, unknown: number) => `${pass} met, ${fail} not met, ${unknown} unknown`,
-    eligible: 'Meets all must criteria',
-    blocked: 'Fails a must criterion',
-    open: 'Must criteria not fully known',
+    eligible: 'Meets every must-have',
+    blocked: 'Fails a must-have',
+    open: 'Must-haves not fully known',
     manualHint: 'Click to set manually: met → not met → automatic',
     manual: 'set manually',
     must: 'Must',
@@ -421,7 +421,7 @@ export const en = {
   budget: {
     label: 'Budget',
     input: 'Budget (€)',
-    hint: 'Counts as a must criterion for every product: price ≤ budget. Leave empty for none.',
+    hint: 'Counts as a must-have for every product: price ≤ budget. Leave empty for none.',
     under: (amount: string) => `${amount} under budget`,
     over: (amount: string) => `${amount} over budget`,
     at: 'exactly the budget',
@@ -491,7 +491,7 @@ export const en = {
     copied: 'Copied – paste it into the AI you use.',
     failed: 'Could not copy – the browser did not allow it.',
     prompt:
-      'Help us decide. Which product fits our requirements best, and why? Which important values are still missing? What are we overlooking? Answer briefly; must criteria first.',
+      'Help us decide. Which product fits our requirements best, and why? Which important values are still missing? What are we overlooking? Answer briefly; must-haves first.',
     products: (n: number) => `Products (${n})`,
     notMet: 'Not met',
     unknown: 'Not known yet',
@@ -527,7 +527,7 @@ export const en = {
     suggest: 'Copy product search',
     findNew: 'Find new products',
     startPrompt:
-      'Help us get started with this purchase. From what we wrote below: list the requirements that matter, must criteria first, each with a measurable limit where there is one. Suggest up to 10 products that meet them: real models that can be bought now, each with the link to its product page (search the web if you can, never invent a link) and the values your rules check. Then say briefly what you would still need to know from us.',
+      'Help us get started with this purchase. From what we wrote below: list the requirements that matter, must-haves first, each with a measurable limit where there is one. Suggest up to 10 products that meet them: real models that can be bought now, each with the link to its product page (search the web if you can, never invent a link) and the values your rules check. Then say briefly what you would still need to know from us.',
     startFormatTitle: 'Answer format',
     startFormat:
       'Answer with these two tables in exactly this format, so we can paste them into our comparison. Priority is Must have or Nice to have; write what is unwanted the other way round, as what it must be. Rule is a field with its unit in brackets, then <= (at most) or >= (at least), never =, and a number in that unit, such as “Packed length (cm) <= 35”; for a price limit write “Price <= 100”; leave it empty when it cannot be measured. The description explains its own row only. Check every rule against your suggestions: a must-have rule that none of them meets is too strict, so loosen it or make it nice to have. In the products table, add the fields of the rules as further columns with the same names and units, numbers without units, unknown values empty. Prose before or after the tables is welcome.',
@@ -996,7 +996,7 @@ export const en = {
     removeRule: 'Remove check',
     matrix: 'Overview',
     matrixHint: 'Rows are requirements, columns are products. Tap a cell to set a result by hand.',
-    empty: 'No requirements yet. Add must criteria like a maximum width or a budget.',
+    empty: 'No requirements yet. Add a must-have, such as a maximum width, or a budget.',
     deleteTitle: (label: string) => `Delete requirement “${label}”?`,
     general: 'General',
   },

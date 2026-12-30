@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addProperty, addRequirement, deleteRequirement, reorder, stepCheck, updateProject, updateRequirement } from '../../db/repo'
 import { type Condition, type ConditionOp, type Priority, type Requirement } from '../../db/types'
 import { productName } from '../../domain/display'
-import { evaluate, needsValue } from '../../domain/requirements'
+import { evaluate, levelOf, needsValue } from '../../domain/requirements'
 import { fieldFromRequirement } from '../../import/normalize'
 import { parseNumber, parsePrice, written } from '../../domain/values'
 import { useI18n } from '../../i18n'
@@ -10,7 +10,7 @@ import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput, CommitTextarea } from '../../ui/inputs'
-import { CheckMark, PrioritySelect, PriorityTag } from '../../ui/Marks'
+import { CheckMark, PrioritySelect, PriorityTag, priorityText } from '../../ui/Marks'
 import type { ProjectData } from './useProjectData'
 import { TasteSection } from './TasteSection'
 import { useRowDrag, type RowDrag } from '../../ui/useRowDrag'
@@ -66,7 +66,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
     const max = c.op === 'lte' || c.op === 'lt'
     const ok = await confirm({
       title: m.budget.takeTitle(r.label),
-      text: m.budget.takeText(max ? m.budget.max : m.budget.min, fmt.money(value), m.priority[r.priority]),
+      text: m.budget.takeText(max ? m.budget.max : m.budget.min, fmt.money(value), priorityText(r.priority, m)),
       confirmLabel: m.budget.take,
     })
     if (!ok) return
@@ -76,7 +76,10 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
 
   /** The comparison's own rules on the price (e.g. a "Budget" imported from Excel). */
   const priceRules = requirements.filter(
-    (r) => r.condition?.target.kind === 'price' && (r.condition.op === 'lte' || r.condition.op === 'lt' || r.condition.op === 'gte' || r.condition.op === 'gt'),
+    (r) =>
+      levelOf(r.priority) !== 'note' &&
+      r.condition?.target.kind === 'price' &&
+      (r.condition.op === 'lte' || r.condition.op === 'lt' || r.condition.op === 'gte' || r.condition.op === 'gt'),
   )
 
   return (
@@ -114,7 +117,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
           <colgroup>
             {/* The handle first: a row is moved right where it starts. */}
             <col style={{ width: 36 }} />
-            <col style={{ width: 112 }} />
+            <col style={{ width: 136 }} />
             <col style={{ width: 240 }} />
             <col style={{ width: 414 }} />
             <col style={{ width: 130 }} />

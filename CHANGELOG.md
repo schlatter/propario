@@ -10,7 +10,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   _Important_, _Wish_ and _Bonus_ were three words for one thing, and their weights hid in the fit. The fit is now
   the share of the nice-to-haves a product meets, so the **fit of existing comparisons, and the order by it, can
   change**. The same products are ruled out as before, and nothing stored is changed: _Exclusion_ and _Avoid_ keep
-  their meaning and are marked _must not_, _Info_ is a note
+  their meaning and are marked _must not_ and _better not_, _Info_ is a note
 - `Fixed` _What's new_ has space between its entries, so it is clear where each one starts by @schlatter in #278
 - `Fixed` A requirement's result set by hand goes back to automatic with the third click
 - `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres. A limit or a column of a table whose unit does not fit its field is no longer taken as a number

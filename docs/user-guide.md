@@ -174,9 +174,10 @@ doors: no_.
 
 **Comparisons from before** may hold _Important_, _Wish_ and _Bonus_: they are all _Nice to have_ now
 and count the same, so their **fit, and the order by fit, can change**. The same products are ruled
-out as before. _Exclusion_ and _Avoid_ show as _Must have_ and _Nice to have_ with the mark _must
-not_: they still describe what is unwanted, and keep their old word in an Excel file. _Info_ is a _Note_, which is not checked, until you choose
-one of the two. Nothing stored is changed.
+out as before. _Exclusion_ and _Avoid_ still describe what is unwanted: they show as _Must have_ with
+the mark _must not_, and as _Nice to have_ with _better not_. In an Excel file they keep their old
+word. _Info_ is a _Note_, which is not checked, until you choose one of the two. Nothing stored is
+changed. To turn one of them round, delete it and add it again as what it must be.
 
 Give a requirement an **automatic check** – the price, the brand or a field, a comparison and a value, such as
 _Width (cm) at most 180_ or _Brand contains LEGO_ – and every product is checked: **green** met, **red** not met,

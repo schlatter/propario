@@ -698,6 +698,14 @@ svg.glyph {
   font-weight: 700;
   white-space: nowrap;
 }
+/* German's two words are short. */
+:lang(de) .prio {
+  min-width: 77px;
+}
+/* The mark in front, so that the tags of a list stand in one column. */
+.req-check .prio-tag {
+  flex-direction: row-reverse;
+}
 .rowhead .prio-tag {
   margin-right: 8px;
 }
@@ -717,7 +725,7 @@ svg.glyph {
   align-items: flex-start;
 }
 .prio-choice .prio-not {
-  padding: 0 6px 4px;
+  padding: 0 12px 4px;
 }
 
 /* check marks */
@@ -4023,7 +4031,7 @@ main.project-page {
 table.grid.req-table {
   width: 100%;
   /* The fixed columns plus room for the details; narrower screens scroll sideways. */
-  min-width: 1180px;
+  min-width: 1204px;
 }
 /* Fields have fewer columns: 620 px fixed plus room for what the type needs. */
 table.grid.fields-table {

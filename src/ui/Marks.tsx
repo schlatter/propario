@@ -1,6 +1,8 @@
+import { useId } from 'react'
 import type { Priority, ProjectStatus } from '../db/types'
 import { atLevel, isReversed, levelOf, splitByLevel, type CheckResult, type Summary } from '../domain/requirements'
 import { useI18n } from '../i18n'
+import type { Messages } from '../i18n/en'
 import { Glyph } from './Glyph'
 
 export function CheckMark({ result, manual, label: own }: { result: CheckResult; manual?: boolean; label?: string }) {
@@ -107,14 +109,18 @@ export function Stage({ status }: { status: ProjectStatus }) {
 }
 
 /** Marks a requirement that says what is unwanted; "Must have" alone would say the opposite. */
-function MustNot({ p }: { p: Priority }) {
+function MustNot({ p, id }: { p: Priority; id?: string }) {
   const { m } = useI18n()
   return isReversed(p) ? (
-    <span className="prio-not" title={m.level.mustNotHint}>
-      {levelOf(p) === 'must' ? m.level.mustNot : m.level.ratherNot}
+    <span className="prio-not" id={id} title={m.level.mustNotHint}>
+      {notWord(p, m)}
     </span>
   ) : null
 }
+const notWord = (p: Priority, m: Messages) => (levelOf(p) === 'must' ? m.level.mustNot : m.level.ratherNot)
+
+/** A priority inside a sentence, its mark included. */
+export const priorityText = (p: Priority, m: Messages) => `${m.level[levelOf(p)]}${isReversed(p) ? `, ${notWord(p, m)}` : ''}`
 
 export function PriorityTag({ p }: { p: Priority }) {
   const { m } = useI18n()
@@ -133,6 +139,7 @@ export function PriorityTag({ p }: { p: Priority }) {
 export function PrioritySelect({ value, onChange, label, className }: { value: Priority; onChange: (p: Priority) => void; label: string; className: string }) {
   const { m } = useI18n()
   const level = levelOf(value)
+  const mark = useId()
   return (
     <span className="prio-choice">
       <select
@@ -140,6 +147,7 @@ export function PrioritySelect({ value, onChange, label, className }: { value: P
         value={level}
         onChange={(e) => onChange(atLevel(value, e.target.value as 'must' | 'nice'))}
         aria-label={label}
+        aria-describedby={isReversed(value) ? mark : undefined}
         title={m.levelHint[level]}
       >
         <option value="must">{m.level.must}</option>
@@ -150,7 +158,7 @@ export function PrioritySelect({ value, onChange, label, className }: { value: P
           </option>
         )}
       </select>
-      <MustNot p={value} />
+      <MustNot p={value} id={mark} />
     </span>
   )
 }

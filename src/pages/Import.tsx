@@ -608,7 +608,7 @@ function SheetEditor({
                       <b>{r.label}</b>
                       {r.description && <div className="muted small">{r.description}</div>}
                     </td>
-                    <td className="small" style={{ whiteSpace: 'nowrap' }}>
+                    <td className="small">
                       {r.condition && (
                         <span className={ruleHolds(r.condition, ruleColumns) ? 'pill pass' : 'muted'}>
                           {r.condition.propertyName ?? m.field.price} {opText(r.condition.op, m)}{' '}
