@@ -7,6 +7,7 @@ import { factsFromUrl } from '../../domain/url-facts'
 import { hostOf, normalizeUrl, parsePrice } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { useToast } from '../../ui/Dialog'
+import { PriorityTag } from '../../ui/Marks'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput, CommitTextarea } from '../../ui/inputs'
@@ -217,10 +218,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
               <ul className="start-reqs">
                 {requirements.map((r) => (
                   <li key={r.id}>
-                    <span className="prio" data-p={r.priority}>
-                      {m.priority[r.priority]}
-                    </span>{' '}
-                    {r.label}
+                    <PriorityTag p={r.priority} /> {r.label}
                   </li>
                 ))}
               </ul>

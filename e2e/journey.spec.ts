@@ -1502,7 +1502,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await page.goto(page.url().replace(/\?.*$/, '') + '?tab=requirements')
   const addReq = async (label: string, category: string) => {
     await page.locator('form.quick-add input[aria-label="Requirement"]').fill(label)
-    await page.locator('form.quick-add select[aria-label="Priority"]').selectOption('wish')
+    await page.locator('form.quick-add select[aria-label="Priority"]').selectOption('nice')
     await page.getByRole('button', { name: 'Add requirement' }).click()
     await expect(page.getByRole('textbox', { name: 'Requirement', exact: true }).last()).toHaveValue(label)
     // The add bar stays short; a category is given in the row.
@@ -1549,10 +1549,9 @@ test('Ada moves rows and decides by swiping', async () => {
   await accessible(page, 'fields table')
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await addReq('Soft close', 'Comfort')
-  // Must, Important and Wish first; the rarer priorities wait under More.
+  // Two to choose from, nothing else.
   const prio = page.getByLabel('Priority: Soft close')
-  await expect(prio.locator('> option')).toHaveText(['Must', 'Important', 'Wish'])
-  await expect(prio.locator('optgroup[label="More"] option')).toHaveCount(4)
+  await expect(prio.locator('option')).toHaveText(['Must have', 'Nice to have'])
   await page.getByRole('button', { name: 'Move Soft close' }).focus()
   await page.keyboard.press('ArrowUp')
   await expect(page.getByLabel('Category: Soft close')).toHaveValue('Size')

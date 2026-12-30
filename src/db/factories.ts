@@ -15,7 +15,7 @@ export function makeProject(p: Partial<Project> = {}): Project {
     budget: null,
     budgetPriority: 'must',
     budgetMin: null,
-    budgetMinPriority: 'important',
+    budgetMinPriority: 'wish',
     priceReference: '',
     rankings: {},
     tableView: { hiddenColumns: [], columnWidths: {}, hideExcluded: false },

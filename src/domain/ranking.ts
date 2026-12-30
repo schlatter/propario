@@ -5,7 +5,7 @@
  * shown, never a judgement.
  */
 import type { PropertyDef, Requirement } from '../db/types'
-import { isComplete } from './requirements'
+import { isComplete, isReversed, levelOf } from './requirements'
 
 export type Better = 'lower' | 'higher'
 
@@ -41,17 +41,18 @@ export function rank(values: (number | null | undefined)[], better?: Better): Ra
 
 /**
  * Which way a field is better: its own setting, else what its requirement rules say ("Tiefe ≤ 40"
- * → lower). Rules pulling both ways say nothing.
+ * → lower). Rules pulling both ways say nothing, and a note has no say.
  */
 export function directionOf(prop: PropertyDef, rules: Requirement[]): Better | undefined {
   if (prop.better === 'lower' || prop.better === 'higher') return prop.better
   const ways = new Set<Better>()
   for (const r of rules) {
     const c = r.condition
+    if (levelOf(r.priority) === 'note') continue
     if (!c || !isComplete(c) || c.target.kind !== 'property' || c.target.propertyId !== prop.id) continue
     const way: Better | null = c.op === 'lte' || c.op === 'lt' ? 'lower' : c.op === 'gte' || c.op === 'gt' ? 'higher' : null
-    // An exclusion or avoid rule turns the wish around: "avoid depth ≥ 60" means lower is better.
-    if (way) ways.add(r.priority === 'exclusion' || r.priority === 'avoid' ? (way === 'lower' ? 'higher' : 'lower') : way)
+    // A rule about what is unwanted turns the wish around: "avoid depth ≥ 60" means lower is better.
+    if (way) ways.add(isReversed(r.priority) ? (way === 'lower' ? 'higher' : 'lower') : way)
   }
   return ways.size === 1 ? [...ways][0] : undefined
 }

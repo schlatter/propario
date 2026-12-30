@@ -24,6 +24,7 @@ import type { FieldTarget } from '../import/synonyms'
 import { rolesOf } from '../sync'
 import { useToast } from '../ui/Dialog'
 import { InfoTip } from '../ui/InfoTip'
+import { PriorityTag } from '../ui/Marks'
 import { Glyph } from '../ui/Glyph'
 import { useProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
@@ -240,9 +241,7 @@ export function MergePage() {
                   <li key={i} className="merge-item new">
                     <label className="check">
                       <input type="checkbox" checked={!skipReqs.has(i)} onChange={() => toggle(skipReqs, i, setSkipReqs)} />
-                      <span className="prio" data-p={r.priority}>
-                        {m.priority[r.priority]}
-                      </span>
+                      <PriorityTag p={r.priority} />
                       <b>{r.label}</b>
                       {ruleText(r) && (
                         <span className="muted">

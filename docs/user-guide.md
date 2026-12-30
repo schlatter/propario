@@ -162,29 +162,31 @@ BrickLink and Brickset open in your own browser and carry only the set number.
 
 ## Requirements
 
-Requirements say what the purchase has to do. Each has a **priority**; _Must_, _Important_ and
-_Wish_ come first, the others are under _More_:
+Requirements say what the purchase has to do. Each is one of two:
 
-| Priority      | Meaning                                 |
-| ------------- | --------------------------------------- |
-| **Must**      | Products that fail it are not eligible. |
-| **Important** | Should be met.                          |
-| **Wish**      | Nice to have.                           |
-| **Bonus**     | An extra plus.                          |
-| **Exclusion** | Describes what rules a product out.     |
-| **Avoid**     | Describes something unwanted.           |
-| **Info**      | A note only, not checked.               |
+| Priority         | Meaning                                                   |
+| ---------------- | --------------------------------------------------------- |
+| **Must have**    | Products that fail it are not eligible.                   |
+| **Nice to have** | A plus: it counts for the fit, each as much as the other. |
+
+Write what you do not want the other way round, as what it must be: _Depth at most 35 cm_, _Glass
+doors: no_.
+
+**Comparisons from before** may hold _Important_, _Wish_ and _Bonus_: they are all _Nice to have_ now
+and count the same, so their **fit, and the order by fit, can change**. The same products are ruled
+out as before. _Exclusion_ and _Avoid_ show as _Must have_ and _Nice to have_ with the mark _must
+not_: they still describe what is unwanted, and keep their old word in an Excel file. _Info_ is a _Note_, which is not checked, until you choose
+one of the two. Nothing stored is changed.
 
 Give a requirement an **automatic check** – the price, the brand or a field, a comparison and a value, such as
 _Width (cm) at most 180_ or _Brand contains LEGO_ – and every product is checked: **green** met, **red** not met,
 **grey** not known yet. Missing data never counts against a product, except in the check
 _is filled in_, which is met once the field has a value and not met while it is empty; as a
-_Must_ it leaves the product in the table, so that you can fill it in. Without a check, or to
+_Must have_ it leaves the product in the table, so that you can fill it in. Without a check, or to
 overrule it, select the result and set it by hand (met → not met → automatic). The budget is a
 requirement too: at most, and optionally at least.
 
-**Fit** is the weighted share of met requirements that are not musts (important 3, wish 2,
-bonus 1, avoid 2). The **Overview** under the requirements shows every product against every
+**Fit** is the share of the nice-to-haves a product meets, of those whose result is known. The **Overview** under the requirements shows every product against every
 requirement at a glance.
 
 ![Requirements with priorities and automatic checks, and the overview of which product meets which.](images/requirements-light.png)
@@ -197,7 +199,7 @@ it, and the numbers say how many lie there. A choice or yes/no appears once at l
 value that the disliked ones mostly lack, such as _👍 oak · 👎 white_. It takes at least two
 products you like and two you don't. Deciding together, each person has a column and _Together_ sums
 everyone's verdicts; _people differ_ marks a field you see differently, so you can talk about
-it. A lean is a guess, never a check: _Add as wish_ turns it into a requirement with an
+it. A lean is a guess, never a check: _Add as nice to have_ turns it into a requirement with an
 automatic check, which you can then change like any other; not for the price, whose place is
 the budget, and not where people differ.
 

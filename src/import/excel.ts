@@ -628,7 +628,7 @@ function readRequirementRows(grid: Grid, draft: SheetDraft): DraftRequirement[] 
       category: get('category'),
       label,
       description: get('description'),
-      priority: priorityFor(get('priority')) ?? 'important',
+      priority: priorityFor(get('priority')) ?? 'wish',
       condition: rule ? parseRuleText(rule) : null,
       ...(rule ? { rule } : {}),
     })
@@ -747,13 +747,13 @@ function requirementFromRow(texts: string[], category: string): DraftRequirement
   if (prio && !rest.length) return null
 
   if (texts.length === 1 && AMOUNT_ONLY.test(first)) {
-    return newReq(category, 'Budget', first, 'important', { propertyName: null, op: 'lte', value: parsePrice(first.replace(/^max\.?\s*/i, ''))! })
+    return newReq(category, 'Budget', first, 'wish', { propertyName: null, op: 'lte', value: parsePrice(first.replace(/^max\.?\s*/i, ''))! })
   }
   if (BUDGET_LABEL.test(first) && rest.length) {
     const n = parsePrice(rest[0])
-    if (n !== null) return newReq(category, first.replace(/:$/, ''), rest.join(' · '), 'important', { propertyName: null, op: 'lte', value: n })
+    if (n !== null) return newReq(category, first.replace(/:$/, ''), rest.join(' · '), 'wish', { propertyName: null, op: 'lte', value: n })
   }
-  return newReq(category, first.replace(/:$/, '').trim(), rest.join(' · '), 'important')
+  return newReq(category, first.replace(/:$/, '').trim(), rest.join(' · '), 'wish')
 }
 
 /**

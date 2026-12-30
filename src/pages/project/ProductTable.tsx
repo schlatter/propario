@@ -7,7 +7,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { deleteProduct, reorder, setProductValue, updateProduct, updateProject } from '../../db/repo'
 import { STATUSES, type Product, type PropertyDef, type Requirement, type Status, type TableView } from '../../db/types'
 import { compareKeys, displayName, exclusionText, formatValue, isNew, productName, sortKey } from '../../domain/display'
-import { cellCheck, opText, requirementsByColumn, WEIGHT } from '../../domain/requirements'
+import { cellCheck, levelOf, opText, requirementsByColumn } from '../../domain/requirements'
 import { priceHint, type PriceHint } from '../../domain/offers'
 import { compileQuery } from '../../domain/query'
 import { queryFields } from '../../domain/query-fields'
@@ -333,7 +333,7 @@ export function ProductTable({
         render: (p) => <RequirementBars summary={data.summaries.get(p.id)!} items={data.results(p)} />,
       })
     }
-    if (data.checkable.some((r) => WEIGHT[r.priority])) {
+    if (data.checkable.some((r) => levelOf(r.priority) === 'nice')) {
       cols.push({
         id: 'fit',
         label: m.check.fit,

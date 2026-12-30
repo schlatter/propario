@@ -10,6 +10,22 @@ export const BLOCKING: Priority[] = ['must', 'exclusion']
 /** Priorities that can be checked at all (info rows are notes only). */
 export const CHECKABLE: Priority[] = ['must', 'important', 'wish', 'bonus', 'exclusion', 'avoid']
 
+/**
+ * What people choose between. Older comparisons hold more priorities; nothing stored is rewritten,
+ * they are only read as one of these (docs/user-guide.md, "Requirements").
+ */
+export type Level = 'must' | 'nice' | 'note'
+export const levelOf = (p: Priority): Level => (BLOCKING.includes(p) ? 'must' : CHECKABLE.includes(p) ? 'nice' : 'note')
+
+/** Describes what is unwanted: when its rule holds, it is not met. */
+export const isReversed = (p: Priority) => p === 'exclusion' || p === 'avoid'
+
+/** The priority to store when somebody chooses a level. What is unwanted stays so: as a plain must, red would turn green. */
+export function atLevel(p: Priority, level: 'must' | 'nice'): Priority {
+  if (levelOf(p) === level) return p
+  return level === 'must' ? (isReversed(p) ? 'exclusion' : 'must') : isReversed(p) ? 'avoid' : 'wish'
+}
+
 /** "Is yes", "is no" and "is filled in" say everything by themselves; the others compare with a value. */
 export const needsValue = (op: Condition['op']) => op !== 'isTrue' && op !== 'isFalse' && op !== 'filled'
 
@@ -95,15 +111,8 @@ export function evaluate(req: Requirement, product: Product, props: Map<string, 
   if (!req.condition) return 'unknown'
   const holds = conditionHolds(req.condition, product, props)
   if (holds === null) return 'unknown'
-  const inverted = req.priority === 'exclusion' || req.priority === 'avoid'
-  return holds !== inverted ? 'pass' : 'fail'
+  return holds !== isReversed(req.priority) ? 'pass' : 'fail'
 }
-
-/**
- * How much each soft requirement counts towards the fit. Must and exclusion are not weighed:
- * they are gates (`blocked`, `qualified`). "Avoid" counts when the product avoids it.
- */
-export const WEIGHT: Partial<Record<Priority, number>> = { important: 3, wish: 2, bonus: 1, avoid: 2 }
 
 export interface Summary {
   pass: number
@@ -113,9 +122,9 @@ export interface Summary {
   blocked: boolean
   /** All must/exclusion requirements are known to pass. */
   qualified: boolean
-  /** Weighted share (0–100) of the known soft requirements that pass; null while none is known. */
+  /** Share (0–100) of the known nice-to-haves that pass, each counting the same; null while none is known. */
   fit: number | null
-  /** Soft requirements still unknown – they do not lower the fit. */
+  /** Nice-to-haves still unknown – they do not lower the fit. */
   fitOpen: number
 }
 
@@ -132,14 +141,10 @@ export function summarize(reqs: Requirement[], product: Product, props: Map<stri
       const toFill = r.priority === 'must' && r.condition?.op === 'filled' && !product.checks[r.id]
       if (res === 'fail' && !toFill) s.blocked = true
       if (res !== 'pass') s.qualified = false
-    }
-    const w = WEIGHT[r.priority]
-    if (w) {
-      if (res === 'unknown') s.fitOpen++
-      else {
-        known += w
-        if (res === 'pass') won += w
-      }
+    } else if (res === 'unknown') s.fitOpen++
+    else {
+      known++
+      if (res === 'pass') won++
     }
   }
   if (known) s.fit = Math.round((100 * won) / known)
@@ -190,12 +195,12 @@ export function cellCheck(reqs: Requirement[], product: Product, props: Map<stri
 }
 
 /** Met / known of the blocking (must, exclusion) and of the other requirements, for two bars. */
-export function splitByWeight(items: { result: CheckResult; blocking: boolean }[]) {
+export function splitByLevel(items: { result: CheckResult; blocking: boolean }[]) {
   const part = (blocking: boolean) => {
     const list = items.filter((i) => i.blocking === blocking)
     return { pass: list.filter((i) => i.result === 'pass').length, fail: list.filter((i) => i.result === 'fail').length, total: list.length }
   }
-  return { must: part(true), other: part(false) }
+  return { must: part(true), nice: part(false) }
 }
 
 /** The ids of the rules a comparison's budget stands for (never stored as requirements). */
@@ -204,7 +209,7 @@ export const BUDGET_MIN_RULE = 'budget-min'
 
 /**
  * The comparison's rules: its budget in front – "price ≤ maximum" (must unless chosen otherwise)
- * and, when set, "price ≥ minimum" (important unless chosen otherwise) – then its requirements.
+ * and, when set, "price ≥ minimum" (nice to have unless chosen otherwise) – then its requirements.
  * Measurable and relevant for almost every purchase, so it needs no rule of its own.
  */
 export function withBudget(
@@ -227,6 +232,6 @@ export function withBudget(
   if (project.budget !== null && project.budget !== undefined)
     out.push(rule(BUDGET_RULE, labels.max, project.budgetPriority ?? 'must', 'lte', project.budget, -2))
   if (project.budgetMin !== null && project.budgetMin !== undefined)
-    out.push(rule(BUDGET_MIN_RULE, labels.min, project.budgetMinPriority ?? 'important', 'gte', project.budgetMin, -1))
+    out.push(rule(BUDGET_MIN_RULE, labels.min, project.budgetMinPriority ?? 'wish', 'gte', project.budgetMin, -1))
   return [...out, ...requirements]
 }

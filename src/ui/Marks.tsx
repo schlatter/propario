@@ -1,5 +1,5 @@
 import type { Priority, ProjectStatus } from '../db/types'
-import { splitByWeight, type CheckResult, type Summary } from '../domain/requirements'
+import { atLevel, isReversed, levelOf, splitByLevel, type CheckResult, type Summary } from '../domain/requirements'
 import { useI18n } from '../i18n'
 import { Glyph } from './Glyph'
 
@@ -43,15 +43,15 @@ export function CheckStrip({ items }: { items: { id: string; result: CheckResult
 
 /**
  * Requirements of one product as two bars, must criteria above the others, each with its count:
- * "Must 2/2" and "Other 0/31" say at a glance that a product qualifies but fits little else.
+ * "Must 2/2" and "Nice 0/31" say at a glance that a product qualifies but fits little else.
  */
 export function RequirementBars({ summary, items }: { summary: Summary; items: { id: string; result: CheckResult; blocking: boolean; label: string }[] }) {
   const { m } = useI18n()
-  const parts = splitByWeight(items)
+  const parts = splitByLevel(items)
   const kind = summary.blocked ? 'fail' : summary.qualified ? 'pass' : 'unknown'
   const rows = [
     { key: 'must', label: m.check.must, part: parts.must, list: items.filter((i) => i.blocking) },
-    { key: 'other', label: m.check.other, part: parts.other, list: items.filter((i) => !i.blocking) },
+    { key: 'nice', label: m.check.nice, part: parts.nice, list: items.filter((i) => !i.blocking) },
   ].filter((r) => r.part.total > 0)
   return (
     <span className={`req-bars ${kind}`}>
@@ -106,11 +106,51 @@ export function Stage({ status }: { status: ProjectStatus }) {
   )
 }
 
+/** Marks a requirement that says what is unwanted; "Must have" alone would say the opposite. */
+function MustNot({ p }: { p: Priority }) {
+  const { m } = useI18n()
+  return isReversed(p) ? (
+    <span className="prio-not" title={m.level.mustNotHint}>
+      {m.level.mustNot}
+    </span>
+  ) : null
+}
+
 export function PriorityTag({ p }: { p: Priority }) {
   const { m } = useI18n()
+  const level = levelOf(p)
   return (
-    <span className="prio" data-p={p} title={m.priorityHint[p]}>
-      {m.priority[p]}
+    <span className="prio-tag">
+      <span className="prio" data-p={level} title={m.levelHint[level]}>
+        {m.level[level]}
+      </span>
+      <MustNot p={p} />
+    </span>
+  )
+}
+
+/** Must have or Nice to have. A note from an older comparison shows as such until one of them is chosen. */
+export function PrioritySelect({ value, onChange, label, className }: { value: Priority; onChange: (p: Priority) => void; label: string; className: string }) {
+  const { m } = useI18n()
+  const level = levelOf(value)
+  return (
+    <span className="prio-choice">
+      <select
+        className={`${className} prio-${level}`}
+        value={level}
+        onChange={(e) => onChange(atLevel(value, e.target.value as 'must' | 'nice'))}
+        aria-label={label}
+        title={m.levelHint[level]}
+      >
+        <option value="must">{m.level.must}</option>
+        <option value="nice">{m.level.nice}</option>
+        {level === 'note' && (
+          <option value="note" disabled hidden>
+            {m.level.note}
+          </option>
+        )}
+      </select>
+      <MustNot p={value} />
     </span>
   )
 }

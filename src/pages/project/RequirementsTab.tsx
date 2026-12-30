@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addProperty, addRequirement, deleteRequirement, reorder, stepCheck, updateProject, updateRequirement } from '../../db/repo'
-import { PRIORITIES, type Condition, type ConditionOp, type Priority, type Requirement } from '../../db/types'
+import { type Condition, type ConditionOp, type Priority, type Requirement } from '../../db/types'
 import { productName } from '../../domain/display'
 import { evaluate, needsValue } from '../../domain/requirements'
 import { fieldFromRequirement } from '../../import/normalize'
@@ -10,7 +10,7 @@ import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput, CommitTextarea } from '../../ui/inputs'
-import { CheckMark } from '../../ui/Marks'
+import { CheckMark, PrioritySelect, PriorityTag } from '../../ui/Marks'
 import type { ProjectData } from './useProjectData'
 import { TasteSection } from './TasteSection'
 import { useRowDrag, type RowDrag } from '../../ui/useRowDrag'
@@ -93,15 +93,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
       >
         <Glyph name="plus" />
         <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={m.requirements.labelPlaceholder} aria-label={m.field.requirement} />
-        <select
-          className="select"
-          value={priority}
-          onChange={(e) => setPriority(e.target.value as Priority)}
-          aria-label={m.field.priority}
-          style={{ width: 'auto', minHeight: 32 }}
-        >
-          <PriorityOptions />
-        </select>
+        <PrioritySelect className="select" value={priority} onChange={setPriority} label={m.field.priority} />
         <button className="btn primary sm" type="submit" disabled={!label.trim()}>
           {m.requirements.add}
         </button>
@@ -169,7 +161,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
                 sign="≥"
                 hint={m.budget.minHint}
                 value={project.budgetMin ?? null}
-                priority={project.budgetMinPriority ?? 'important'}
+                priority={project.budgetMinPriority ?? 'wish'}
                 onValue={(n) => updateProject(project.id, { budgetMin: n })}
                 onPriority={(p) => updateProject(project.id, { budgetMinPriority: p })}
               />
@@ -233,7 +225,7 @@ function BudgetRow({
     <tr className="budget">
       <td />
       <td>
-        <PrioritySelect value={priority} onChange={onPriority} label={`${m.field.priority}: ${label}`} />
+        <PrioritySelect className="cell-select" value={priority} onChange={onPriority} label={`${m.field.priority}: ${label}`} />
       </td>
       <th scope="row" className="req-static">
         {label}
@@ -260,41 +252,6 @@ function BudgetRow({
       <td className="muted small req-static">{hint}</td>
       <td />
     </tr>
-  )
-}
-
-/** The priority as a compact select whose colour says how much it counts. */
-function PrioritySelect({ value, onChange, label }: { value: Priority; onChange: (p: Priority) => void; label: string }) {
-  const { m } = useI18n()
-  return (
-    <select
-      className={`cell-select prio-${value}`}
-      value={value}
-      onChange={(e) => onChange(e.target.value as Priority)}
-      aria-label={label}
-      title={m.priorityHint[value]}
-    >
-      <PriorityOptions />
-    </select>
-  )
-}
-
-/** The priorities most people need first; the rarer ones wait under "More". */
-const COMMON: Priority[] = ['must', 'important', 'wish']
-
-/** A priority select's options: the common three, then the rest under "More". */
-function PriorityOptions() {
-  const { m } = useI18n()
-  const option = (p: Priority) => (
-    <option key={p} value={p}>
-      {m.priority[p]}
-    </option>
-  )
-  return (
-    <>
-      {COMMON.map(option)}
-      <optgroup label={m.common.more}>{PRIORITIES.filter((p) => !COMMON.includes(p)).map(option)}</optgroup>
-    </>
   )
 }
 
@@ -359,7 +316,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
         </button>
       </td>
       <td>
-        <PrioritySelect value={req.priority} onChange={(p) => set({ priority: p })} label={named(m.field.priority)} />
+        <PrioritySelect className="cell-select" value={req.priority} onChange={(p) => set({ priority: p })} label={named(m.field.priority)} />
       </td>
       <td>
         <CommitInput className="cell-input strong" value={req.label} onCommit={(v) => v.trim() && set({ label: v.trim() })} aria-label={m.field.requirement} />
@@ -508,10 +465,7 @@ function Matrix({ data, onOpen }: { data: ProjectData; onOpen: (id: string) => v
             {data.checkable.map((r) => (
               <tr key={r.id}>
                 <th className="rowhead" scope="row">
-                  <span className="prio" data-p={r.priority} style={{ minWidth: 0, marginRight: 8 }}>
-                    {m.priority[r.priority]}
-                  </span>
-                  {r.label}
+                  <PriorityTag p={r.priority} /> {r.label}
                 </th>
                 {products.map((p) => {
                   const res = evaluate(r, p, data.propMap)

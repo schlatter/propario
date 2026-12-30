@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest'
 import { analyzeWorkbook, buildBundles, readWorkbook, reanalyzeSheet } from '../src/import/excel'
 import { bundleToWorkbook, workbookToBlob } from '../src/export/xlsx'
 import { readTableFile } from '../src/import/read-file'
-import { makeProduct, makeProject, makeProperty } from '../src/db/factories'
-import { summarize } from '../src/domain/requirements'
+import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/db/factories'
+import { PRIORITIES } from '../src/db/types'
+import { evaluate, isReversed, levelOf, summarize } from '../src/domain/requirements'
 import { en } from '../src/i18n/en'
 import { de } from '../src/i18n/de'
 
@@ -166,9 +167,9 @@ describe('legacy layout (one sheet per comparison)', () => {
     const labels = fridge.requirements.map((r) => [r.priority, r.label])
     expect(labels).toEqual([
       ['must', 'Gefrierfach, leise'],
-      ['important', 'Nofrost'],
-      ['important', 'Preisrange'],
-      ['important', 'Gewicht max.'],
+      ['wish', 'Nofrost'],
+      ['wish', 'Preisrange'],
+      ['wish', 'Gewicht max.'],
     ])
     expect(fridge.requirements[2].condition).toEqual({ target: { kind: 'price' }, op: 'lte', value: 1000 })
     const weight = fridge.properties.find((p) => p.name === 'Gewicht')!
@@ -250,6 +251,37 @@ describe('Excel export round trip', () => {
       )
     })
   }
+
+  it('keeps what each priority means and its rule, in both languages', () => {
+    const project = makeProject({ name: 'Schrank' })
+    const depth = makeProperty(project.id, { name: 'Tiefe', type: 'number', unit: 'cm' })
+    const requirements = PRIORITIES.map((priority, order) =>
+      makeRequirement(project.id, {
+        label: `R${order}`,
+        priority,
+        order,
+        condition: { target: { kind: 'property', propertyId: depth.id }, op: 'gte', value: 60 },
+      }),
+    )
+    const products = [
+      makeProduct(project.id, { model: 'Arvika', price: 499, values: { [depth.id]: 40 } }),
+      makeProduct(project.id, { model: 'Bo', price: 99, values: { [depth.id]: 70 } }),
+    ]
+    for (const m of [en, de]) {
+      const file = toBytes(bundleToWorkbook({ project, properties: [depth], products, requirements }, m))
+      const [again] = buildBundles(analyzeWorkbook(readWorkbook(file), 'Schrank.xlsx', { people }))
+      const props = new Map(again.properties.map((p) => [p.id, p]))
+      const before = requirements.map((r) => [
+        r.label,
+        levelOf(r.priority),
+        isReversed(r.priority),
+        ...products.map((p) => evaluate(r, p, new Map([[depth.id, depth]]))),
+      ])
+      const after = again.requirements.map((r) => [r.label, levelOf(r.priority), isReversed(r.priority), ...again.products.map((p) => evaluate(r, p, props))])
+      expect(after).toEqual(before)
+      expect(again.requirements.map((r) => r.condition?.op)).toEqual(requirements.map(() => 'gte'))
+    }
+  })
 
   it('re-imports its .ods file, and the .csv holds the products with a BOM', async () => {
     const original = buildBundles(analyzeWorkbook(readWorkbook(toBytes(separateSheetsWorkbook())), 'Regal.xlsx', { people }))[0]

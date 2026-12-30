@@ -9,7 +9,7 @@ import { Gallery } from './project/Gallery'
 import { SizeCompare } from './project/SizeCompare'
 import { FavoriteToggle, VerdictCell } from './project/Verdict'
 import { avgStars, displayName, exclusionText, formatValue } from '../domain/display'
-import { evaluate, WEIGHT } from '../domain/requirements'
+import { evaluate, levelOf } from '../domain/requirements'
 import { reviewSummary } from '../domain/reviews'
 import { directionOf, rank, type Better } from '../domain/ranking'
 import { hostOf, isTyped, safeHref, todayIso } from '../domain/values'
@@ -267,7 +267,7 @@ export function Comparison({
           values: products.map((p) => JSON.stringify(data.summaries.get(p.id))),
           cells: products.map((p) => <Verdict summary={data.summaries.get(p.id)!} />),
         },
-        ...(data.checkable.some((r) => WEIGHT[r.priority])
+        ...(data.checkable.some((r) => levelOf(r.priority) === 'nice')
           ? [
               numeric(
                 'fit',

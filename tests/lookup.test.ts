@@ -81,7 +81,7 @@ describe('lookup links', () => {
   })
 })
 
-describe('weighted fit', () => {
+describe('fit', () => {
   const reqs = [
     makeRequirement('p', { priority: 'must' }),
     makeRequirement('p', { priority: 'important' }),
@@ -90,10 +90,10 @@ describe('weighted fit', () => {
   ]
   const [must, important, wish, bonus] = reqs.map((r) => r.id)
 
-  it('weights soft requirements by priority and leaves must criteria out', () => {
-    const p = makeProduct('p', { checks: { [must]: 'fail', [important]: 'pass', [wish]: 'fail', [bonus]: 'pass' } })
+  it('counts every nice-to-have the same and leaves must-haves out', () => {
+    const p = makeProduct('p', { checks: { [must]: 'fail', [important]: 'pass', [wish]: 'fail', [bonus]: 'fail' } })
     const s = summarize(reqs, p, new Map())
-    expect(s.fit).toBe(67) // (3 + 1) / (3 + 2 + 1)
+    expect(s.fit).toBe(33) // 1 of 3
     expect(s.blocked).toBe(true)
   })
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProperty, makeRequirement } from '../src/db/factories'
-import { evaluate, summarize } from '../src/domain/requirements'
+import { PRIORITIES, type Priority } from '../src/db/types'
+import { directionOf } from '../src/domain/ranking'
+import { atLevel, evaluate, isReversed, levelOf, summarize, withBudget } from '../src/domain/requirements'
 
 const depth = makeProperty('p', { name: 'Tiefe', type: 'number', unit: 'cm' })
 const solid = makeProperty('p', { name: 'Massivholz', type: 'boolean' })
@@ -43,6 +45,78 @@ describe('evaluate', () => {
   })
 })
 
+describe('the seven stored priorities, read as Must have and Nice to have', () => {
+  const rule = (priority: Priority) =>
+    makeRequirement('p', { priority, condition: { target: { kind: 'property', propertyId: depth.id }, op: 'gte', value: 60 } })
+  const holds = makeProduct('p', { values: { [depth.id]: 70 } })
+  const not = makeProduct('p', { values: { [depth.id]: 40 } })
+  const missing = makeProduct('p')
+  // Priority: level, then [blocked, qualified, fit] where the rule holds, where it does not, without a value, by hand met, by hand not met.
+  const good = [false, true, null]
+  const out = [true, false, null]
+  const open = [false, false, null]
+  const plus = [false, true, 100]
+  const minus = [false, true, 0]
+  const none = [false, true, null]
+  const table: [Priority, string, unknown[][]][] = [
+    ['must', 'must', [good, out, open, good, out]],
+    ['important', 'nice', [plus, minus, none, plus, minus]],
+    ['wish', 'nice', [plus, minus, none, plus, minus]],
+    ['bonus', 'nice', [plus, minus, none, plus, minus]],
+    ['exclusion', 'must', [out, good, open, good, out]],
+    ['avoid', 'nice', [minus, plus, none, plus, minus]],
+    ['info', 'note', [none, none, none, none, none]],
+  ]
+  it.each(table)('%s', (priority, level, expected) => {
+    const r = rule(priority)
+    const byHand = (v: 'pass' | 'fail') => ({ ...(v === 'pass' ? not : holds), checks: { [r.id]: v } })
+    const got = [holds, not, missing, byHand('pass'), byHand('fail')].map((p) => {
+      const s = summarize([r], p, props)
+      return [s.blocked, s.qualified, s.fit]
+    })
+    expect(levelOf(priority)).toBe(level)
+    expect(got).toEqual(expected)
+  })
+
+  it('both budget limits, for every stored priority', () => {
+    for (const p of PRIORITIES) {
+      const project = { id: 'p', budget: 500, budgetPriority: p, budgetMin: 100, budgetMinPriority: p }
+      const rules = withBudget(project, [], { max: 'max', min: 'min' })
+      const at = (price: number | null) => rules.map((r) => evaluate(r, makeProduct('p', { price }), props))
+      const [yes, no] = isReversed(p) ? ['fail', 'pass'] : ['pass', 'fail']
+      expect([at(300), at(600), at(50), at(null)], p).toEqual(
+        p === 'info'
+          ? Array(4).fill(['unknown', 'unknown'])
+          : [
+              [yes, yes],
+              [no, yes],
+              [yes, no],
+              ['unknown', 'unknown'],
+            ],
+      )
+    }
+    const [, min] = withBudget({ id: 'p', budget: 1, budgetMin: 1 } as never, [], { max: '', min: '' })
+    expect(levelOf(min.priority)).toBe('nice')
+  })
+
+  it('switching between the two never turns a check around, and leaves the same level as it is', () => {
+    expect(PRIORITIES.map((p) => [atLevel(p, 'must'), atLevel(p, 'nice')])).toEqual([
+      ['must', 'wish'],
+      ['must', 'important'],
+      ['must', 'wish'],
+      ['must', 'bonus'],
+      ['exclusion', 'avoid'],
+      ['exclusion', 'avoid'],
+      ['must', 'wish'],
+    ])
+  })
+
+  it('a note has no say in which value is better', () => {
+    expect(directionOf(depth, [rule('info')])).toBeUndefined()
+    expect(directionOf(depth, [rule('wish'), { ...rule('info'), condition: { ...rule('info').condition!, op: 'lte' } }])).toBe('higher')
+  })
+})
+
 describe('summarize', () => {
   const reqs = [maxDepth, budget, noSolid, manual]
   it('blocks on a failed must criterion', () => {
@@ -75,14 +149,14 @@ describe('requirements shown in the columns they concern', () => {
   })
 
   it('counts must and other requirements apart', async () => {
-    const { splitByWeight } = await import('../src/domain/requirements')
+    const { splitByLevel } = await import('../src/domain/requirements')
     const items = [
       { result: 'pass', blocking: true },
       { result: 'pass', blocking: true },
       { result: 'fail', blocking: false },
       { result: 'unknown', blocking: false },
     ] as const
-    expect(splitByWeight([...items])).toEqual({ must: { pass: 2, fail: 0, total: 2 }, other: { pass: 0, fail: 1, total: 2 } })
+    expect(splitByLevel([...items])).toEqual({ must: { pass: 2, fail: 0, total: 2 }, nice: { pass: 0, fail: 1, total: 2 } })
   })
 })
 

@@ -87,23 +87,26 @@ export const de: Messages = {
     named: (verdict, names) => `${verdict}: ${names}`,
     oldRatings: 'Frühere Bewertungen (aus einem Import)',
   },
+  level: {
+    must: 'Muss',
+    nice: 'Wunsch',
+    note: 'Notiz',
+    mustNot: 'darf nicht',
+    mustNotHint: 'Beschreibt Unerwünschtes: Ein Produkt, das es hat, erfüllt es nicht',
+  },
+  levelHint: {
+    must: 'Produkte, die das nicht erfüllen, kommen nicht infrage',
+    nice: 'Ein Plus: zählt für die Eignung, jeder gleich viel',
+    note: 'Nur Notiz, wird nicht geprüft',
+  },
   priority: {
     must: 'Muss',
-    important: 'Wichtig',
+    important: 'Wunsch',
     wish: 'Wunsch',
-    bonus: 'Bonus',
+    bonus: 'Wunsch',
     exclusion: 'Ausschluss',
     avoid: 'Vermeiden',
-    info: 'Info',
-  },
-  priorityHint: {
-    must: 'Produkte, die das nicht erfüllen, kommen nicht infrage',
-    important: 'Sollte erfüllt sein',
-    wish: 'Wäre schön',
-    bonus: 'Zusätzliches Plus',
-    exclusion: 'Regel beschreibt, was ein Produkt ausschließt',
-    avoid: 'Regel beschreibt etwas Unerwünschtes',
-    info: 'Nur Notiz, wird nicht geprüft',
+    info: 'Notiz',
   },
   propertyType: {
     text: 'Text',
@@ -137,13 +140,13 @@ export const de: Messages = {
     manualHint: 'Klicken zum manuellen Setzen: erfüllt → nicht erfüllt → automatisch',
     manual: 'manuell gesetzt',
     must: 'Muss',
-    other: 'Weitere',
+    nice: 'Wunsch',
     barSummary: (label, pass, total) => `${label}: ${pass} von ${total} erfüllt`,
     filterRule: (rule, labels, filter) =>
       `${rule} (${labels}): ${filter === 'pass' ? 'nur erfüllte' : filter === 'fail' ? 'nur nicht erfüllte' : 'alle'} – klicken, um den Filter zu wechseln`,
     fit: 'Eignung',
     fitHint:
-      'Gewichteter Anteil der erfüllten weichen Anforderungen: wichtig 3, Wunsch 2, Bonus 1, vermeiden 2. Muss-Kriterien zählen nicht mit; unbekannte Werte gehen nicht zulasten eines Produkts.',
+      'Anteil der Wünsche, die ein Produkt erfüllt; jeder zählt gleich viel. Muss-Kriterien zählen hier nicht mit, sie schließen ein Produkt aus. Unbekannte Werte gehen nicht zulasten eines Produkts.',
     fitOpen: (n) => `${n} offen`,
     fitSummary: (fit, open) =>
       `${fit === null ? 'Eignung noch nicht bekannt' : `Eignung ${fit} %`}${open ? `, ${open} ${open === 1 ? 'Anforderung' : 'Anforderungen'} noch unbekannt` : ''}`,
@@ -527,7 +530,7 @@ export const de: Messages = {
       'Hilf uns beim Start dieses Kaufs. Aus dem, was wir unten geschrieben haben: Nenne die Anforderungen, auf die es ankommt, Muss-Kriterien zuerst, jeweils mit einer messbaren Grenze, wo es eine gibt. Schlag bis zu 10 Produkte vor, die sie erfüllen: echte Modelle, die man jetzt kaufen kann, jeweils mit dem Link zur Produktseite (such im Web, wenn du kannst, erfinde nie einen Link) und den Werten, die deine Regeln prüfen. Sag danach kurz, was du noch von uns wissen müsstest.',
     startFormatTitle: 'Antwortformat',
     startFormat:
-      'Antworte mit diesen zwei Tabellen in genau diesem Format, damit wir sie in unseren Vergleich einfügen können. Priorität ist eins von Muss, Wichtig, Wunsch, Bonus, Ausschluss. Regel ist ein Feld mit Einheit in Klammern, dann <= (höchstens) oder >= (mindestens), nie =, und eine Zahl in dieser Einheit, etwa „Packmaß (cm) <= 35“; für eine Preisgrenze schreib „Preis <= 100“; lass sie leer, wenn es sich nicht messen lässt. Die Beschreibung erklärt nur ihre eigene Zeile. Prüf jede Regel an deinen Vorschlägen: Eine Muss-Regel, die keiner erfüllt, ist zu streng, also lockere sie oder mach sie zu Wichtig. In der Produkttabelle kommen die Felder der Regeln als weitere Spalten dazu, mit denselben Namen und Einheiten, Zahlen ohne Einheit, unbekannte Werte leer. Text vor oder nach den Tabellen ist willkommen.',
+      'Antworte mit diesen zwei Tabellen in genau diesem Format, damit wir sie in unseren Vergleich einfügen können. Priorität ist Muss oder Wunsch; Unerwünschtes formulier andersherum, als das, was es sein muss. Regel ist ein Feld mit Einheit in Klammern, dann <= (höchstens) oder >= (mindestens), nie =, und eine Zahl in dieser Einheit, etwa „Packmaß (cm) <= 35“; für eine Preisgrenze schreib „Preis <= 100“; lass sie leer, wenn es sich nicht messen lässt. Die Beschreibung erklärt nur ihre eigene Zeile. Prüf jede Regel an deinen Vorschlägen: Eine Muss-Regel, die keiner erfüllt, ist zu streng, also lockere sie oder mach sie zum Wunsch. In der Produkttabelle kommen die Felder der Regeln als weitere Spalten dazu, mit denselben Namen und Einheiten, Zahlen ohne Einheit, unbekannte Werte leer. Text vor oder nach den Tabellen ist willkommen.',
     suggestPrompt:
       'Schlag uns bis zu 5 weitere Produkte vor, die zu unseren Anforderungen, zum Budget und zu unserem Geschmack passen und noch nicht in unserer Liste sind – echte Modelle, die man jetzt kaufen kann. Such im Web, wenn du kannst, und gib zu jedem Produkt den Link zur Produktseite an – erfinde nie einen Link. Sag kurz, warum jedes passt; gib nur Werte an, bei denen du dir sicher bist.',
     question: 'Deine Frage',

@@ -136,7 +136,7 @@ function sideboards(t: T): Change[] {
     }),
     req(t('Nicht zu tief', 'Not too deep'), {
       category: t('Maße', 'Size'),
-      priority: 'important',
+      priority: 'wish',
       order: 1,
       condition: { target: { kind: 'property', propertyId: depth.id }, op: 'lte', value: 45 },
     }),
@@ -308,7 +308,7 @@ function headphones(t: T): Change[] {
     }),
     req(t('Hält die Woche durch', 'Lasts the week'), {
       category: 'Akku',
-      priority: 'important',
+      priority: 'wish',
       order: 1,
       condition: { target: { kind: 'property', propertyId: battery.id }, op: 'gte', value: 30 },
     }),
@@ -418,7 +418,7 @@ function vacuums(t: T): Change[] {
       'Has to fit under the sofa (9.5 cm) and empty itself; quiet enough for the evening.',
     ),
     budget: 400,
-    budgetPriority: 'important',
+    budgetPriority: 'wish',
   })
   const pid = project.id
   const prop = (name: string, p: Parameters<typeof makeProperty>[1]) => makeProperty(pid, { name, ...p })
@@ -438,7 +438,7 @@ function vacuums(t: T): Change[] {
     }),
     req(t('Leert sich selbst', 'Empties itself'), {
       category: t('Komfort', 'Comfort'),
-      priority: 'important',
+      priority: 'wish',
       order: 1,
       condition: { target: { kind: 'property', propertyId: station.id }, op: 'isTrue' },
     }),

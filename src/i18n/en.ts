@@ -88,23 +88,27 @@ export const en = {
     named: (verdict: string, names: string) => `${verdict}: ${names}`,
     oldRatings: 'Earlier ratings (from an import)',
   },
+  level: {
+    must: 'Must have',
+    nice: 'Nice to have',
+    note: 'Note',
+    mustNot: 'must not',
+    mustNotHint: 'Describes what is unwanted: a product that has it does not meet it',
+  },
+  levelHint: {
+    must: 'Products that fail are not eligible',
+    nice: 'A plus: counts for the fit, each the same',
+    note: 'Note only, not checked',
+  },
+  /** For files and an AI: the two that describe what is unwanted keep a word of their own, so they are read back as such. */
   priority: {
-    must: 'Must',
-    important: 'Important',
-    wish: 'Wish',
-    bonus: 'Bonus',
+    must: 'Must have',
+    important: 'Nice to have',
+    wish: 'Nice to have',
+    bonus: 'Nice to have',
     exclusion: 'Exclusion',
     avoid: 'Avoid',
-    info: 'Info',
-  },
-  priorityHint: {
-    must: 'Products that fail are not eligible',
-    important: 'Should be met',
-    wish: 'Nice to have',
-    bonus: 'Extra plus',
-    exclusion: 'Rule describes what rules a product out',
-    avoid: 'Rule describes something unwanted',
-    info: 'Note only, not checked',
+    info: 'Note',
   },
   propertyType: {
     text: 'Text',
@@ -138,13 +142,13 @@ export const en = {
     manualHint: 'Click to set manually: met → not met → automatic',
     manual: 'set manually',
     must: 'Must',
-    other: 'Other',
+    nice: 'Nice',
     barSummary: (label: string, pass: number, total: number) => `${label}: ${pass} of ${total} met`,
     filterRule: (rule: string, labels: string, filter: 'pass' | 'fail' | null) =>
       `${rule} (${labels}): ${filter === 'pass' ? 'showing only met' : filter === 'fail' ? 'showing only not met' : 'showing all'} – click to change the filter`,
     fit: 'Fit',
     fitHint:
-      'Weighted share of the met soft requirements: important 3, wish 2, bonus 1, avoid 2. Must criteria are not weighed; unknown values do not count against a product.',
+      'Share of the nice-to-haves a product meets; each counts the same. Must-haves do not count here, they rule a product out. Unknown values do not count against a product.',
     fitOpen: (n: number) => `${n} open`,
     fitSummary: (fit: number | null, open: number) =>
       `${fit === null ? 'Fit not known yet' : `Fit ${fit} %`}${open ? `, ${open} ${open === 1 ? 'requirement' : 'requirements'} still unknown` : ''}`,
@@ -425,7 +429,7 @@ export const en = {
     max: 'At most',
     min: 'At least (optional)',
     ownPriceRule: (labels: string[]) => `Your own price rule (${labels.map((l) => `“${l}”`).join(', ')}) probably duplicates the budget – remove it if so.`,
-    maxHint: 'Price ≤ this amount. Usually a must.',
+    maxHint: 'Price ≤ this amount. Usually a must-have.',
     minHint: 'Price ≥ this amount – for when very cheap is a warning sign.',
     takeTitle: (label: string) => `Take “${label}” into the budget?`,
     takeText: (which: string, amount: string, priority: string) => `${which} becomes ${amount} (${priority}); the own rule is deleted.`,
@@ -525,7 +529,7 @@ export const en = {
       'Help us get started with this purchase. From what we wrote below: list the requirements that matter, must criteria first, each with a measurable limit where there is one. Suggest up to 10 products that meet them: real models that can be bought now, each with the link to its product page (search the web if you can, never invent a link) and the values your rules check. Then say briefly what you would still need to know from us.',
     startFormatTitle: 'Answer format',
     startFormat:
-      'Answer with these two tables in exactly this format, so we can paste them into our comparison. Priority is one of Must, Important, Wish, Bonus, Exclusion. Rule is a field with its unit in brackets, then <= (at most) or >= (at least), never =, and a number in that unit, such as “Packed length (cm) <= 35”; for a price limit write “Price <= 100”; leave it empty when it cannot be measured. The description explains its own row only. Check every rule against your suggestions: a must rule that none of them meets is too strict, so loosen it or make it important. In the products table, add the fields of the rules as further columns with the same names and units, numbers without units, unknown values empty. Prose before or after the tables is welcome.',
+      'Answer with these two tables in exactly this format, so we can paste them into our comparison. Priority is Must have or Nice to have; write what is unwanted the other way round, as what it must be. Rule is a field with its unit in brackets, then <= (at most) or >= (at least), never =, and a number in that unit, such as “Packed length (cm) <= 35”; for a price limit write “Price <= 100”; leave it empty when it cannot be measured. The description explains its own row only. Check every rule against your suggestions: a must-have rule that none of them meets is too strict, so loosen it or make it nice to have. In the products table, add the fields of the rules as further columns with the same names and units, numbers without units, unknown values empty. Prose before or after the tables is welcome.',
     suggestPrompt:
       'Suggest up to 5 more products that fit our requirements, budget and taste and are not in our list yet – real models that can be bought now. Search the web if you can, and give the link to each product’s page – never invent a link. Say briefly why each one fits; give only values you are sure of.',
     question: 'Your question',
@@ -607,7 +611,7 @@ export const en = {
     stepsSwipe: 'Swipe for all six →',
     steps: [
       ['One link is enough', 'Paste a shop link: picture, price and size come along.'],
-      ['Define your requirements', 'Must, wish and budget. Every product is checked.'],
+      ['Define your requirements', 'Must have, nice to have, budget. Every product is checked.'],
       ['Side by side, not all over the place', 'Best values marked, sizes to scale.'],
       ['Sort out quickly', 'Thumb up or down, each on their own.'],
       ['Settle it in duels', 'A knockout like a World Cup, in AR even in your room.'],
@@ -976,7 +980,7 @@ export const en = {
     liked: 'liked',
     disliked: 'disliked',
     differs: 'people differ',
-    asWish: 'Add as wish',
+    asWish: 'Add as nice to have',
   },
   requirements: {
     add: 'Add requirement',

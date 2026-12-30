@@ -51,7 +51,7 @@ describe('an answer to the start request, read back', () => {
     expect(reqs.map((r) => [r.priority, r.label])).toEqual([
       ['must', 'Carries at least 2 kg'],
       ['must', 'Price'],
-      ['important', 'Short when packed'],
+      ['wish', 'Short when packed'],
       ['wish', 'Holds a phone too'],
     ])
     expect(reqs[0].condition).toEqual({ propertyName: 'Load capacity (kg)', op: 'gte', value: 2 })
