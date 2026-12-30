@@ -8,8 +8,10 @@ everything you need to work on the code. What only the maintainer does, such as 
 
 1. **Pick an issue.** Start with a
    [good first issue](https://github.com/schlatter/propario/contribute): small, with where to look
-   and when it is done. Comment on one nobody is assigned to, and it is yours. A typo or another
-   small fix may come straight as a pull request.
+   and when it is done. Comment on one nobody is assigned to, and it is yours. Say in a sentence
+   how you would do it, and start. If something in the issue is wrong, say that too; wait for an
+   answer only if it needs a decision or a [security file](#how-we-work). A typo or another small
+   fix may come straight as a pull request.
 2. **Fork and [set up](#set-up),** and make a branch from the newest `main`.
 3. **Change it, and run `npm run verify`.** Try it yourself: did it do what the issue asks? Leave
    the [security files](#how-we-work) out; a check refuses them.

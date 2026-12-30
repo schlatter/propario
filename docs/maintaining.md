@@ -26,6 +26,21 @@ request from outside, move it to _In review_ when you start to look at it, and a
 nobody is assigned yet. GitHub allows that only for somebody who opened the issue or commented on
 it, so ask for a short comment there. With `Part of #12`, move the issue by hand after the merge.
 
+### Good first issues
+
+The label is your decision. Before you set it, read the issue and search the code. Do not build it
+first: whoever takes it finds the way. All five must hold:
+
+- **Still true:** what it describes is still so on `main`.
+- **Decided:** no open question about how it should look or behave.
+- **Open to others:** it needs no [security file](../CONTRIBUTING.md#how-we-work), tests included.
+- **Small:** one problem, three hours at most.
+- **Checkable:** _Done when_ names results they can see or test themselves, and where.
+
+Search for every text, function and file it names: do they still exist, and what else uses them? A
+solution is optional and says _Idea, not tested_. When somebody says what does not fit, check it
+against the code, then decide whether to correct the issue. An agent only proposes the text.
+
 ## Pull requests from outside
 
 1. **Read the whole diff,** up to the last commit, before approving a run, running any of it on your
@@ -51,6 +66,8 @@ it, so ask for a short comment there. With `Part of #12`, move the issue by hand
 - A change users will notice gets a line under _Unreleased_ in [CHANGELOG.md](../CHANGELOG.md), as
   under _What's changed_ in "Its notes" below. Its author and number can wait for the release. What
   the highlight or the box will need follows after `<br>`.
+- When you rename or remove something people see, search the open issues for the old words
+  (`gh issue list --search '"<old words>"'`). Correct your own, comment on those of others.
 - When AI helped, the check insists on `Independent review`, as nobody else reads your changes.
 - A change to a file in [.github/CODEOWNERS](../.github/CODEOWNERS) gets a separate security review,
   and the pull request names its result. Dependabot's updates do not need one.
