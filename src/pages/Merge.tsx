@@ -294,12 +294,12 @@ export function MergePage() {
       const added = await mergeProducts(data.project.id, fields, adds, updates, takenReqs, leaveOut)
       // Each new product's page is read once, as for a pasted link: picture and the values still
       // empty come from the shop; what the table said stays. One after the other, in the background.
-      // The demo reads no shop pages, so it does not say so either.
-      const withPage = isDemo() ? [] : added.filter((p) => p.url)
+      // The demo reads no page, only what the address itself says, and so announces none.
+      const withPage = added.filter((p) => p.url)
       void (async () => {
         for (const p of withPage) await loadProductImage(p).catch(() => undefined)
       })()
-      toast(`${m.merge.done(adds.length, updates.length, takenReqs.length)}${withPage.length ? ` ${m.merge.reading}` : ''}`)
+      toast(`${m.merge.done(adds.length, updates.length, takenReqs.length)}${withPage.length && !isDemo() ? ` ${m.merge.reading}` : ''}`)
       // Back to the table as it was left, with its filters; a direct visit goes to the comparison.
       if (location.key !== 'default') navigate(-1)
       else navigate(back)

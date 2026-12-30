@@ -71,13 +71,17 @@ test('the website runs from plain files and never asks a server', async ({ page 
 
   // A table's links are kept, but no shop page is read here, and none is announced.
   await page.goto(`${page.url()}/merge`)
-  await page.getByRole('textbox', { name: 'Table' }).fill('| Link | Model | Price |\n|---|---|---|\n| https://shop.example/edda | Edda | 199 |')
+  await page
+    .getByRole('textbox', { name: 'Table' })
+    .fill('| Link | Model | Price |\n|---|---|---|\n| https://shop.example/edda-oak-b160-t40-h80-cm | Edda | 199 |')
   await page.getByRole('button', { name: 'Read table' }).click()
   await expect(page.locator('.merge-item', { hasText: 'Edda' })).toContainText('shop.example')
   await expect(page.getByText('reads from these sites')).toHaveCount(0)
   await page.getByRole('button', { name: /^Add 1 product/ }).click()
   await expect(page.getByText('1 added')).toBeVisible()
   await expect(page.getByText('come from the shop pages')).toHaveCount(0)
+  // What the address itself says still comes along.
+  await expect(page.locator('table.grid tbody tr', { hasText: 'Edda' })).toContainText('160')
 
   expect(outside).toEqual([])
   expect(csp).toEqual([])
