@@ -129,7 +129,7 @@ from people's data (`src/domain/`, `src/shared/`, `src/import/`, exports) or tha
 syncs (`src/db/`, `src/sync.ts`, `src/images.ts`, `src/service-worker.js`) to the `logic-reviewer`,
 one that touches a file in `.github/CODEOWNERS` or what the security reviewer covers to the `security-reviewer` (its result goes into the pull request as `Security review: <verdict, what was found>`, and only a review that took place; when only the version changes, `Security review: not needed, version only`): **before** it is
 called done, in parallel, with the intent and the rules stated (thresholds, what must never
-happen). Whatever the demo cannot show is not looked at: give the demo the data first. A reviewer's finding left unfixed is named to the person with the reason, also when it concerns existing text. A text longer than one short sentence goes behind ⓘ (`docs/brand.md`); look where it is shown, as the length test lets every `…Hint` key pass. For
+happen). Whatever the demo cannot show is not looked at: give the demo the data first. A reviewer's finding left unfixed is named to the person with the reason, also when it concerns existing text. For texts, follow "Text on screen" in `docs/brand.md`; look where a text is shown, as the length test lets every `…Hint` key pass. For
 container changes: `docker build .`. A change users notice gets a line under _Unreleased_ in
 `CHANGELOG.md`; a pull request from outside leaves it out, and the maintainer adds it afterwards, at the latest in the release. A release follows a feature, not the calendar: when something users notice is
 complete and verified – tried in a browser, outside services called for real at least once – it

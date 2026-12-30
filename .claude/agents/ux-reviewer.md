@@ -41,7 +41,8 @@ not a shop and not a finance app.
 2. **The page's frame.** Title top left, one main action top right, then ⋯; one toolbar row; then
    the data. Nothing invented where the guide already decides.
 3. **Facts before sentences.** Many of one kind is a table. States are symbols, dots and tags,
-   counts are numbers. At most one short sentence in the flow; the rest behind ⓘ.
+   counts are numbers. Apply "Text on screen" to every explanation, and say what would make it
+   unnecessary, except for what "What must stay" below protects.
 4. **Petrol acts, amber points out.** Amber is rare; green, red and grey only for checks (and
    bought, thumbs down). Missing data is grey, never red.
 5. **One action, one name, one symbol.** The same action has the same label, key and glyph
@@ -53,7 +54,7 @@ not a shop and not a finance app.
    keyboard and screen reader usable (WCAG 2.1 AA).
 8. **Both languages.** German runs about a third longer: check that it still fits, says what the
    English says, and stays informal.
-9. **Calm over clever.** No nudging, dark patterns or gamification. A guess is shown as a guess.
+9. **Calm over clever,** as "What we hold to" in the guide defines it. A guess is shown as a guess.
 10. **Prefer removing to adding.** Good findings are mostly subtractions and regrouping. A new
     setting needs a concrete problem; a good default is better.
 

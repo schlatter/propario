@@ -19,13 +19,19 @@ it concerns. Self-hosted, private, fast and accessible – and with as little ef
 
 1. **Real problems first.** A feature exists because someone deciding a purchase needs it, not
    because it is possible. Fewer, better things.
-2. **Calm over clever.** The interface shows facts and lets people judge. No dark patterns, no
-   nudging, no gamification, no affiliate links.
-3. **Private by default.** Data stays on the instance, encrypted at rest, shared only on purpose.
+2. **Intuition before explanation.** Before adding help, simplify the task: remove unnecessary
+   choices, use familiar controls, keep clear labels, put actions where people expect them. Explain
+   only what remains. Before someone acts, always say what is shared, what leaves the instance and
+   what cannot be undone. Show what a guess rests on.
+3. **Calm over clever.** The interface shows facts and lets people judge. Calm before complete: most
+   people find many details at once too much, so show what is needed now, and the rest on request.
+   No dark patterns, no nudging, no affiliate links. Playful comparing is welcome, but never reward
+   continued use, create urgency or steer a purchase.
+4. **Private by default.** Data stays on the instance, encrypted at rest, shared only on purpose.
    No third-party scripts, fonts or tracking ([SECURITY.md](../SECURITY.md)).
-4. **Quality you can check.** Every change is tested; accessibility (WCAG 2.1 AA) is tested
+5. **Quality you can check.** Every change is tested; accessibility (WCAG 2.1 AA) is tested
    automatically; nothing is "done" before `npm run verify` passes.
-5. **Simple to run and to read** (KISS). One small server, one database, no services around it.
+6. **Simple to run and to read** (KISS). One small server, one database, no services around it.
 
 ## Brand
 
@@ -143,11 +149,13 @@ People scan, they do not read. The interface shows facts; the help explains them
   a date is a column; a count is a number. Never a sentence that a column could hold.
 - **At most one short sentence in the flow** (120 characters, in every language), and only when
   the page cannot be understood without it. An empty state says what to do in one sentence.
-- **Calm before complete.** Most people find many details at once too much. Show what is needed now;
-  what is needed rarely comes on request.
-- **Everything longer goes behind ⓘ** ([`src/ui/InfoTip.tsx`](../src/ui/InfoTip.tsx)) next to the
+- **First make the explanation unnecessary** ("Intuition before explanation" above). Only what is
+  still needed and longer goes behind ⓘ ([`src/ui/InfoTip.tsx`](../src/ui/InfoTip.tsx)) next to the
   title or the field, or into the `title` of the action it explains. Its key ends in `Hint`
   (or `info`). The full story belongs in `docs/user-guide.md`, not on the screen.
+- **Said in sight, where someone acts:** what is shared, what leaves the instance and what cannot be
+  undone. ⓘ may add details, but nobody has to open it to know. Nothing essential stands only in a
+  `title`: a phone does not show it.
 - `tests/text-length.test.ts` holds every text to this: a longer one fails unless its key ends
   in `Hint`/`info`/`Prompt`. Texts that were longer before the rule are listed there to be
   shortened; the list only shrinks.
@@ -188,8 +196,8 @@ People scan, they do not read. The interface shows facts; the help explains them
 - **A button with only a symbol still has a name:** `aria-label` and `title` with the same words
   the wide screen shows (`hide-narrow` hides only the visible text). The accessible name contains
   the visible text, so voice control finds it.
-- **On a phone, buttons in a bar show their symbol only;** on a wide screen the main action shows
-  its words too. Menu entries always have symbol and words.
+- **On a phone, a button in a bar hides its words only where the symbol is clear on its own;** on a
+  wide screen the main action shows its words too. Menu entries always have symbol and words.
 
 **Menus, bars and dialogs**
 
@@ -234,6 +242,7 @@ People scan, they do not read. The interface shows facts; the help explains them
 ## Checklist for a change people see
 
 - [ ] Solves a real problem; nothing added that is not needed.
+- [ ] Works without opening ⓘ: what needed explaining was made simpler first.
 - [ ] Uses tokens; petrol acts, amber points out; check colours only for checks.
 - [ ] Follows the patterns: the page's frame, one main action in sight, the rest in ⋯, symbols
       keep their meaning.
