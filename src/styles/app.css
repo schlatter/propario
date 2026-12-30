@@ -4670,7 +4670,8 @@ dialog.gallery::backdrop {
 }
 .merge-item .check {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  align-content: center;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -4685,12 +4686,29 @@ dialog.gallery::backdrop {
 .merge-changes li {
   overflow-wrap: anywhere;
 }
-/* What a table decides about a new product: a mark, then what comes with it. */
-.merge-decided li {
+/* All about a new product in one line; on a phone it goes on below the name. */
+.merge-line,
+.merge-decided {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.merge-line {
+  flex: 1;
+  column-gap: 16px;
+}
+/* Its box ends on the baseline of the name: down to the middle of the letters. */
+.merge-item .check > input {
+  position: relative;
+  top: 3px;
+}
+/* In sight where one saves, also below a long list. */
+.merge-reads {
+  flex-basis: 100%;
+  margin: 0;
 }
 /* A field a requirement brings: in line with the description above it. */
 .merge-changes.check input {

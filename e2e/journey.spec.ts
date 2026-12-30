@@ -1504,15 +1504,17 @@ test('Ada moves rows and decides by swiping', async () => {
   const edda = page.locator('.merge-item', { hasText: 'Edda' })
   await expect(page.locator('.merge-columns')).toContainText('Selection, Exclusion reason, Purchased → left out, you decide')
   await expect(edda.locator('.pill')).toHaveText(['New'])
-  // Saving reads these addresses, so they are seen before.
-  await expect(page.getByText('After saving, Propario reads these addresses once.')).toBeVisible()
-  await expect(edda).toContainText('shop.example /edda')
-  await expect(edda).toContainText('Image URL: pictures.example /edda.jpg?size=2')
+  // Saving reads from these sites, so they are seen before.
+  await expect(page.getByText('After saving, Propario reads from these sites once.')).toBeVisible()
+  await expect(edda.getByText('shop.example', { exact: true })).toBeVisible()
+  await expect(edda.getByText('Picture: pictures.example', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Other table' }).click()
-  await page.getByRole('textbox', { name: 'Table' }).fill(`${deciding}\n`)
+  await page.getByRole('textbox', { name: 'Table' }).fill(`${deciding}\n| https://shop.example/lund | Lund | 299 | https://shop.example/lund.jpg | | | |`)
   await page.getByRole('button', { name: 'Read table' }).click()
   await expect(edda.locator('.pill')).toHaveText(['New', 'Excluded', 'Bought'])
   await expect(edda).toContainText('too wide')
+  // A picture from the same site names it once.
+  await expect(page.locator('.merge-item', { hasText: 'Lund' })).not.toContainText('Picture')
   await accessible(page, 'decisions of a table')
   await page.goBack()
   await page.getByRole('button', { name: 'Find and ask' }).click()

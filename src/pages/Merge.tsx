@@ -4,7 +4,7 @@
  * and what changes; only what stays ticked is saved. Requirements come after the products, so
  * their checks find the fields the products brought.
  */
-import { hostOf, shortPath, written } from '../domain/values'
+import { hostOf, written } from '../domain/values'
 import { isFavorite, statusOf } from '../domain/verdict'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
@@ -358,7 +358,6 @@ export function MergePage() {
                   )}
                 </ul>
               </section>
-              {adds.some((p) => p.url) && <p className="muted small">{m.merge.willRead}</p>}
               <ul className="merge-items" aria-label={m.merge.items}>
                 {plan.items.map((item, i) =>
                   item.kind === 'same' ? null : (
@@ -366,11 +365,17 @@ export function MergePage() {
                       <label className="check">
                         <input type="checkbox" checked={!skip.has(i)} onChange={() => toggle(skip, i, setSkip)} />
                         <span className={`pill ${item.kind === 'new' ? '' : 'upd'}`}>{item.kind === 'new' ? m.merge.isNew : m.merge.isUpdate}</span>
-                        <b>{productName(item.existing ?? item.incoming, m.product.unnamed)}</b>
-                        {item.kind === 'new' && item.incoming.price !== null && <span className="muted">{fmt.money(item.incoming.price)}</span>}
+                        <span className="merge-line">
+                          <b>{productName(item.existing ?? item.incoming, m.product.unnamed)}</b>
+                          {item.kind === 'new' && (
+                            <>
+                              {item.incoming.price !== null && <span className="muted">{fmt.money(item.incoming.price)}</span>}
+                              <Sites p={item.incoming} />
+                              <Decided p={item.incoming} />
+                            </>
+                          )}
+                        </span>
                       </label>
-                      {item.kind === 'new' && <Addresses p={item.incoming} />}
-                      {item.kind === 'new' && <Decided p={item.incoming} />}
                       {item.kind === 'update' && (
                         <ul className="merge-changes">
                           {item.changes
@@ -390,6 +395,7 @@ export function MergePage() {
             </>
           )}
           <div className="sticky-actions">
+            {adds.some((p) => p.url) && <p className="muted small merge-reads">{m.merge.willRead}</p>}
             <button type="button" className="btn primary" disabled={busy || !(adds.length + updates.length + takenReqs.length)} onClick={apply}>
               {m.merge.apply(adds.length, updates.length, takenReqs.length)}
             </button>
@@ -412,23 +418,21 @@ export function MergePage() {
   )
 }
 
-/** Where a new product's picture and details are read once it is saved: no address is asked unseen. */
-function Addresses({ p }: { p: Product }) {
+/** Where a new product's picture and details are read once it is saved: no site is asked unseen. */
+function Sites({ p }: { p: Product }) {
   const { m } = useI18n()
-  return p.url || p.imageUrl ? (
-    <ul className="merge-changes">
-      {p.url && (
-        <li>
-          <b>{hostOf(p.url)}</b> <span className="muted">{shortPath(p.url)}</span>
-        </li>
+  const shop = hostOf(p.url)
+  const picture = hostOf(p.imageUrl)
+  return (
+    <>
+      {shop && <span className="muted small">{shop}</span>}
+      {picture && picture !== shop && (
+        <span className="muted small">
+          {m.field.image}: {picture}
+        </span>
       )}
-      {p.imageUrl && (
-        <li>
-          <span className="muted">{m.field.imageUrl}:</span> <b>{hostOf(p.imageUrl)}</b> <span className="muted">{shortPath(p.imageUrl)}</span>
-        </li>
-      )}
-    </ul>
-  ) : null
+    </>
+  )
 }
 
 /** What a table decides about a new product, with the marks used elsewhere and what comes with each: nothing is decided unseen. */
@@ -462,15 +466,11 @@ function Decided({ p }: { p: Product }) {
     },
     { key: 'foundBy', text: [p.foundBy && `${m.field.foundBy}: ${p.foundBy}`] },
   ].filter((l) => l.marked || l.text.some(Boolean))
-  return lines.length ? (
-    <ul className="merge-changes merge-decided">
-      {lines.map((l) => (
-        <li key={l.key}>
-          {l.marks} {l.text.filter(Boolean).join(', ')}
-        </li>
-      ))}
-    </ul>
-  ) : null
+  return lines.map((l) => (
+    <span key={l.key} className="merge-decided">
+      {l.marks} {l.text.filter(Boolean).join(', ')}
+    </span>
+  ))
 }
 
 const isField = (properties: PropertyDef[]) => (header: string) => fieldFor(properties, header) !== undefined

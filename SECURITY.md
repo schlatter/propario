@@ -67,8 +67,8 @@ switch turns a protection off, development included.
   names of people – and only to the two fixed provider addresses (api.anthropic.com,
   api.openai.com); nothing typed by people decides where the server connects. Propario
   stores and logs neither requests nor answers; what the provider keeps is up to its terms. An answer's table changes nothing until it passes the
-  preview of _Add from a table_, which shows shop and beginning of the path of
-  each new product's link and picture address; redirects and the page's own pictures go through the guard below. `PROPARIO_AI=off` switches it off for the instance.
+  preview of _Add from a table_, which names the site of
+  each new product's link and picture address (the full text with the addresses is behind _Other table_); redirects and the page's own pictures go through the guard below. `PROPARIO_AI=off` switches it off for the instance.
 
 ### Encryption
 

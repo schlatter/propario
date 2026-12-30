@@ -773,7 +773,7 @@ export const de: Messages = {
     another: 'Andere Tabelle',
     nothing: 'Nichts zu ändern – die Tabelle stimmt mit dem Vergleich überein.',
     reading: 'Bilder und Details kommen von den Shopseiten.',
-    willRead: 'Nach dem Speichern liest Propario diese Adressen einmal.',
+    willRead: 'Nach dem Speichern ruft Propario diese Seiten einmal ab.',
     done: (added, updated, reqs = 0) =>
       `${added} hinzugefügt, ${updated} aktualisiert${reqs ? `, ${reqs} ${reqs === 1 ? 'Anforderung' : 'Anforderungen'}` : ''}.`,
   },
