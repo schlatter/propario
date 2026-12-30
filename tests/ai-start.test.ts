@@ -221,6 +221,19 @@ describe('the check a requirement gets', () => {
       expect(conditionFor('Maximale Tiefe', '', '"max. 800, Kabel 2 m"')).toMatchObject({ value: 800 })
     })
 
+    it('in a workbook, a unit word in a column keeps its columns apart, and a description is no unit', () => {
+      const ruleOf = (label: string, details: string, ...headers: string[]) => {
+        const [products] = textToGrids(`Marke;Modell;Preis;${headers.join(';')}\nNordhaus;Arvika;499;5;600\nLund;Bo;399;8;700`)
+        const [reqs] = textToGrids(`Priorität;Anforderung;Details\nMuss;${label};${details}`)
+        const [b] = buildBundles(analyzeGrids({ Schrank: products, Anforderungen: reqs }, 'Schrank.xlsx', { people: [] }))
+        const c = b.requirements[0].condition
+        return c && [b.properties.find((p) => c.target.kind === 'property' && p.id === c.target.propertyId)?.name, c.value]
+      }
+      expect(ruleOf('Akku mindestens 500 Watt', '', 'Akku Stunden', 'Akku Watt')).toEqual(['Akku Watt', 500])
+      expect(ruleOf('Breite max. 800', 'wegen der Nische', 'Höhe (mm)', 'Breite (mm)')).toEqual(['Breite', 800])
+      expect(ruleOf('Breite max. 80 Zentimeter', '', 'Höhe (mm)', 'Breite (mm)')).toEqual(['Breite', 800])
+    })
+
     it('in a workbook by the unit its column has when it is saved, and the preview says what will not hold', () => {
       const [products] = textToGrids('Marke;Modell;Preis;Tiefe (mm);Leistung (W)\nNordhaus;Arvika;499;32;500\nLund;Bo;399;58;700')
       const [reqs] = textToGrids('Priorität;Anforderung;Regel\nMuss;Tiefe max. 65 cm;\nMuss;Stark;Leistung >= 500 Watt\nMuss;Schwer;Tiefe >= 5 kg')
@@ -252,12 +265,19 @@ describe('the check a requirement gets', () => {
     it('with the unit of its own number, never of a later one', () => {
       expect(typed('Tiefe max. 800 (0,8 m)')).toMatchObject({ value: 800 })
       expect(typed('Tiefe max. 60 (0,6 m)', [cm])).toMatchObject({ value: 60 })
-      expect(typed('Tiefe max. 60 cm!')).toMatchObject({ value: 600 })
+      expect(typed('Tiefe max. 800 – 0,8 m')).toMatchObject({ value: 800 })
+      expect(typed('Tiefe max. 40–60 cm')).toMatchObject({ value: 400 })
+      for (const end of ['!', '*', '/600 mm']) expect(typed(`Tiefe max. 60 cm${end}`)).toMatchObject({ value: 600 })
       expect(typed('Tiefe max. 1 200 mm', [cm])).toMatchObject({ value: 120 })
       expect(typed('Tiefe max. 35 Zentimeter')).toMatchObject({ target: { id: mm.id }, value: 350 })
       expect(typed('Tiefe max. 35 Zentimeter', [])).toMatchObject({ target: { kind: 'newField', name: 'Tiefe', unit: 'cm' }, value: 35 })
       expect(typed('Mindestens 5 Stunden', [])).toMatchObject({ target: { kind: 'newField', name: 'Stunden' }, value: 5 })
       expect(typed('Tiefe max. 14 inches')).toBeNull()
+      for (const name of ['Kosten pro Stunde', 'Akku Stunden']) {
+        const field = makeProperty('c', { name, type: 'number' })
+        expect(typed(`${name} max. 5`, [field])).toMatchObject({ target: { id: field.id }, value: 5 })
+        expect(typed('Akku mindestens 5 Stunden', [field])?.target.kind).toBe(name === 'Akku Stunden' ? 'field' : 'newField')
+      }
     })
 
     it('on a field without a unit only when no other fits, and a new field keeps the unit', () => {

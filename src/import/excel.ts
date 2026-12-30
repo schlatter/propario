@@ -23,7 +23,21 @@ import {
 } from '../domain/values'
 import { inUnit } from '../domain/page-import'
 import { normalizeGtin } from '../shared/product-facts.ts'
-import { bracketUnit, fieldUnit, isBrandName, GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory, wordAfterNumber } from './normalize'
+import {
+  askedTokens,
+  bracketUnit,
+  fieldUnit,
+  isBrandName,
+  GTE,
+  isUnit,
+  limitText,
+  LTE,
+  nameTokens,
+  norm,
+  splitUnit,
+  suggestCategory,
+  wordAfterNumber,
+} from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
 
 // ---------- grid ----------
@@ -772,14 +786,17 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
     return price === null ? null : { propertyName: null, op, value: price }
   }
 
-  const candidates = columns
-    .filter((c) => c.target === 'property' && c.propertyType === 'number')
-    .map((c) => ({ c, pt: nameTokens(c.propertyName) }))
-    .filter(({ pt }) => tokens.every((t) => pt.includes(t)))
-    .sort((a, b) => a.pt.length - b.pt.length)
+  const matching = (words: string[]) =>
+    columns
+      .filter((c) => c.target === 'property' && c.propertyType === 'number')
+      .map((c) => ({ c, pt: nameTokens(c.propertyName) }))
+      .filter(({ pt }) => words.every((t) => pt.includes(t)))
+      .sort((a, b) => a.pt.length - b.pt.length)
+  const whole = matching(tokens)
+  const candidates = whole.length ? whole : matching(askedTokens(req.label))
   if (!candidates.length) return null
   // Converted when it is saved (resolveCondition): until then the column's unit can still be corrected.
-  const unit = wordAfterNumber(text)
+  const unit = wordAfterNumber(limitText(req.label, req.description))
   return { propertyName: candidates[0].c.propertyName, op, value, ...(unit ? { unit } : {}) }
 }
 

@@ -89,22 +89,35 @@ export function bracketUnit(name: string): { name: string; unit: string } {
 /** A field's unit, also where only its name holds it ("Tiefe (mm)"). */
 export const fieldUnit = (p: { name: string; unit: string }) => p.unit || bracketUnit(p.name).unit
 
-const WORD_AFTER = new RegExp(String.raw`(?:${AMOUNT.source})(?:\s*[-–]\s*(?:${AMOUNT.source}))?\s*(?:[-–](?=\p{L}))?([^\s\d.,;:()–-][^\s.,;:()–-]*)?`, 'u')
+const WORD_AFTER = new RegExp(String.raw`(${AMOUNT.source})(?:\s*[-–]\s*(${AMOUNT.source}))?\s*(?:[-–](?=\p{L}))?([^\s\d.,;:()–-][^\s.,;:()–-]*)?`, 'u')
 /**
  * The word right after a text's first number, mostly its unit: "max. 35 cm deep", "40–60 cm" and
  * "1 279 cm" → "cm". Empty when none follows; a unit further on belongs to something else.
  */
-export const wordAfterNumber = (s: string) => (s.slice(0, 1000).match(WORD_AFTER)?.[1] ?? '').replace(/[!?/]+$/, '')
+export function wordAfterNumber(s: string): string {
+  const [, first, second, word = ''] = s.slice(0, 1000).match(WORD_AFTER) ?? []
+  // "800 – 0,8 m" is no range: the metres are not those of the 800.
+  if (second && !((parseNumber(second) ?? 0) > (parseNumber(first) ?? 0))) return ''
+  // "60 cm/600 mm", "60 cm*": the unit alone.
+  return word.replace(/[!?/*]+$/, '').replace(/[/*]\d[\d.,]*$/, '')
+}
+/** The text a requirement's limit stands in: its words, or else its details. */
+export const limitText = (label: string, description: string) => (/\d/.test(label) ? label : description)
 
 /** Tokens of a name without units, for fuzzy matching of requirement labels to properties. */
 export function nameTokens(s: string): string[] {
   const { name } = splitUnit(s)
-  const tokens = norm(name)
+  return norm(name)
     .split(' ')
     .filter((t) => t && !STOP.has(t) && !isUnit(t) && !/^\d+$/.test(t))
-  // "Tiefe max. 35 Zentimeter" is about Tiefe; "mindestens 5 Stunden" says nothing else.
-  const named = tokens.filter((t) => !isUnitWord(t))
-  return named.length ? named : tokens
+}
+
+/** The same without the unit written out behind the number: "Tiefe max. 35 Zentimeter" asks about Tiefe, "mindestens 5 Stunden" about Stunden. */
+export function askedTokens(label: string): string[] {
+  const word = wordAfterNumber(label)
+  const at = isUnitWord(word) ? label.indexOf(word, label.search(/\d/)) : -1
+  const rest = at < 0 ? [] : nameTokens(label.slice(0, at) + label.slice(at + word.length))
+  return rest.length ? rest : nameTokens(label)
 }
 
 const STOP = new Set([
@@ -186,14 +199,14 @@ export function fieldFromRequirement(
   description = '',
   decimal: Decimal = '.',
 ): { name: string; unit: string; op?: 'lte' | 'gte'; value?: number } {
-  const tokens = nameTokens(label)
+  const tokens = askedTokens(label)
   const name = tokens.length ? tokens.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join(' ') : label.trim()
   // The number stands at the beginning; matching a very long text could take seconds.
   const text = `${label} ${description}`.slice(0, 1000)
   const op = LTE.test(label) || (!GTE.test(label) && LTE.test(description)) ? 'lte' : GTE.test(text) ? 'gte' : undefined
   const m = text.match(LIMIT)
   const value = m ? (parseNumber(m[1], decimal) ?? undefined) : undefined
-  const word = wordAfterNumber(text)
+  const word = wordAfterNumber(limitText(label, description))
   return {
     name,
     unit: (m?.[2] ?? (isUnitWord(word) ? unitWord(word) : '')).toLowerCase(),

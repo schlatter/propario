@@ -7,7 +7,7 @@
 import type { Decimal } from './values.ts'
 import type { ConditionOp, Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { DraftCondition } from '../import/excel'
-import { bracketUnit, fieldFromRequirement, fieldUnit, isBrandName, isUnit, norm, splitUnit, unitWord, wordAfterNumber } from '../import/normalize'
+import { bracketUnit, fieldFromRequirement, fieldUnit, isBrandName, isUnit, nameTokens, norm, splitUnit, unitWord, wordAfterNumber } from '../import/normalize'
 import { inUnit } from './page-import'
 
 export interface StartSteps {
@@ -128,7 +128,10 @@ export function planRule(label: string, condition: DraftCondition | null, proper
   const rule = ruleFromText(label, unit, decimal)
   if (!rule) return null
   if (PRICE.test(norm(rule.name))) return { target: { kind: 'price' }, op: rule.op, value: rule.value }
-  const fields = properties.filter((p) => p.type === 'number' && nameOnly(p.name) === norm(rule.name))
+  // All its words first: the field may be called "Akku Stunden".
+  const called = (name: string) => properties.filter((p) => p.type === 'number' && nameOnly(p.name) === name)
+  const whole = called(nameTokens(label).join(' '))
+  const fields = whole.length ? whole : called(norm(rule.name))
   if (fields.length) return limitFor(fields, rule.op, rule.value, wordAfterNumber(label) || rule.unit)
   return { target: { kind: 'newField', name: rule.name, unit: rule.unit }, op: rule.op, value: rule.value }
 }
