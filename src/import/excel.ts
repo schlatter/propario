@@ -53,7 +53,7 @@ export interface Cell {
 
 export type Grid = (Cell | null)[][]
 
-function cellText(c: Cell | null | undefined): string {
+export function cellText(c: Cell | null | undefined): string {
   return c ? c.w.trim() : ''
 }
 

@@ -7,7 +7,7 @@ import { productTable } from '../src/domain/ai-export'
 import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
 import { analyzeGrids, buildBundles } from '../src/import/excel'
-import { planMerge } from '../src/import/merge'
+import { onlyForNew, planMerge } from '../src/import/merge'
 import { textToGrids } from '../src/import/table-text'
 import { testServer } from './helpers/server'
 
@@ -118,6 +118,91 @@ describe('merging a table into a comparison', () => {
 
   it('says so when there is no product table', () => {
     expect(planOf('Arvika ist am besten, weil es am günstigsten ist.')).toBeNull()
+  })
+})
+
+describe('columns that decide about a product', () => {
+  const table = (head: string, row: string) => textToGrids(`| ${head} |\n${'|---'.repeat(head.split('|').length)}|\n| ${row} |`)
+  const en = table(
+    'Model | Price | Selection | Reason for exclusion | Rank | Purchased | Purchase price | Found by',
+    'Dora | 299 | excluded | too wide | 2 | 2026-05-01 | 250 | Ada',
+  )
+  const de = table(
+    'Modell | Preis | Auswahl | Ausschlussgrund | Rang | Gekauft | Kaufpreis | Gefunden von',
+    'Dora | 299 | ausgeschlossen | zu breit | 2 | ja | 250 | Ada',
+  )
+
+  it('count in the person’s own table', () => {
+    for (const grids of [en, de])
+      expect(planMerge(grids, [], [])!.items[0].incoming).toMatchObject({
+        candidate: 'excluded',
+        favoriteRank: 2,
+        purchase: { status: 'purchased', price: 250 },
+        foundBy: 'Ada',
+      })
+  })
+
+  it('change nothing in an AI’s answer, neither on a new product nor on one that is there, and are named', () => {
+    const blank = makeProduct('')
+    for (const grids of [en, de]) {
+      const plan = planMerge(grids, [], [], true)!
+      const { candidate, favorite, favoriteRank, exclusionReason, purchase, foundBy, extra, price } = plan.items[0].incoming
+      expect({ candidate, favorite, favoriteRank, exclusionReason, purchase, foundBy, extra }).toEqual({
+        candidate: blank.candidate,
+        favorite: blank.favorite,
+        favoriteRank: blank.favoriteRank,
+        exclusionReason: blank.exclusionReason,
+        purchase: blank.purchase,
+        foundBy: blank.foundBy,
+        extra: blank.extra,
+      })
+      expect(price).toBe(299)
+      expect(plan.columns.map((c) => c.kind)).toEqual(['builtin', 'builtin', ...Array(6).fill('decision')])
+      const there = makeProduct('c', { model: 'Dora', price: 299 })
+      expect(planMerge(grids, [there], [], true)!.items[0].kind).toBe('same')
+    }
+    for (const word of ['favourite', 'top', 'yes', 'checked'])
+      expect(planMerge(table('Model | Price | Shortlist', `Dora | 299 | ${word}`), [], [], true)!.items[0].incoming).toMatchObject({ candidate: 'open' })
+  })
+
+  it('leave nothing of an AI’s answer behind: no second column as a field, no link, and the product stays', () => {
+    const two = planMerge(
+      table('Model | Price | Selection | Shortlist | Purchased | Purchase date', 'Dora | 299 | excluded | yes | yes | 2026-05-01'),
+      [],
+      [],
+      true,
+    )!
+    expect(two.newFields).toEqual([])
+    expect(two.columns.filter((c) => c.kind === 'decision')).toHaveLength(4)
+    const linked = planMerge(table('Model | Price | Selection', 'Dora | 299 | [excluded](https://shop.example/x)'), [], [], true)!
+    expect(linked.items[0].incoming.links).toEqual([])
+    expect(planMerge(table('Link | Rank', 'https://shop.example/dora | 1'), [], [], true)!.items).toHaveLength(1)
+    // A row with nothing but decisions is no product.
+    const empty = textToGrids('| Model | Price | Rank | Selection |\n|---|---|---|---|\n| Dora | 299 | 1 | |\n| | | 2 | excluded |')
+    expect(planMerge(empty, [], [], true)!.items).toHaveLength(1)
+  })
+
+  it('are the only thing left out: a person’s own table keeps its rows and links', () => {
+    const nr = makeProperty('c', { name: 'Nr', type: 'number' })
+    const rows = textToGrids('| Nr | Model | Link |\n|---|---|---|\n| 7 | Dora | https://shop.example/d |\n| 8 | | https://shop.example/e |')
+    expect(planMerge(rows, [], [nr])!.items).toHaveLength(2)
+    const total = makeProperty('c', { name: 'Total', type: 'number', formula: { a: 'price', op: '*', b: 'price', factor: 1 } })
+    const sums = textToGrids('| Model | Price | Total |\n|---|---|---|\n| Dora | 299 | 5 |\n| | 1200 | 45 |')
+    expect(planMerge(sums, [], [total])!.items).toHaveLength(1)
+    const linked = textToGrids('| Nr | Model | Price |\n|---|---|---|\n| [1](https://shop.example/d) | Dora | 299 |')
+    expect(planMerge(linked, [], [])!.items[0].incoming.links).toEqual(['https://shop.example/d'])
+    expect(buildBundles(analyzeGrids({ Liste: linked[0] }, 'Liste.xlsx', { people: [] }))[0].products[0].links).toEqual(['https://shop.example/d'])
+  })
+
+  it('say when only a new product takes them over', () => {
+    expect(['purchaseDate', 'purchasePrice', 'foundBy'].every(onlyForNew)).toBe(true)
+    expect(['candidate', 'favoriteRank', 'exclusionReason', 'price', 'model'].some(onlyForNew)).toBe(false)
+  })
+
+  it('are read as what they are when the comparison has a field of that name', () => {
+    const rank = makeProperty('c', { name: 'Rank', type: 'number' })
+    const plan = planMerge(en, [], [rank], true)!
+    expect(plan.items[0].incoming.values).toEqual({ [rank.id]: 2 })
   })
 })
 

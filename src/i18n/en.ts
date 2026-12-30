@@ -754,6 +754,8 @@ export const en = {
     summary: (added: number, updated: number, same: number) => `${added} new, ${updated} with changes, ${same} unchanged.`,
     columns: 'Columns',
     unused: 'not used',
+    yours: 'left out, you decide',
+    onlyNew: 'new products only',
     createField: (name: string) => `new field “${name}”`,
     items: 'Products',
     isNew: 'New',

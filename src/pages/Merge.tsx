@@ -5,7 +5,7 @@
  * their checks find the fields the products brought.
  */
 import { hostOf, written } from '../domain/values'
-import { statusOf } from '../domain/verdict'
+import { isFavorite, statusOf } from '../domain/verdict'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -20,7 +20,7 @@ import { fieldFor } from '../domain/page-import'
 import { opText } from '../domain/requirements'
 import { fieldKey, planRules } from '../domain/start'
 import type { DraftRequirement, Grid } from '../import/excel'
-import { planMerge, planRequirements, type MergeChange, type MergePlan } from '../import/merge'
+import { onlyForNew, planMerge, planRequirements, type MergeChange, type MergePlan } from '../import/merge'
 import { readTableFile, TABLE_FILES } from '../import/read-file'
 import { textToGrids } from '../import/table-text'
 import { productTargetFor, reqTargetFor, type FieldTarget } from '../import/synonyms'
@@ -77,8 +77,8 @@ export function MergePage() {
   const back = `/p/${data.project.id}`
 
   /** `changed`: only this kind comes from another table; the ticks of the other stay. */
-  const show = (grids: Grid[], changed?: 'products' | 'requirements') => {
-    const next = planMerge(grids, data.products, data.properties)
+  const show = (grids: Grid[], changed?: 'products' | 'requirements', answer = false) => {
+    const next = planMerge(grids, data.products, data.properties, answer)
     const found = planRequirements(grids, data.requirements)
     if (changed !== 'requirements') {
       setSkip(new Set())
@@ -95,6 +95,7 @@ export function MergePage() {
     show(
       [t.requirements[t.requirement], t.products[t.product]].filter((g) => g !== undefined),
       changed,
+      true,
     )
   }
   const readText = () => {
@@ -147,6 +148,7 @@ export function MergePage() {
     .filter((u) => Object.keys(u.patch).length)
   const used = new Set([...adds.flatMap((p) => Object.keys(p.values)), ...updates.flatMap((u) => Object.keys(u.patch.values ?? {}))])
   const fields = (plan?.newFields ?? []).filter((f) => !skipFields.has(f.key) && used.has(f.key))
+  const decided = (plan?.columns ?? []).filter((c) => c.kind === 'decision').map((c) => c.header)
   const count = (kind: 'new' | 'update' | 'same') => plan?.items.filter((x) => x.kind === kind).length ?? 0
   const takenReqs = reqs.filter((_, i) => !skipReqs.has(i))
   // Also when the table chosen brings nothing new, so another can be chosen.
@@ -327,23 +329,33 @@ export function MergePage() {
               <section className="panel stack" aria-labelledby="merge-columns">
                 <h2 id="merge-columns">{m.merge.columns}</h2>
                 <ul className="merge-columns">
-                  {plan.columns.map((c, i) => (
-                    <li key={i}>
-                      <b>{c.header}</b> →{' '}
-                      {c.kind === 'builtin' ? (
-                        m.importer.target_[c.target as Exclude<FieldTarget, 'property'>]
-                      ) : c.kind === 'field' ? (
-                        fieldName(c.target)
-                      ) : c.kind === 'new' ? (
-                        <label className="check">
-                          <input type="checkbox" checked={!skipFields.has(c.target)} onChange={() => toggle(skipFields, c.target, setSkipFields)} />{' '}
-                          {m.merge.createField(fieldName(c.target))}
-                        </label>
-                      ) : (
-                        <span className="muted">{m.merge.unused}</span>
-                      )}
+                  {plan.columns.map((c, i) =>
+                    c.kind === 'decision' ? null : (
+                      <li key={i}>
+                        <b>{c.header}</b> →{' '}
+                        {c.kind === 'builtin' ? (
+                          <>
+                            {m.importer.target_[c.target as Exclude<FieldTarget, 'property'>]}
+                            {onlyForNew(c.target) && plan.items.some((item) => item.existing) && <span className="muted"> ({m.merge.onlyNew})</span>}
+                          </>
+                        ) : c.kind === 'field' ? (
+                          fieldName(c.target)
+                        ) : c.kind === 'new' ? (
+                          <label className="check">
+                            <input type="checkbox" checked={!skipFields.has(c.target)} onChange={() => toggle(skipFields, c.target, setSkipFields)} />{' '}
+                            {m.merge.createField(fieldName(c.target))}
+                          </label>
+                        ) : (
+                          <span className="muted">{m.merge.unused}</span>
+                        )}
+                      </li>
+                    ),
+                  )}
+                  {decided.length > 0 && (
+                    <li>
+                      <b>{decided.join(', ')}</b> → <span className="muted">{m.merge.yours}</span>
                     </li>
-                  ))}
+                  )}
                 </ul>
               </section>
               <ul className="merge-items" aria-label={m.merge.items}>
@@ -352,10 +364,11 @@ export function MergePage() {
                     <li key={i} className={`merge-item ${item.kind}`}>
                       <label className="check">
                         <input type="checkbox" checked={!skip.has(i)} onChange={() => toggle(skip, i, setSkip)} />
-                        <span className={`pill ${item.kind === 'new' ? 'pass' : 'upd'}`}>{item.kind === 'new' ? m.merge.isNew : m.merge.isUpdate}</span>
+                        <span className={`pill ${item.kind === 'new' ? '' : 'upd'}`}>{item.kind === 'new' ? m.merge.isNew : m.merge.isUpdate}</span>
                         <b>{productName(item.existing ?? item.incoming, m.product.unnamed)}</b>
                         {item.kind === 'new' && item.incoming.price !== null && <span className="muted">{fmt.money(item.incoming.price)}</span>}
                       </label>
+                      {item.kind === 'new' && <Decided p={item.incoming} />}
                       {item.kind === 'update' && (
                         <ul className="merge-changes">
                           {item.changes
@@ -395,6 +408,48 @@ export function MergePage() {
       )}
     </main>
   )
+}
+
+/** What a table decides about a new product, with the marks used elsewhere and what comes with each: nothing is decided unseen. */
+function Decided({ p }: { p: Product }) {
+  const { m, fmt } = useI18n()
+  const status = statusOf(p)
+  const { date, price, note } = p.purchase
+  const lines = [
+    {
+      key: 'selection',
+      marks: (
+        <>
+          {status !== 'open' && <span className={`pill ${status === 'excluded' ? 'excl' : 'checked'}`}>{m.candidate[status]}</span>}
+          {isFavorite(p) && (
+            <span className="pill fav">
+              <Glyph name="star" /> {m.verdict.favorite}
+            </span>
+          )}
+        </>
+      ),
+      marked: status !== 'open' || isFavorite(p),
+      // A reason without an exclusion says what it is.
+      text: [status === 'excluded' || !p.exclusionReason ? p.exclusionReason : `${m.field.exclusionReason}: ${p.exclusionReason}`],
+    },
+    { key: 'rank', text: [p.favoriteRank !== null && `${m.field.favoriteRank}: ${fmt.number(p.favoriteRank)}`] },
+    {
+      key: 'purchase',
+      marks: p.purchase.status !== 'none' && <span className="pill pass">{m.purchase[p.purchase.status]}</span>,
+      marked: p.purchase.status !== 'none',
+      text: [date && fmt.date(date), price !== null && fmt.money(price), note],
+    },
+    { key: 'foundBy', text: [p.foundBy && `${m.field.foundBy}: ${p.foundBy}`] },
+  ].filter((l) => l.marked || l.text.some(Boolean))
+  return lines.length ? (
+    <ul className="merge-changes merge-decided">
+      {lines.map((l) => (
+        <li key={l.key}>
+          {l.marks} {l.text.filter(Boolean).join(', ')}
+        </li>
+      ))}
+    </ul>
+  ) : null
 }
 
 const isField = (properties: PropertyDef[]) => (header: string) => fieldFor(properties, header) !== undefined

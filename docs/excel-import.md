@@ -58,7 +58,10 @@ the price. Checked by hand are a rule the field's type cannot answer, several va
 the requirement's words do the same as a rule.
 
 An AI's answer taken from the chat field (_Take its table_) may hold several tables of a kind: the
-last requirement table and the last product table with links are read, and the preview offers the others.
+last requirement table and the last product table with links are read, and the preview offers the others. Columns that
+decide about a product (selection, reason for exclusion, rank, purchase, who found it) are left out of
+it. In a person's own table they count, and the preview shows them on each new product. A product that is there takes over
+selection (without the star), reason and rank as changes; purchase and who found it stay as they are.
 
 **Columns only the export needs** (such as the verdicts column of _Copy question_, `Verdicts (A, B …)`)
 carry a name no workbook uses by itself, and the import ignores exactly that header

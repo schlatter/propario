@@ -1495,6 +1495,23 @@ test('Ada moves rows and decides by swiping', async () => {
   await page.goBack()
   await page.getByRole('button', { name: 'Find and ask' }).click()
   await panel.getByRole('tab', { name: 'Ask AI' }).click()
+  // An AI proposes, it does not decide: its columns about that are left out, and it says so. The same
+  // table pasted as one's own keeps them, and the preview shows them.
+  const deciding = '| Model | Price | Selection | Exclusion reason | Purchased |\n|---|---|---|---|---|\n| Edda | 199 | excluded | too wide | yes |'
+  await pasteBox.fill(deciding)
+  await panel.getByRole('button', { name: 'Take its table' }).click()
+  const edda = page.locator('.merge-item', { hasText: 'Edda' })
+  await expect(page.locator('.merge-columns')).toContainText('Selection, Exclusion reason, Purchased → left out, you decide')
+  await expect(edda.locator('.pill')).toHaveText(['New'])
+  await page.getByRole('button', { name: 'Other table' }).click()
+  await page.getByRole('textbox', { name: 'Table' }).fill(`${deciding}\n`)
+  await page.getByRole('button', { name: 'Read table' }).click()
+  await expect(edda.locator('.pill')).toHaveText(['New', 'Excluded', 'Bought'])
+  await expect(edda).toContainText('too wide')
+  await accessible(page, 'decisions of a table')
+  await page.goBack()
+  await page.getByRole('button', { name: 'Find and ask' }).click()
+  await panel.getByRole('tab', { name: 'Ask AI' }).click()
   await pasteBox.fill(answer)
   await panel.getByRole('button', { name: 'Take its table' }).click()
   await expect(page.getByRole('status').filter({ hasText: '1 new, 1 with changes' })).toBeVisible()

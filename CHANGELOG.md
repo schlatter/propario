@@ -16,6 +16,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` Requirements an AI proposes without products are checked: _Pressure sensor = yes_ and _Type = sonic_ create their
   fields, as numbers do. From a long chat the last tables are taken, a table that lost its format in copying says so, and
   an unticked field stays out
+- `Fixed` The preview of a table shows when it excludes a new product, stars it or marks it as bought. In your AI's answer
+  such columns are left out: it proposes, you decide
 - `Fixed` The request for your AI no longer states an unwanted budget limit of an older comparison as wanted
 - `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres. A limit or a column of a table whose unit does not fit its field is no longer taken as a number
 

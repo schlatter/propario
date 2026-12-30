@@ -59,6 +59,9 @@ export const FIELD_TARGETS: FieldTarget[] = [
   'ignore',
 ]
 
+/** What people decide, do or say about a product, never what it is: not taken from an AI's answer. */
+export const DECISION_TARGETS: FieldTarget[] = ['candidate', 'favoriteRank', 'exclusionReason', 'purchaseDate', 'purchasePrice', 'foundBy']
+
 /** Targets that hold one value per product; a second column for them becomes a property. */
 export const SINGLE_TARGETS: FieldTarget[] = [
   'brand',

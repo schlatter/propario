@@ -755,6 +755,8 @@ export const de: Messages = {
     summary: (added, updated, same) => `${added} neu, ${updated} mit Änderungen, ${same} unverändert.`,
     columns: 'Spalten',
     unused: 'nicht verwendet',
+    yours: 'ausgelassen, das entscheidest du',
+    onlyNew: 'nur bei neuen Produkten',
     createField: (name) => `neues Feld „${name}“`,
     items: 'Produkte',
     isNew: 'Neu',

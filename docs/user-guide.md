@@ -368,7 +368,8 @@ see every change before it is saved.
   links. Choose ChatGPT or Claude under _Open in_ once, and copying opens it too. Then paste its
   answer into _Its answer_:
   - a **table** → _Take its table_ shows every change before it is saved. A long chat with several
-    tables gives the last ones; choose another above the preview;
+    tables gives the last ones; choose another above the preview. Your AI proposes and you decide: columns that
+    exclude, rank or mark a product as bought are left out;
   - **product links**, when it has no table of products → tick the ones you want and _Add_;
     Propario reads each page itself for picture, price and dimensions, so these come from the
     shop, not from the AI.

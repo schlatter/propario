@@ -18,13 +18,14 @@ import { productName } from '../domain/display'
 import { sameLink, withoutTracking } from '../domain/links'
 import { hostOf } from '../domain/values'
 import { byMeaning, byName, fieldFor, inUnit } from '../domain/page-import'
-import { analyzeSheet, parseRuleText, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
+import { analyzeSheet, cellText, parseRuleText, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
 import { bracketUnit, fieldUnit, norm, splitUnit } from './normalize'
+import { DECISION_TARGETS, productTargetFor } from './synonyms'
 
 export interface MergeColumn {
   header: string
-  /** A product field (`price`, `brand` …), an existing field, a new field, or not used. */
-  kind: 'builtin' | 'field' | 'new' | 'ignore'
+  /** A product field (`price`, `brand` …), an existing field, a new field, not used, or left out because only people decide it. */
+  kind: 'builtin' | 'field' | 'new' | 'ignore' | 'decision'
   /** The product field key, the field's id, or the new field's key. */
   target: string
 }
@@ -83,6 +84,8 @@ const COMPARED = [
   'cons',
   'comments',
 ] as const satisfies (keyof Product)[]
+/** A column that only a new product takes over: purchases and who found it stay as they are on one that is there. */
+export const onlyForNew = (target: string) => !(COMPARED as readonly string[]).includes(target)
 /** Texts that grow: what a table adds is appended, nothing written before is lost. */
 const APPENDED = new Set<keyof Product>(['description', 'comments', 'overall', 'pros', 'cons', 'exclusionReason'])
 
@@ -92,13 +95,17 @@ const isEmpty = (v: unknown) => v === undefined || v === null || v === ''
 const same = (a: unknown, b: unknown) =>
   typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : typeof a === 'string' && typeof b === 'string' ? a.trim() === b.trim() : a === b
 
-/** The first table in `grids` that has products, planned against the comparison; null if none has. */
-export function planMerge(grids: Grid[], products: Product[], properties: PropertyDef[]): MergePlan | null {
+/**
+ * The first table in `grids` that has products, planned against the comparison; null if none has.
+ * `answer`: it is an AI's, which may propose products but not decide about them, so such columns
+ * (`DECISION_TARGETS`) are left out. A field of the comparison with that name is no decision.
+ */
+export function planMerge(grids: Grid[], products: Product[], properties: PropertyDef[], answer = false): MergePlan | null {
   const isField = (header: string) => fieldFor(properties, header) !== undefined
   for (const grid of grids) {
     const draft = analyzeSheet('import', grid, { people: [], isField })
     if (draft.kind !== 'products' || !draft.productRowCount) continue
-    return plan(grid, draft.columns, draft, products, properties)
+    return plan(grid, draft.columns, draft, products, properties, answer)
   }
   return null
 }
@@ -137,7 +144,14 @@ export function planRequirements(grids: Grid[], existing: Pick<Requirement, 'lab
   return []
 }
 
-function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof analyzeSheet>, products: Product[], properties: PropertyDef[]): MergePlan {
+function plan(
+  grid: Grid,
+  mapped: ColumnMapping[],
+  draft: ReturnType<typeof analyzeSheet>,
+  products: Product[],
+  properties: PropertyDef[],
+  answer: boolean,
+): MergePlan {
   const columns: MergeColumn[] = []
   const newFields: NewField[] = []
   const propIds = new Map<number, string>()
@@ -148,6 +162,12 @@ function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof anal
     // A column named exactly like a field of the comparison is that field, even if the name
     // could also mean a product field ("Art", "Bild").
     const exact = byName(properties, col.header)
+    // By its name: a second column of a kind ("Selection", "Shortlist") is mapped as a field.
+    const meant = productTargetFor(col.header) ?? col.target
+    if (answer && !exact && DECISION_TARGETS.includes(meant)) {
+      columns.push({ header: col.header, kind: 'decision', target: meant })
+      continue
+    }
     if (col.target !== 'property' && !exact) {
       const used = col.target !== 'ignore' && col.target !== 'personNote' && col.target !== 'link'
       columns.push({ header: col.header, kind: used ? 'builtin' : 'ignore', target: col.target })
@@ -185,7 +205,12 @@ function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof anal
   const taken = new Set<string>()
   const items: MergeItem[] = []
 
-  for (const r of productRows(grid, draft)) {
+  // Rows are counted with the decisions (a link beside a rank is a product), read without them, their links included.
+  const rows = productRows(grid, draft)
+  draft.columns = draft.columns.filter((_, i) => columns[i].kind !== 'decision')
+  for (const r of rows) {
+    // Nothing but what was left out: no product.
+    if (!draft.columns.some((c) => c.target !== 'ignore' && (cellText(grid[r]?.[c.index]) || grid[r]?.[c.index]?.link))) continue
     const incoming = rowToProduct(grid[r] ?? [], draft, '', propIds)
     for (const [id, u] of units) {
       const v = incoming.values[id]

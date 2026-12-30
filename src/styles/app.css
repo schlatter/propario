@@ -4685,6 +4685,13 @@ dialog.gallery::backdrop {
 .merge-changes li {
   overflow-wrap: anywhere;
 }
+/* What a table decides about a new product: a mark, then what comes with it. */
+.merge-decided li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
 /* A field a requirement brings: in line with the description above it. */
 .merge-changes.check input {
   margin-left: 0;
