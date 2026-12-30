@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { changePurchase, deleteProduct, duplicateProduct, setDecision, updateProduct, updateProject } from '../../db/repo'
+import { changePurchase, deleteProduct, duplicateProduct, setDecision, stepCheck, updateProduct, updateProject } from '../../db/repo'
 import { EXCLUSION_CATEGORIES, STATUSES, type ExclusionCategory, type Product, type PurchaseStatus } from '../../db/types'
 import { displayName } from '../../domain/display'
 import { setNumber } from '../../domain/lego'
@@ -488,17 +488,14 @@ function DrawerContent({
               .map((r) => {
                 const res = evaluate(r, p, data.propMap)
                 const manual = p.checks[r.id]
-                const cycle = () => {
-                  const checks = { ...p.checks }
-                  if (!manual) checks[r.id] = 'pass'
-                  else if (manual === 'pass') checks[r.id] = 'fail'
-                  else delete checks[r.id]
-                  void set({ checks })
-                }
                 const prop = r.condition?.target.kind === 'property' ? data.propMap.get(r.condition.target.propertyId) : null
                 return (
                   <div className="req-check" key={r.id}>
-                    <button onClick={cycle} title={m.check.manualHint} aria-label={`${r.label}: ${m.check[res]}. ${m.check.manualHint}`}>
+                    <button
+                      onClick={() => void stepCheck(p, r.id)}
+                      title={m.check.manualHint}
+                      aria-label={`${r.label}: ${m.check[res]}. ${m.check.manualHint}`}
+                    >
                       <CheckMark result={res} manual={!!manual} />
                     </button>
                     <span className="lbl">

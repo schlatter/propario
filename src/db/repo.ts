@@ -260,6 +260,14 @@ export async function updateProduct(product: Product, fields: Partial<Product>) 
   await commit([productPatch(product, fields)])
 }
 
+/** A requirement's result set by hand, one step on: automatic → met → not met → automatic again. */
+export async function stepCheck(product: Product, reqId: string) {
+  const manual = product.checks[reqId]
+  // Left out, the old result would stay: only null removes an entry (`applyPatch`).
+  const next = !manual ? 'pass' : manual === 'pass' ? 'fail' : null
+  await commit([patch('products', product, { checks: { [reqId]: next } })])
+}
+
 /**
  * List fields (offers, reviews) are stored as a whole. Edits of them run one after another and
  * each starts from the current record, so quick edits of several entries do not undo each other.

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addProperty, addRequirement, deleteRequirement, reorder, updateProduct, updateProject, updateRequirement } from '../../db/repo'
+import { addProperty, addRequirement, deleteRequirement, reorder, stepCheck, updateProject, updateRequirement } from '../../db/repo'
 import { PRIORITIES, type Condition, type ConditionOp, type Priority, type Requirement } from '../../db/types'
 import { productName } from '../../domain/display'
 import { evaluate, needsValue } from '../../domain/requirements'
@@ -521,13 +521,7 @@ function Matrix({ data, onOpen }: { data: ProjectData; onOpen: (id: string) => v
                       <button
                         title={m.check.manualHint}
                         aria-label={`${r.label} / ${productName(p, '')}: ${m.check[res]}`}
-                        onClick={() => {
-                          const checks = { ...p.checks }
-                          if (!manual) checks[r.id] = 'pass'
-                          else if (manual === 'pass') checks[r.id] = 'fail'
-                          else delete checks[r.id]
-                          void updateProduct(p, { checks })
-                        }}
+                        onClick={() => void stepCheck(p, r.id)}
                       >
                         <CheckMark result={res} manual={!!manual} />
                       </button>

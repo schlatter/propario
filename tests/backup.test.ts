@@ -15,6 +15,7 @@ import {
   changeOffers,
   setProductValue,
   startLike,
+  stepCheck,
   updateProduct,
   updateProject,
 } from '../src/db/repo'
@@ -305,6 +306,23 @@ describe('working together', () => {
 
     await ada.refresh()
     expect(await ada.cache.products.get(product.id)).toMatchObject({ price: 450, model: 'Arvika II', values: { [depth.id]: 38 } })
+  })
+
+  it('a result set by hand goes back to automatic, also after a reload, and leaves the others alone', async () => {
+    const { project, product, req } = await seed()
+    const other = await addRequirement(project.id, { label: 'Schön' })
+    const now = async () => (await db.products.get(product.id))!
+    await stepCheck(await now(), other.id)
+    expect((await now()).checks).toEqual({ [req.id]: 'pass', [other.id]: 'pass' })
+    await stepCheck(await now(), req.id)
+    expect((await now()).checks).toEqual({ [req.id]: 'fail', [other.id]: 'pass' })
+    await stepCheck(await now(), req.id)
+    expect((await now()).checks).toEqual({ [other.id]: 'pass' })
+
+    // Another browser reads what the server kept.
+    await db.products.clear()
+    await ada.refresh()
+    expect((await now()).checks).toEqual({ [other.id]: 'pass' })
   })
 
   it('a viewer cannot change anything and the cache stays as the server has it', async () => {

@@ -7,6 +7,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 ## Unreleased
 
 - `Fixed` _What's new_ has space between its entries, so it is clear where each one starts by @schlatter in #278
+- `Fixed` A requirement's result set by hand goes back to automatic with the third click
 
 ## 0.43.0 — 2026-12-30
 
