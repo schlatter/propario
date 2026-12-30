@@ -6,31 +6,59 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
-- `New` **Requirements: only _Must have_ and _Nice to have_**, and every nice-to-have counts the same<br>
-  _Important_, _Wish_ and _Bonus_ were three words for one thing, and their weights hid in the fit. The fit is now
-  the share of the nice-to-haves a product meets, so the **fit of existing comparisons, and the order by it, can
-  change**. The same products are ruled out as before, and nothing stored is changed: _Exclusion_ and _Avoid_ keep
-  their meaning and are marked _must not_ and _better not_, _Info_ is a note
-- `Changed` Starting with your own AI takes one copy and one paste: a name is enough, a budget and a goal help. It proposes
-  at most seven criteria and up to eight products at once, without asking first
-- `Added` The preview of a table with criteria lets you make each one Must have or Nice to have, or leave it out, and sorts
-  the products at once: which meet every must-have, which fail one, and where a value is not known
-- `Changed` The start of a comparison has three steps: the budget stands with the name and the goal
-- `Fixed` With an AI connected in Settings, the start card offers to ask it every time, not only sometimes
-- `Fixed` A field's unit stays in the table for your AI, such as _Weight (g)_
-- `Fixed` _What's new_ has space between its entries, so it is clear where each one starts by @schlatter in #278
-- `Fixed` A requirement's result set by hand goes back to automatic with the third click
-- `Fixed` Requirements an AI proposes without products are checked: _Pressure sensor = yes_ and _Type = sonic_ create their
-  fields, as numbers do. From a long chat the last tables are taken, a table that lost its format in copying says so, and
-  an unticked field stays out
-- `Fixed` The preview of a table shows when it excludes a new product, stars it or marks it as bought. In your AI's answer
-  such columns are left out: it proposes, you decide
-- `Fixed` The preview of a table names the sites Propario reads after saving, for each new product's link and picture
-- `Fixed` The request for your AI no longer states an unwanted budget limit of an older comparison as wanted
-- `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres. A limit or a column of a table whose unit does not fit its field is no longer taken as a number
-- `Fixed` A product you accepted by hand although it is outside the budget stays accepted when the comparison is
-  duplicated or restored from a backup
-- `Fixed` The demo no longer says that pictures come from the shop pages: it reads none
+## 0.44.0 — 2026-12-30
+
+### Highlights
+
+- `New` **Start with your own AI: copy once, paste once, then decide**<br>
+  A name is enough, a budget and a goal help. The AI proposes a few criteria and up to eight products at once. In the
+  preview you make each criterion Must have or Nice to have, or leave it out, and see at once which products fit.
+- `New` **Requirements are only _Must have_ or _Nice to have_**<br>
+  Every nice-to-have counts the same, and the fit is the share of them a product meets. So the **fit of existing
+  comparisons, and the order by it, can change**. The same products are ruled out as before, and nothing stored is
+  changed: _Exclusion_ and _Avoid_ are marked _must not_ and _better not_, _Info_ is a note.
+
+### What's changed
+
+#### Starting with your own AI
+
+- `New` One request, copied once: at most seven criteria and up to eight products, without questions first by @schlatter in #309
+- `New` The start of a comparison has three steps: the budget stands with the name and the goal by @schlatter in #309
+- `Fixed` With an AI connected in Settings, the start card offers to ask it every time by @schlatter in #309
+- `Fixed` Requirements an AI proposes without products are checked too, and create their fields by @schlatter in #304
+- `Fixed` From a long chat the last tables are taken, and a table that lost its format in copying says so by @schlatter in #304
+- `Fixed` An unticked field stays out by @schlatter in #304
+- `Fixed` An AI's answer no longer excludes a product, stars it or marks it as bought: it proposes, you decide by @schlatter in #305
+- `Fixed` The request no longer states an unwanted budget limit of an older comparison as wanted by @schlatter in #304
+- `Fixed` A field's unit stays in the table for your AI, such as _Weight (g)_ by @schlatter in #309
+
+#### Preview of a table
+
+- `New` A level for each criterion, and the products in groups: meets every must-have, not fully known, fails one by @schlatter in #309
+- `New` One line per new product, with its price and shop by @schlatter in #308
+- `Fixed` It shows when your own table excludes a new product, stars it or marks it as bought by @schlatter in #305
+- `Fixed` It names the sites Propario reads after saving, for each new product's link and picture by @schlatter in #306, #308
+- `Fixed` The demo no longer says that pictures come from the shop pages: it reads none by @schlatter in #313
+
+#### Requirements
+
+- `New` Only _Must have_ and _Nice to have_, and every nice-to-have counts the same by @schlatter in #297
+- `Fixed` A result set by hand goes back to automatic with the third click by @schlatter in #295
+- `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres by @schlatter in #296
+- `Fixed` A limit or a column whose unit does not fit its field is no longer taken as a number by @schlatter in #296
+- `Fixed` A product you accepted by hand although it is outside the budget stays accepted when the comparison is duplicated or restored by @schlatter in #310
+
+#### What's new
+
+- `Fixed` Space between the entries, so it is clear where each one starts by @schlatter in #278
+
+<details><summary><b>For contributors</b></summary>
+
+- Design guide: intuition before explanation by @schlatter in #281
+- How a good first issue is chosen: read and search, do not build it first by @schlatter in #280
+- Agents say whether a new issue is a good first issue by @schlatter in #283
+
+</details>
 
 ## 0.43.0 — 2026-12-30
 
