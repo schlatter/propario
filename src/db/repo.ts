@@ -12,6 +12,7 @@ import { commit, pull, rolesOf, setLocalRole } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
+import { isBudget } from '../domain/requirements'
 import { makeLegoFields } from '../domain/lego'
 import { planRules, type RuleDraft } from '../domain/start'
 import { asReference } from '../domain/owned'
@@ -106,7 +107,8 @@ export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {
     }
     const checks: Product['checks'] = {}
     for (const [k, v] of Object.entries(p.checks ?? {})) {
-      const mapped = reqMap.get(k)
+      // The budget is no stored requirement: its results keep their fixed names.
+      const mapped = reqMap.get(k) ?? (isBudget({ id: k }) ? k : undefined)
       if (mapped) checks[mapped] = v
     }
     return { ...p, id: prodMap.get(p.id)!, projectId, values, checks, createdAt: now, updatedAt: now }

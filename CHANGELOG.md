@@ -28,6 +28,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` The preview of a table names the sites Propario reads after saving, for each new product's link and picture
 - `Fixed` The request for your AI no longer states an unwanted budget limit of an older comparison as wanted
 - `Fixed` _Depth at most 35 cm_ is checked as 350 mm when the field is in millimetres. A limit or a column of a table whose unit does not fit its field is no longer taken as a number
+- `Fixed` A product you accepted by hand although it is outside the budget stays accepted when the comparison is
+  duplicated or restored from a backup
 
 ## 0.43.0 — 2026-12-30
 

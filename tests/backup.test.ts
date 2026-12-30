@@ -11,6 +11,7 @@ import {
   deleteProject,
   duplicateProject,
   loadBundle,
+  remapBundle,
   setDecision,
   changeOffers,
   setProductValue,
@@ -19,6 +20,7 @@ import {
   updateProduct,
   updateProject,
 } from '../src/db/repo'
+import { BUDGET_MIN_RULE, BUDGET_RULE, summarize, withBudget } from '../src/domain/requirements'
 import { inlineImages, rehostImages, unreadPictures } from '../src/images'
 import { newGuestId, newId } from '../src/shared/ids'
 import { useTransport, type SyncResult } from '../src/sync'
@@ -147,6 +149,39 @@ describe('backup', () => {
     expect(b!.project.rankings).toEqual({
       [who]: { seeds: [copy, gone], results: [[copy, gone]], past: [{ until: '2026-12-05', seeds: [copy], results: [], out: [copy] }] },
     })
+  })
+
+  it('keeps what was said by hand about the budget, in a copy and after restoring', async () => {
+    const project = await createProject({ name: 'Cabinets' })
+    await updateProject(project.id, { budget: 100, budgetMin: 50, budgetMinPriority: 'must' })
+    await addProduct(project.id, { model: 'Above', price: 105, checks: { [BUDGET_RULE]: 'pass' } })
+    await addProduct(project.id, { model: 'Below', price: 45, checks: { [BUDGET_MIN_RULE]: 'pass', unknown: 'pass' } })
+    await addProduct(project.id, { model: 'Never said', price: 105 })
+    const blocked = async (id: string) => {
+      const b = (await loadBundle(id))!
+      const rules = withBudget(b.project, b.requirements, { max: 'Budget', min: 'Budget from' })
+      return b.products.map((p) => [p.model, summarize(rules, p, new Map()).blocked])
+    }
+    const expected = [
+      ['Above', false],
+      ['Below', false],
+      ['Never said', true],
+    ]
+    expect(await blocked(project.id)).toEqual(expected)
+    const copy = (await duplicateProject(project.id, 'Copy'))!
+    expect(await blocked(copy)).toEqual(expected)
+    // A result of a requirement that is not there is still left out.
+    expect((await loadBundle(copy))!.products[1].checks).toEqual({ [BUDGET_MIN_RULE]: 'pass' })
+    const file = parseBackup(JSON.stringify(await exportProject(project.id)))
+    if (!file.ok) throw new Error(file.error)
+    expect(await blocked((await restoreMerge(file.file)).added[0].id)).toEqual(expected)
+  })
+
+  it('leaves the result of a file’s own requirement with it, whatever its id', async () => {
+    const { project, req, product } = await seed()
+    const b = (await loadBundle(project.id))!
+    const copy = remapBundle({ ...b, requirements: [{ ...req, id: BUDGET_RULE }], products: [{ ...product, checks: { [BUDGET_RULE]: 'pass' } }] })
+    expect(copy.products[0].checks).toEqual({ [copy.requirements[0].id]: 'pass' })
   })
 
   it('takes no guest along, into a copy or a file', async () => {
