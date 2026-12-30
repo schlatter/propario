@@ -705,6 +705,7 @@ svg.glyph {
 /* The mark in front, so that the tags of a list stand in one column. */
 .req-check .prio-tag {
   flex-direction: row-reverse;
+  gap: 8px;
 }
 .rowhead .prio-tag {
   margin-right: 8px;
