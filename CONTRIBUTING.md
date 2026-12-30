@@ -2,7 +2,8 @@
 
 Thank you for helping. Propario is small on purpose; this page explains what keeps it that way and
 everything you need to work on the code. What only the maintainer does, such as releases, is in
-[docs/maintaining.md](docs/maintaining.md).
+[docs/maintaining.md](docs/maintaining.md). Please follow our
+[code of conduct](docs/CODE_OF_CONDUCT.md).
 
 ## Your first pull request in five steps
 
