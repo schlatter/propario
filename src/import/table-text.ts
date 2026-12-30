@@ -5,6 +5,7 @@
  * all. Pure, without libraries.
  */
 import { unescapeLinks } from '../domain/links.ts'
+import { productTargetFor, reqTargetFor } from './synonyms.ts'
 import type { Cell, Grid } from './excel'
 
 const MAX_CHARS = 2_000_000
@@ -65,7 +66,8 @@ function jsonGrid(src: string): Grid | null {
 
 // ---------- Markdown ----------
 
-const SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
+/** No two `\s*` side by side: a long run of spaces would take very long. */
+const SEPARATOR = /^\s*(\|\s*)?:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*(\|\s*)?$/
 
 /**
  * One row's cells. `\|` is a pipe and `\\` a backslash inside a cell (as ai-export.ts writes them);
@@ -108,7 +110,19 @@ export function markdownGrids(src: string): Grid[] {
     if (header.length < 2) continue
     const grid: Grid = [header.map(cell)]
     let j = i + 2
-    for (; j < lines.length && lines[j].includes('|') && lines[j].trim() && grid.length <= MAX_ROWS; j++) grid.push(splitRow(lines[j]).map(cell))
+    for (; j < lines.length && lines[j].includes('|') && lines[j].trim() && grid.length <= MAX_ROWS; j++) {
+      // Dashes inside a table are a line somebody drew, or a row without any value.
+      if (SEPARATOR.test(lines[j])) continue
+      const row = splitRow(lines[j])
+      if (j + 1 < lines.length && SEPARATOR.test(lines[j + 1])) {
+        // The same header again, as in a long table.
+        if (row.join('|') === header.join('|')) continue
+        // The next table may follow without an empty line: its header names different columns. A link's text names none.
+        const named = new Set(row.flatMap((c) => (cell(c)?.link ? [] : (productTargetFor(c) ?? reqTargetFor(c) ?? []))))
+        if (named.size > 1) break
+      }
+      grid.push(row.map(cell))
+    }
     grids.push(grid)
     i = j - 1
   }

@@ -29,14 +29,18 @@ export function saveChat(chat: Chat) {
   }
 }
 
-/** Copied first (the clipboard wants this page in focus), then the chosen chat opens – still within the click, so the browser lets it. */
-export function copyForChat(text: string, chat: Chat, m: Messages, toast: (text: string) => void): Promise<void> {
+/** Copied first (the clipboard wants this page in focus), then the chosen chat opens – still within the click, so the browser lets it. False when copying failed. */
+export function copyForChat(text: string, chat: Chat, m: Messages, toast: (text: string) => void): Promise<boolean> {
   return navigator.clipboard
     .writeText(text)
     .then(() => {
       const to = AI_CHATS.find((c) => c.name === chat)
       toast(to ? m.ai.copiedOpen(to.name) : m.ai.copied)
       if (to) window.open(to.href, '_blank', 'noopener,noreferrer')
+      return true
     })
-    .catch(() => toast(m.ai.failed))
+    .catch(() => {
+      toast(m.ai.failed)
+      return false
+    })
 }

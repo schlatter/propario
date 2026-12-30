@@ -12,12 +12,16 @@
  * - An empty cell never clears anything. Longer texts (comments, pros …) are added to, not
  *   replaced; the link of a product stays its identity and is only filled when empty.
  */
-import { makeProduct } from '../db/factories'
-import type { Product, PropertyDef, PropertyType, PropertyValue, Requirement } from '../db/types'
+import { makeProduct, makeRequirement } from '../db/factories'
+import type { Condition, Product, PropertyDef, PropertyType, PropertyValue, Requirement } from '../db/types'
 import { productName } from '../domain/display'
 import { sameLink, withoutTracking } from '../domain/links'
+import { withCalculated, isCalculated } from '../domain/formula'
+import { atLevel, gaps, isReversed, levelOf, summarize } from '../domain/requirements'
+import { planRule, planRules, ruleFromText, type RulePlan } from '../domain/start'
 import { hostOf } from '../domain/values'
-import { byMeaning, byName, fieldFor, inUnit } from '../domain/page-import'
+import { activeDecimal } from '../i18n/active'
+import { byMeaning, byName, fieldFor, inUnit, meaning } from '../domain/page-import'
 import { analyzeSheet, cellText, parseRuleText, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
 import { bracketUnit, fieldUnit, norm, splitUnit } from './normalize'
 import { DECISION_TARGETS, productTargetFor } from './synonyms'
@@ -113,10 +117,28 @@ export function planMerge(grids: Grid[], products: Product[], properties: Proper
 /**
  * The requirements of the first requirement table in `grids` (columns such as Priority,
  * Requirement, Rule, Details, as an AI answers the start request), without those the comparison
- * already has in the same words. Their checks are resolved when they are added.
+ * already has: in the same words, or as a price limit that counts at least as much, which its
+ * budget may be. Their checks are resolved when they are added.
  */
-export function planRequirements(grids: Grid[], existing: Pick<Requirement, 'label'>[]): DraftRequirement[] {
+export function planRequirements(
+  grids: Grid[],
+  existing: (Pick<Requirement, 'label'> & Partial<Pick<Requirement, 'condition' | 'priority'>>)[],
+): DraftRequirement[] {
   const have = new Set(existing.map((r) => norm(r.label)))
+  const limits = existing.flatMap((r) => (r.condition?.target.kind === 'price' && r.priority ? [{ ...r.condition, priority: r.priority }] : []))
+  const sameLimit = (r: DraftRequirement) => {
+    const rule = limits.length ? planRule(r.label, r.condition, [], '', activeDecimal()) : null
+    return (
+      rule?.target.kind === 'price' &&
+      limits.some(
+        (l) =>
+          l.op === rule.op &&
+          Number(l.value) === rule.value &&
+          isReversed(l.priority) === isReversed(r.priority) &&
+          (levelOf(l.priority) === 'must' || levelOf(l.priority) === levelOf(r.priority)),
+      )
+    )
+  }
   for (const grid of grids) {
     const draft = analyzeSheet('import', grid, { people: [] })
     if (draft.kind !== 'requirements') continue
@@ -139,9 +161,116 @@ export function planRequirements(grids: Grid[], existing: Pick<Requirement, 'lab
         .map((r) =>
           r.condition && typeof r.condition.value === 'number' && (r.condition.op === 'eq' || r.condition.op === 'neq') ? { ...r, condition: null } : r,
         )
+        .filter((r) => !sameLimit(r))
     )
   }
   return []
+}
+
+/** The table's requirements left out because the comparison has them: whatever level or rule the table gives them, the comparison's stays. */
+export function knownRequirements(grids: Grid[], existing: Parameters<typeof planRequirements>[1]): string[] {
+  const added = new Set(planRequirements(grids, existing).map((r) => r.label))
+  return planRequirements(grids, []).flatMap((r) => (added.has(r.label) ? [] : [r.label]))
+}
+
+/** The fields these checks look at. */
+export const checkedFields = (conditions: (Condition | null)[]) =>
+  new Set(conditions.flatMap((c) => (c?.target.kind === 'property' ? [c.target.propertyId] : [])))
+
+/**
+ * Of the new fields the person keeps, those to save: what a product taken fills (`taken`: new
+ * products and patches), and what a requirement checks. Without its field a rule would be saved
+ * against another one than the preview shows, once the products that fill it are unticked. So is
+ * one that made a rule a check by hand, because it cannot answer it.
+ */
+export function fieldsToSave(ticked: NewField[], taken: { values?: Product['values'] }[], kept: KeptDraft[], conditions: (Condition | null)[]): NewField[] {
+  const needed = new Set([...taken.flatMap((p) => Object.keys(p.values ?? {})), ...checkedFields(conditions)])
+  const byHand = new Set(
+    kept.flatMap(({ draft }, i) =>
+      conditions[i] ? [] : [meaning(draft.condition?.propertyName ?? ruleFromText(draft.label, '', activeDecimal())?.name ?? '')],
+    ),
+  )
+  return ticked.filter((f) => needed.has(f.key) || byHand.has(meaning(f.name)))
+}
+
+/** Whether anything of this column is saved with the products taken (new products and patches). */
+export function savesColumn({ kind, target }: MergeColumn, taken: Partial<Product>[]): boolean {
+  if (kind === 'field' || kind === 'new') return taken.some((p) => !isEmpty(p.values?.[target]))
+  if (kind !== 'builtin') return false
+  if (target.startsWith('purchase')) return taken.some((p) => p.purchase && p.purchase.status !== 'none')
+  if (target === 'link') return taken.some((p) => p.links?.length)
+  const key = target as keyof Product
+  return taken.some((p) => !isEmpty(p[key]) && !same(p[key], blank[key]))
+}
+
+/** Where a product stands with the must-haves: as the table says after saving (`Summary`). */
+export type Standing = 'meets' | 'open' | 'fails'
+
+export interface ProductPreview {
+  /** Its place in the plan's `items`. */
+  index: number
+  product: Product
+  standing: Standing
+  /** The must-haves it misses, and the checks still without a value. */
+  misses: Requirement[]
+  open: Requirement[]
+}
+
+/** A table's requirement the person keeps, at the level chosen, and its place in the table. */
+export interface KeptDraft {
+  index: number
+  draft: DraftRequirement
+}
+
+/** The requirements kept, in the table's order, each at the level chosen. The table's own words are the start, so choosing back loses nothing. */
+export const keptDrafts = (drafts: DraftRequirement[], levels: ReadonlyMap<number, 'must' | 'nice' | 'out'>): KeptDraft[] =>
+  drafts.flatMap((draft, index) => {
+    const level = levels.get(index)
+    return level === 'out' ? [] : [{ index, draft: level ? { ...draft, priority: atLevel(draft.priority, level) } : draft }]
+  })
+
+/** A requirement of the table in the preview; its id says which. */
+export const draftId = (index: number) => `draft:${index}`
+
+/**
+ * How each product of the table stands before anything is saved, checked against the comparison's
+ * `rules` (its budget in front) and the requirements kept, by the plan saving applies
+ * (`planRules`). `properties`: the comparison's fields and the new ones the person keeps, those by
+ * their keys. All of them count, also one only an unticked product fills: ticking changes no
+ * standing. A product the table does not change is there too.
+ */
+export function previewProducts(
+  items: MergeItem[],
+  kept: KeptDraft[],
+  { rules, properties, leaveOut }: { rules: Requirement[]; properties: PropertyDef[]; leaveOut?: Set<string> },
+): { requirements: Requirement[]; products: ProductPreview[]; plan: RulePlan } {
+  const { conditions, fields, byHand } = planRules(
+    kept.map((k) => k.draft),
+    properties,
+    { leaveOut, decimal: activeDecimal() },
+  )
+  const asDraft = ({ index, draft }: KeptDraft, condition: Condition | null) => ({
+    ...makeRequirement('', { label: draft.label, priority: draft.priority, condition }),
+    id: draftId(index),
+  })
+  const requirements = [...rules, ...kept.map((k, i) => asDraft(k, conditions[i]))]
+  const all = [...properties, ...fields.filter((f) => !f.left).map((f) => f.record)]
+  const props = new Map(all.map((p) => [p.id, p]))
+  const values = (v: Product['values'] | undefined) => Object.fromEntries(Object.entries(v ?? {}).filter(([id]) => props.has(id)))
+  const after = ({ existing, incoming, patch }: MergeItem): Product => {
+    if (!existing) return { ...incoming, values: values(incoming.values) }
+    // What was calculated from the old price is calculated again.
+    const own = Object.fromEntries(Object.entries(existing.values ?? {}).filter(([id]) => !isCalculated({ id }, existing)))
+    return { ...existing, ...patch, values: { ...own, ...values(patch.values) } }
+  }
+  return {
+    requirements,
+    plan: { conditions, fields, byHand },
+    products: withCalculated(items.map(after), all).map((product, index) => {
+      const s = summarize(requirements, product, props)
+      return { index, product, standing: s.blocked ? 'fails' : s.qualified ? 'meets' : 'open', ...gaps(requirements, product, props) }
+    }),
+  }
 }
 
 function plan(
@@ -169,9 +298,9 @@ function plan(
       continue
     }
     if (col.target !== 'property' && !exact) {
-      const used = col.target !== 'ignore' && col.target !== 'personNote' && col.target !== 'link'
+      const used = col.target !== 'ignore' && col.target !== 'personNote'
       columns.push({ header: col.header, kind: used ? 'builtin' : 'ignore', target: col.target })
-      if (!used) col.target = col.target === 'link' ? 'link' : 'ignore'
+      if (!used) col.target = 'ignore'
       continue
     }
     col.target = 'property'
@@ -207,7 +336,8 @@ function plan(
 
   // Rows are counted with the decisions (a link beside a rank is a product), read without them, their links included.
   const rows = productRows(grid, draft)
-  draft.columns = draft.columns.filter((_, i) => columns[i].kind !== 'decision')
+  // What is not used of an AI's answer is not read either: its links would come along. A person's own table keeps them.
+  draft.columns = draft.columns.filter((c, i) => columns[i].kind !== 'decision' && !(answer && c.target === 'ignore'))
   for (const r of rows) {
     // Nothing but what was left out: no product.
     if (!draft.columns.some((c) => c.target !== 'ignore' && (cellText(grid[r]?.[c.index]) || grid[r]?.[c.index]?.link))) continue

@@ -17,18 +17,35 @@ import { answerTables, type AnswerTables } from '../domain/ai-export'
 import { formatValue, productName } from '../domain/display'
 import { useI18n } from '../i18n'
 import { fieldFor } from '../domain/page-import'
-import { opText } from '../domain/requirements'
+import { levelOf, opText } from '../domain/requirements'
 import { fieldKey, planRules } from '../domain/start'
 import type { DraftRequirement, Grid } from '../import/excel'
-import { onlyForNew, planMerge, planRequirements, type MergeChange, type MergePlan } from '../import/merge'
+import { norm } from '../import/normalize'
+import {
+  checkedFields,
+  fieldsToSave,
+  keptDrafts,
+  knownRequirements,
+  onlyForNew,
+  planMerge,
+  planRequirements,
+  previewProducts,
+  savesColumn,
+  type MergeChange,
+  type MergeColumn,
+  type MergePlan,
+  type ProductPreview,
+  type Standing,
+} from '../import/merge'
 import { readTableFile, TABLE_FILES } from '../import/read-file'
 import { textToGrids } from '../import/table-text'
 import { productTargetFor, reqTargetFor, type FieldTarget } from '../import/synonyms'
 import { rolesOf } from '../sync'
 import { useToast } from '../ui/Dialog'
 import { InfoTip } from '../ui/InfoTip'
-import { PriorityTag } from '../ui/Marks'
 import { Glyph } from '../ui/Glyph'
+import { CheckMark, MustNot } from '../ui/Marks'
+import { MergeCriteria, type LevelChoice } from './MergeCriteria'
 import { useProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
 
@@ -50,13 +67,16 @@ export function MergePage() {
   const [plan, setPlan] = useState<MergePlan | null>(null)
   /** Requirements the table brings (an AI's answer to the start request has them). */
   const [reqs, setReqs] = useState<DraftRequirement[]>([])
+  /** Those the comparison has already: named, not taken. */
+  const [known, setKnown] = useState<string[]>([])
+  /** The level the person chose for a requirement of the table, by its place; none: as the table says. */
+  const [levels, setLevels] = useState<ReadonlyMap<number, LevelChoice>>(new Map())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   /** What the person unticked: items by index, new fields of columns by key, those of requirements by `fieldKey`. */
   const [skip, setSkip] = useState<Set<number>>(new Set())
   const [skipFields, setSkipFields] = useState<Set<string>>(new Set())
   const [skipOwn, setSkipOwn] = useState<Set<string>>(new Set())
-  const [skipReqs, setSkipReqs] = useState<Set<number>>(new Set())
   const [over, setOver] = useState(false)
 
   /** Shows an answer's tables, as the last render does it: the comparison may still be loading in the first. */
@@ -79,16 +99,18 @@ export function MergePage() {
   /** `changed`: only this kind comes from another table; the ticks of the other stay. */
   const show = (grids: Grid[], changed?: 'products' | 'requirements', answer = false) => {
     const next = planMerge(grids, data.products, data.properties, answer)
-    const found = planRequirements(grids, data.requirements)
+    const found = planRequirements(grids, data.rules)
+    const there = knownRequirements(grids, data.rules)
     if (changed !== 'requirements') {
       setSkip(new Set())
       setSkipFields(new Set())
     }
-    if (changed !== 'products') setSkipReqs(new Set())
+    if (changed !== 'products') setLevels(new Map())
     if (!changed) setSkipOwn(new Set())
     setPlan(next)
     setReqs(found)
-    setError(next || found.length ? '' : m.merge.noTable)
+    setKnown(there)
+    setError(next || found.length || there.length ? '' : m.merge.noTable)
   }
   showAnswer.current = (t, changed) => {
     setTables(t)
@@ -119,6 +141,8 @@ export function MergePage() {
   }
 
   const fieldName = (key: string) => data.propMap.get(key)?.name ?? plan?.newFields.find((f) => f.key === key)?.name ?? key
+  /** Where a column goes, in the words of the comparison. */
+  const columnName = (c: MergeColumn) => (c.kind === 'builtin' ? m.importer.target_[c.target as Exclude<FieldTarget, 'property'>] : fieldName(c.target))
   const show1 = (c: MergeChange, v: unknown): string => {
     if (v === undefined || v === null || v === '') return m.merge.empty
     if (c.key === 'values') {
@@ -137,45 +161,131 @@ export function MergePage() {
   const adds = chosen.filter(({ item }) => item.kind === 'new').map(({ item }) => ({ ...item.incoming, values: drop(item.incoming.values) }))
   const updates = chosen
     .filter(({ item }) => item.kind === 'update')
-    .map(({ item }) => {
+    .map(({ item, i }) => {
       const patch = { ...item.patch }
       if (patch.values) {
         patch.values = drop(patch.values)
         if (!Object.keys(patch.values).length) delete patch.values
       }
-      return { product: item.existing!, patch }
+      return { product: item.existing!, patch, i }
     })
     .filter((u) => Object.keys(u.patch).length)
-  const used = new Set([...adds.flatMap((p) => Object.keys(p.values)), ...updates.flatMap((u) => Object.keys(u.patch.values ?? {}))])
-  const fields = (plan?.newFields ?? []).filter((f) => !skipFields.has(f.key) && used.has(f.key))
-  const decided = (plan?.columns ?? []).filter((c) => c.kind === 'decision').map((c) => c.header)
   const count = (kind: 'new' | 'update' | 'same') => plan?.items.filter((x) => x.kind === kind).length ?? 0
-  const takenReqs = reqs.filter((_, i) => !skipReqs.has(i))
+  const kept = keptDrafts(reqs, levels)
+  const takenReqs = kept.map((k) => k.draft)
   // Also when the table chosen brings nothing new, so another can be chosen.
-  const shown = !!plan || reqs.length > 0 || (tables !== null && Math.max(tables.requirements.length, tables.products.length) > 1)
-  const ruleText = (r: DraftRequirement) =>
-    r.condition
-      ? `${r.condition.propertyName ?? m.field.price} ${opText(r.condition.op, m)} ${written(r.condition.value, fmt.decimal)} ${r.condition.unit ?? ''}`.trim()
-      : fromWords(r) || (/[\p{L}\p{N}]/u.test(r.rule ?? '') ? r.rule! : '')
-
+  const shown = !!plan || reqs.length + known.length > 0 || (tables !== null && Math.max(tables.requirements.length, tables.products.length) > 1)
   // Fields the person does not want, for the requirements too; of two columns with one name, one may stay.
-  const kept = new Set(fields.map((f) => fieldKey(f.name)))
+  const ticked = (plan?.newFields ?? []).filter((f) => !skipFields.has(f.key))
+  const keptFields = new Set(ticked.map((f) => fieldKey(f.name)))
   const unwanted = (plan?.newFields ?? []).filter((f) => skipFields.has(f.key)).map((f) => fieldKey(f.name))
-  const leaveOut = new Set([...skipOwn, ...unwanted.filter((k) => !kept.has(k))])
-  // The plan saving applies (src/db/repo.ts).
-  const properties = [...data.properties, ...fields.map(({ key, ...f }) => ({ ...makeProperty(data.project.id, f), id: key }))]
-  const { byHand, conditions, fields: asked } = planRules(takenReqs, properties, { leaveOut, decimal: fmt.decimal })
-  /** The check its words give ("Depth at most 40 cm"), where the table has no rule for it. */
-  const fromWords = (r: DraftRequirement) => {
-    const c = conditions[takenReqs.indexOf(r)]
-    if (!c || c.value === undefined) return ''
+  const leaveOut = new Set([...skipOwn, ...unwanted.filter((k) => !keptFields.has(k))])
+  const properties = [...data.properties, ...ticked.map(({ key, ...f }) => ({ ...makeProperty(data.project.id, f), id: key }))]
+  const preview = previewProducts(plan?.items ?? [], kept, { rules: data.rules, properties, leaveOut })
+  const { conditions, fields: asked } = preview.plan
+  const checked = checkedFields(conditions)
+  const taken = [...adds, ...updates.map((u) => u.patch)]
+  const fields = fieldsToSave(ticked, taken, kept, conditions)
+  /** A requirement's check as it is saved ("≤ 35 cm", with its field where the name does not say it), or that it is checked by hand. */
+  const ruleText = (index: number) => {
+    const draft = reqs[index]
+    const at = kept.findIndex((k) => k.index === index)
+    // One left out keeps its words, so its row stays as it is.
+    const own = at < 0 ? planRules([draft], properties, { leaveOut, decimal: fmt.decimal }) : null
+    const c = own ? own.conditions[0] : conditions[at]
+    // A rule nobody can check is still said, in the table's words.
+    if (!c) return [/[\p{L}\p{N}]/u.test(draft.rule ?? '') && draft.rule, m.merge.byHand].filter(Boolean).join(' – ')
     const { target: t } = c
-    const field = t.kind === 'property' ? [...properties, ...asked.map((f) => f.record)].find((p) => p.id === t.propertyId) : undefined
-    return `${field?.name ?? m.field.price} ${opText(c.op, m)} ${written(c.value, fmt.decimal)} ${field?.unit ?? ''}`.trim()
+    const field = t.kind === 'property' ? [...properties, ...(own?.fields ?? asked).map((f) => f.record)].find((p) => p.id === t.propertyId) : undefined
+    const name = field?.name ?? m.field[t.kind === 'brand' ? 'brand' : 'price']
+    const said = ` ${norm(draft.label)} `.includes(` ${norm(name)} `)
+    if (c.op === 'isTrue' || c.op === 'isFalse')
+      return norm(draft.label) === norm(name) && c.op === 'isTrue' ? '' : `${name}: ${c.op === 'isTrue' ? m.common.yes : m.common.no}`
+    // Sign, number and unit stay on one line.
+    const limit = [opText(c.op, m), c.value === undefined ? '' : written(c.value, fmt.decimal), field?.unit].filter(Boolean).join('\u00a0')
+    return said ? limit : `${name} ${limit}`
   }
-  const checkedByHand = (r: DraftRequirement) => byHand.has(takenReqs.indexOf(r))
   /** The field each requirement asks for. One its table's column brings is ticked there, if at all. */
-  const ownFields = new Map(asked.filter((f) => !(f.left && unwanted.includes(fieldKey(f.record.name)))).map((f) => [takenReqs[f.draft], f.record.name]))
+  const ownFields = new Map(asked.filter((f) => !(f.left && unwanted.includes(fieldKey(f.record.name)))).map((f) => [kept[f.draft].index, f.record.name]))
+  // With requirements the columns are folded away. What is saved without having been asked for, and
+  // what is not saved, is named beside them.
+  const columns = plan?.columns ?? []
+  const headers = (of: (c: MergeColumn) => boolean) =>
+    columns
+      .filter(of)
+      .map((c) => c.header || columnName(c))
+      .join(', ')
+  const beyond = (c: MergeColumn) => !SEEN.has(c.target) && !checked.has(c.target) && (savesColumn(c, taken) || fields.some((f) => f.key === c.target))
+  const left = headers((c) => c.kind === 'decision')
+  const also = reqs.length ? headers(beyond) : ''
+  const unused = reqs.length ? headers((c) => c.kind === 'ignore') : ''
+  const aside = [left && m.merge.yours(left), also && m.merge.also(also), unused && m.merge.notUsed(unused)].filter(Boolean)
+  const hasMust = preview.requirements.some((q) => levelOf(q.priority) === 'must')
+  const hasCriteria = reqs.length + known.length > 0 || data.rules.some((q) => levelOf(q.priority) === 'must')
+  // A product the table does not change is shown where there is something it is checked against.
+  const listed = preview.products.filter((p) => plan!.items[p.index].kind !== 'same' || hasCriteria)
+  /** What the button saves, counted beside it. */
+  const saved = new Set([...chosen.filter(({ item }) => item.kind === 'new').map(({ i }) => i), ...updates.map((u) => u.i)])
+  const meeting = listed.filter((p) => saved.has(p.index) && p.standing === 'meets').length
+
+  const productRow = ({ index: i, standing, misses, open }: ProductPreview) => {
+    const item = plan!.items[i]
+    const head = (
+      <span className="merge-line">
+        <b>{productName(item.existing ?? item.incoming, m.product.unnamed)}</b>
+        {item.kind === 'new' && (
+          <>
+            {item.incoming.price !== null && <span className="muted">{fmt.money(item.incoming.price)}</span>}
+            <Sites p={item.incoming} />
+            <Decided p={item.incoming} />
+          </>
+        )}
+      </span>
+    )
+    // What decides its group. What is nice to have and not known is said only where nothing else is
+    // open, and what is nice to have and missing is left to the comparison.
+    const says = [
+      ...misses.map((q) => ({ q, result: 'fail' as const })),
+      ...open.filter((q) => standing === 'meets' || levelOf(q.priority) === 'must').map((q) => ({ q, result: 'unknown' as const })),
+    ]
+    return (
+      <li key={i} className={`merge-item ${item.kind}`}>
+        {item.kind === 'same' ? (
+          <div className="check">
+            {head}
+            <span className="muted small">{m.merge.isSame}</span>
+          </div>
+        ) : (
+          <label className="check">
+            <input type="checkbox" checked={!skip.has(i)} onChange={() => toggle(skip, i, setSkip)} />
+            {item.kind === 'update' && <span className="pill upd">{m.merge.isUpdate}</span>}
+            {head}
+          </label>
+        )}
+        {says.length > 0 && (
+          <ul className="merge-says small">
+            {says.slice(0, SAYS).map(({ q, result }) => (
+              <li key={q.id}>
+                <CheckMark result={result} /> {q.label} <MustNot p={q.priority} />
+              </li>
+            ))}
+            {says.length > SAYS && <li>{m.merge.more(says.length - SAYS)}</li>}
+          </ul>
+        )}
+        {item.kind === 'update' && (
+          <ul className="merge-changes">
+            {item.changes
+              .filter((c) => !(c.field && skipFields.has(c.field)))
+              .map((c, j) => (
+                <li key={j}>
+                  <span className="muted">{label(c)}:</span> <s>{show1(c, c.from)}</s> → <span>{show1(c, c.to)}</span>
+                </li>
+              ))}
+          </ul>
+        )}
+      </li>
+    )
+  }
 
   const apply = async () => {
     setBusy(true)
@@ -209,6 +319,20 @@ export function MergePage() {
           <Glyph name="chevronLeft" /> {data.project.name}
         </Link>
         <PageHeading title={m.merge.title} of={data.project.name} />
+        {shown && role !== 'viewer' && (
+          <button
+            type="button"
+            className="btn ghost merge-other"
+            onClick={() => {
+              setTables(null)
+              setPlan(null)
+              setReqs([])
+              setKnown([])
+            }}
+          >
+            {m.merge.another}
+          </button>
+        )}
       </div>
       {role === 'viewer' ? (
         <p className="notice info">{m.share.readOnly}</p>
@@ -267,7 +391,7 @@ export function MergePage() {
         </div>
       ) : (
         <div className="stack">
-          {plan && <p role="status">{m.merge.summary(count('new'), count('update'), count('same'))}</p>}
+          {plan && count('new') < plan.items.length && <p role="status">{m.merge.summary(count('new'), count('update'), count('same'))}</p>}
           <div className="grid-2 merge-tables">
             {tables && tables.requirements.length > 1 && (
               <TableChoice
@@ -291,125 +415,96 @@ export function MergePage() {
               />
             )}
           </div>
-          {reqs.length > 0 && (
-            <section className="panel stack" aria-labelledby="merge-reqs">
-              <h2 id="merge-reqs">{m.merge.requirements(reqs.length)}</h2>
-              <ul className="merge-items">
-                {reqs.map((r, i) => (
-                  <li key={i} className="merge-item new">
-                    <label className="check">
-                      <input type="checkbox" checked={!skipReqs.has(i)} onChange={() => toggle(skipReqs, i, setSkipReqs)} />
-                      <PriorityTag p={r.priority} />
-                      <b>{r.label}</b>
-                      {ruleText(r) && (
-                        <span className="muted">
-                          {ruleText(r)}
-                          {checkedByHand(r) && ` – ${m.merge.byHand}`}
-                        </span>
-                      )}
-                    </label>
-                    {(r.category || r.description) && <p className="muted small merge-changes">{[r.category, r.description].filter(Boolean).join(' – ')}</p>}
-                    {ownFields.has(r) && (
-                      <label className="check merge-changes">
-                        <input
-                          type="checkbox"
-                          checked={!skipOwn.has(fieldKey(ownFields.get(r)!))}
-                          onChange={() => toggle(skipOwn, fieldKey(ownFields.get(r)!), setSkipOwn)}
-                        />{' '}
-                        {m.merge.createField(ownFields.get(r)!)}
-                      </label>
-                    )}
-                  </li>
+          <div className={hasCriteria && plan ? 'merge-two' : 'stack'}>
+            <MergeCriteria
+              rules={data.rules}
+              drafts={reqs}
+              levels={levels}
+              onLevel={(i, level) => {
+                const next = new Map(levels)
+                if (level) next.set(i, level)
+                else next.delete(i)
+                setLevels(next)
+              }}
+              ruleText={ruleText}
+              known={known}
+              requirements={preview.requirements}
+              products={listed}
+            >
+              {(i) =>
+                ownFields.has(i) && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!skipOwn.has(fieldKey(ownFields.get(i)!))}
+                      onChange={() => toggle(skipOwn, fieldKey(ownFields.get(i)!), setSkipOwn)}
+                    />{' '}
+                    {m.merge.createField(ownFields.get(i)!)}
+                  </label>
+                )
+              }
+            </MergeCriteria>
+            {plan && (
+              <div className="stack">
+                {(hasMust ? STANDINGS : [null]).map((standing) => {
+                  const group = standing ? listed.filter((p) => p.standing === standing) : listed
+                  return group.length ? (
+                    <section key={standing ?? 'all'} className="panel merge-group" aria-labelledby={`merge-${standing ?? 'all'}`}>
+                      <h2 id={`merge-${standing ?? 'all'}`}>
+                        {standing && <CheckMark result={standing === 'meets' ? 'pass' : standing === 'fails' ? 'fail' : 'unknown'} />}
+                        {`${standing ? m.check[STANDING_TEXT[standing]] : m.merge.items} (${group.length})`}
+                      </h2>
+                      <ul className="merge-items">{group.map(productRow)}</ul>
+                    </section>
+                  ) : null
+                })}
+                {!hasCriteria && count('same') > 0 && <p className="muted small">{m.merge.unchanged(count('same'))}</p>}
+                {aside.map((text) => (
+                  <p key={text} className="muted small merge-aside">
+                    {text}
+                  </p>
                 ))}
-              </ul>
-            </section>
-          )}
-          {plan && (
-            <>
-              <section className="panel stack" aria-labelledby="merge-columns">
-                <h2 id="merge-columns">{m.merge.columns}</h2>
-                <ul className="merge-columns">
-                  {plan.columns.map((c, i) =>
-                    c.kind === 'decision' ? null : (
-                      <li key={i}>
-                        <b>{c.header}</b> →{' '}
-                        {c.kind === 'builtin' ? (
-                          <>
-                            {m.importer.target_[c.target as Exclude<FieldTarget, 'property'>]}
-                            {onlyForNew(c.target) && plan.items.some((item) => item.existing) && <span className="muted"> ({m.merge.onlyNew})</span>}
-                          </>
-                        ) : c.kind === 'field' ? (
-                          fieldName(c.target)
-                        ) : c.kind === 'new' ? (
-                          <label className="check">
-                            <input type="checkbox" checked={!skipFields.has(c.target)} onChange={() => toggle(skipFields, c.target, setSkipFields)} />{' '}
-                            {m.merge.createField(fieldName(c.target))}
-                          </label>
-                        ) : (
-                          <span className="muted">{m.merge.unused}</span>
-                        )}
-                      </li>
-                    ),
-                  )}
-                  {decided.length > 0 && (
-                    <li>
-                      <b>{decided.join(', ')}</b> → <span className="muted">{m.merge.yours}</span>
-                    </li>
-                  )}
-                </ul>
-              </section>
-              <ul className="merge-items" aria-label={m.merge.items}>
-                {plan.items.map((item, i) =>
-                  item.kind === 'same' ? null : (
-                    <li key={i} className={`merge-item ${item.kind}`}>
-                      <label className="check">
-                        <input type="checkbox" checked={!skip.has(i)} onChange={() => toggle(skip, i, setSkip)} />
-                        <span className={`pill ${item.kind === 'new' ? '' : 'upd'}`}>{item.kind === 'new' ? m.merge.isNew : m.merge.isUpdate}</span>
-                        <span className="merge-line">
-                          <b>{productName(item.existing ?? item.incoming, m.product.unnamed)}</b>
-                          {item.kind === 'new' && (
+                {/* Which column goes where: of an AI's answer it is what was asked for, so it can wait. */}
+                <details className="panel merge-fields" open={!reqs.length}>
+                  <summary>{`${m.merge.columns} (${plan.columns.filter((c) => c.kind !== 'decision').length})`}</summary>
+                  <ul className="merge-columns">
+                    {plan.columns.map((c, i) =>
+                      c.kind === 'decision' ? null : (
+                        <li key={i}>
+                          <b>{c.header}</b> {(c.kind === 'new' || c.kind === 'ignore' || norm(columnName(c)) !== norm(c.header)) && '→ '}
+                          {c.kind === 'builtin' ? (
                             <>
-                              {item.incoming.price !== null && <span className="muted">{fmt.money(item.incoming.price)}</span>}
-                              <Sites p={item.incoming} />
-                              <Decided p={item.incoming} />
+                              {norm(columnName(c)) !== norm(c.header) && columnName(c)}
+                              {onlyForNew(c.target) && plan.items.some((item) => item.existing) && <span className="muted"> ({m.merge.onlyNew})</span>}
                             </>
+                          ) : c.kind === 'field' ? (
+                            norm(columnName(c)) !== norm(c.header) && columnName(c)
+                          ) : c.kind === 'new' ? (
+                            <label className="check">
+                              <input type="checkbox" checked={!skipFields.has(c.target)} onChange={() => toggle(skipFields, c.target, setSkipFields)} />{' '}
+                              {m.merge.createField(fieldName(c.target))}
+                            </label>
+                          ) : (
+                            <span className="muted">{m.merge.unused}</span>
                           )}
-                        </span>
-                      </label>
-                      {item.kind === 'update' && (
-                        <ul className="merge-changes">
-                          {item.changes
-                            .filter((c) => !(c.field && skipFields.has(c.field)))
-                            .map((c, j) => (
-                              <li key={j}>
-                                <span className="muted">{label(c)}:</span> <s>{show1(c, c.from)}</s> → <span>{show1(c, c.to)}</span>
-                              </li>
-                            ))}
-                        </ul>
-                      )}
-                    </li>
-                  ),
-                )}
-              </ul>
-              {count('same') > 0 && <p className="muted small">{m.merge.unchanged(count('same'))}</p>}
-            </>
-          )}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                </details>
+              </div>
+            )}
+          </div>
           <div className="sticky-actions">
             {adds.some((p) => p.url) && <p className="muted small merge-reads">{m.merge.willRead}</p>}
             <button type="button" className="btn primary" disabled={busy || !(adds.length + updates.length + takenReqs.length)} onClick={apply}>
               {m.merge.apply(adds.length, updates.length, takenReqs.length)}
             </button>
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => {
-                setTables(null)
-                setPlan(null)
-                setReqs([])
-              }}
-            >
-              {m.merge.another}
-            </button>
+            {hasMust && saved.size > 0 && (
+              <span className="small" role="status">
+                {m.merge.meeting(meeting, saved.size)}
+              </span>
+            )}
             {!(count('new') + count('update') + reqs.length) && <span className="muted">{m.merge.nothing}</span>}
           </div>
         </div>
@@ -417,6 +512,16 @@ export function MergePage() {
     </main>
   )
 }
+
+/** The groups of products, the best first, in the words the comparison has for them. */
+const STANDINGS: Standing[] = ['meets', 'open', 'fails']
+const STANDING_TEXT = { meets: 'eligible', open: 'open', fails: 'blocked' } as const
+
+/** More than this about one product is counted: a table may bring hundreds of requirements. */
+const SAYS = 5
+
+/** What a product's row shows by itself, wherever the columns are named. */
+const SEEN = new Set(['url', 'brand', 'model', 'price', 'imageUrl'])
 
 /** Where a new product's picture and details are read once it is saved: no site is asked unseen. */
 function Sites({ p }: { p: Product }) {

@@ -244,7 +244,7 @@ describe('a very long text', () => {
   })
 })
 
-describe('a budget held as unwanted', () => {
+describe('the budget in the start request', () => {
   const fmt = { money: (n) => `€${n}` } as Formatters
   const text = (m: typeof en, priorities: object) => {
     const project = makeProject({ name: 'Lamp', budget: 900, budgetMin: 500, ...priorities })
@@ -254,14 +254,13 @@ describe('a budget held as unwanted', () => {
   it.each([
     ['en', en],
     ['de', de],
-  ])('is stated once, with that word (%s)', (_lang, m) => {
-    for (const p of ['exclusion', 'avoid'] as const) {
+  ])('is stated once, with the word for how much it counts (%s)', (_lang, m) => {
+    for (const p of ['must', 'wish', 'exclusion', 'avoid'] as const) {
       const lines = text(m, { budgetPriority: p, budgetMinPriority: p })
         .split('\n')
         .filter((l) => /€(900|500)/.test(l))
       expect(lines).toEqual([`- [${m.priority[p]}] ${m.budget.label} ≤ €900`, `- [${m.priority[p]}] ${m.budget.label} ≥ €500`])
     }
-    expect(text(m, {})).toContain(`- ${m.budget.label}: ≤ €900\n- ${m.budget.label}: ≥ €500\n`)
   })
 })
 

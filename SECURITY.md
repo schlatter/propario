@@ -63,7 +63,7 @@ switch turns a protection off, development included.
   account (`users.ai`), never sent back to the browser (only its last four characters), not part
   of the backups people download (server snapshots keep it sealed) and deleted with the
   account. A comparison goes to the provider only when its
-  person presses _Ask_ or _Ask my AI for more_, as the same text "Copy for my AI" gives – without
+  person presses _Ask_ or _Find new products_, as the same text the copy button beside it gives – without
   names of people – and only to the two fixed provider addresses (api.anthropic.com,
   api.openai.com); nothing typed by people decides where the server connects. Propario
   stores and logs neither requests nor answers; what the provider keeps is up to its terms. An answer's table changes nothing until it passes the

@@ -6,7 +6,7 @@ import { en } from '../src/i18n/en'
 import { priorityFor } from '../src/import/synonyms'
 import { priorityText } from '../src/ui/Marks'
 import { directionOf } from '../src/domain/ranking'
-import { atLevel, evaluate, isReversed, levelOf, summarize, withBudget } from '../src/domain/requirements'
+import { atLevel, evaluate, gaps, isReversed, levelOf, summarize, withBudget } from '../src/domain/requirements'
 
 const depth = makeProperty('p', { name: 'Tiefe', type: 'number', unit: 'cm' })
 const solid = makeProperty('p', { name: 'Massivholz', type: 'boolean' })
@@ -180,5 +180,48 @@ describe('new entries', () => {
     expect(isNew('2026-11-15T11:59:59Z', now)).toBe(false)
     expect(isNew('', now)).toBe(false)
     expect(isNew('2027-01-01T00:00:00Z', now)).toBe(false) // a clock far ahead does not keep it new forever
+  })
+})
+
+describe('what stands between a product and the requirements before it is added', () => {
+  const quiet = makeProperty('c', { name: 'Noise', type: 'number', unit: 'dB' })
+  const sensor = makeProperty('c', { name: 'Sensor', type: 'boolean' })
+  const props = new Map([quiet, sensor].map((p) => [p.id, p]))
+  const on = (p: { id: string }, op: 'lte' | 'isTrue' | 'filled', value?: number) => ({ target: { kind: 'property' as const, propertyId: p.id }, op, value })
+  const rule = (label: string, r: object) => makeRequirement('c', { label, ...r })
+  const product = (values: object, more = {}) => makeProduct('c', { values: { ...values }, ...more })
+  const of = (reqs: ReturnType<typeof makeRequirement>[], p: ReturnType<typeof makeProduct>) => {
+    const g = gaps(reqs, p, props)
+    return [g.misses.map((r) => r.label), g.open.map((r) => r.label)]
+  }
+
+  it('a must-have it fails, never a nice-to-have, and it changes with the level', () => {
+    const loud = product({ [quiet.id]: 70, [sensor.id]: true })
+    for (const [priority, misses] of [
+      ['must', ['Quiet']],
+      ['wish', []],
+      ['info', []],
+    ] as const)
+      expect(of([rule('Quiet', { priority, condition: on(quiet, 'lte', 60) }), rule('Sensor', { condition: on(sensor, 'isTrue') })], loud)).toEqual([
+        misses,
+        [],
+      ])
+  })
+
+  it('a check without a value is not known, at either level; what is judged by hand is not listed', () => {
+    const reqs = [
+      rule('Quiet', { condition: on(quiet, 'lte', 60) }),
+      rule('Sensor', { priority: 'wish', condition: on(sensor, 'isTrue') }),
+      rule('Feels good', {}),
+      rule('Half a rule', { condition: on(quiet, 'lte') }),
+      rule('Noise known', { condition: on(quiet, 'filled') }),
+    ]
+    expect(of(reqs, product({}))).toEqual([[], ['Quiet', 'Sensor', 'Noise known']])
+  })
+
+  it('what somebody judged by hand counts, and what is unwanted is missed when it is there', () => {
+    const good = rule('Feels good', {})
+    expect(of([good], product({}, { checks: { [good.id]: 'fail' } }))).toEqual([['Feels good'], []])
+    expect(of([rule('No sensor', { priority: 'exclusion', condition: on(sensor, 'isTrue') })], product({ [sensor.id]: true }))).toEqual([['No sensor'], []])
   })
 })

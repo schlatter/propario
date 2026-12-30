@@ -151,6 +151,23 @@ export function summarize(reqs: Requirement[], product: Product, props: Map<stri
   return s
 }
 
+/**
+ * What stands between a product and the requirements, for a glance before it is added: the
+ * must-haves it misses, and the checks still without a value. What is judged by hand is neither,
+ * until somebody has: it would stand at every product.
+ */
+export function gaps(reqs: Requirement[], product: Product, props: Map<string, PropertyDef>): { misses: Requirement[]; open: Requirement[] } {
+  const out = { misses: [] as Requirement[], open: [] as Requirement[] }
+  for (const r of reqs) {
+    const result = evaluate(r, product, props)
+    const toFill = r.condition?.op === 'filled' && !isReversed(r.priority) && !product.checks[r.id]
+    if (result === 'fail' && !toFill) {
+      if (BLOCKING.includes(r.priority)) out.misses.push(r)
+    } else if (result !== 'pass' && CHECKABLE.includes(r.priority) && r.condition && isComplete(r.condition)) out.open.push(r)
+  }
+  return out
+}
+
 const OP_SYMBOL: Record<Exclude<Condition['op'], 'filled'>, string> = {
   lte: '≤',
   lt: '<',
@@ -206,6 +223,7 @@ export function splitByLevel(items: { result: CheckResult; blocking: boolean }[]
 /** The ids of the rules a comparison's budget stands for (never stored as requirements). */
 export const BUDGET_RULE = 'budget'
 export const BUDGET_MIN_RULE = 'budget-min'
+export const isBudget = (r: Pick<Requirement, 'id'>) => r.id === BUDGET_RULE || r.id === BUDGET_MIN_RULE
 
 /**
  * The comparison's rules: its budget in front – "price ≤ maximum" (must unless chosen otherwise)

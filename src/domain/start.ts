@@ -1,6 +1,6 @@
 /**
- * The start of a comparison: a new one opens at once, and four steps lead to it: its name and
- * what one is looking for, the candidates, and, optionally, a budget and what a product must be.
+ * The start of a comparison: a new one opens at once, and three steps lead to it: its name, what
+ * one is looking for and the budget; the candidates; and, optionally, what a product must be.
  * The start card (src/pages/project/StartCard.tsx) shows them until it is closed or, on opening,
  * a candidate is in.
  */
@@ -24,13 +24,11 @@ import {
   wordAfterNumber,
 } from '../import/normalize'
 import { productTargetFor } from '../import/synonyms'
-import { inUnit } from './page-import'
+import { inUnit, meaning } from './page-import'
 
 export interface StartSteps {
   /** The goal is written down. */
   goal: boolean
-  /** A budget is set. */
-  budget: boolean
   /** A first candidate is in. */
   product: boolean
 }
@@ -38,10 +36,12 @@ export interface StartSteps {
 export function startSteps(project: Project, products: Product[]): StartSteps {
   return {
     goal: project.description.trim() !== '',
-    budget: project.budget != null || project.budgetMin != null,
     product: products.length > 0,
   }
 }
+
+/** Whether a comparison has a name of its own, not the one it was made with ("New comparison", "New comparison (2)"). */
+export const isNamed = (name: string, firstName: string) => !!name.trim() && name.replace(/ \(\d+\)$/, '') !== firstName
 
 /**
  * The card is offered on opening a comparison while no candidate is in. Budget and requirements
@@ -200,7 +200,8 @@ export function planRule(label: string, condition: DraftCondition | null, proper
         : null
     if (typeof condition.value === 'number') {
       const name = condition.propertyName
-      const fields = properties.filter((p) => norm(p.name) === norm(name) || (p.type === 'number' && nameOnly(p.name) === nameOnly(name)))
+      const named = properties.filter((p) => norm(p.name) === norm(name) || (p.type === 'number' && nameOnly(p.name) === nameOnly(name)))
+      const fields = named.length ? named : meant(properties, name)
       if (fields.length)
         return limitFor(
           fields.filter((p) => fits(p, condition.op, condition.value)),
@@ -209,7 +210,7 @@ export function planRule(label: string, condition: DraftCondition | null, proper
           condition.unit || bracketUnit(name).unit,
         )
     }
-    const prop = find(condition.propertyName)
+    const prop = find(condition.propertyName) ?? meant(properties, condition.propertyName)[0]
     if (prop) return fits(prop, condition.op, condition.value) ? { target: { kind: 'field', id: prop.id }, op: condition.op, value: condition.value } : null
     if (isBrandName(condition.propertyName)) return { target: { kind: 'brand' }, op: condition.op, value: condition.value }
     if (!norm(condition.propertyName)) return null
@@ -234,9 +235,23 @@ export function planRule(label: string, condition: DraftCondition | null, proper
   // All its words first: the field may be called "Akku Stunden".
   const called = (name: string) => properties.filter((p) => p.type === 'number' && nameOnly(p.name) === name)
   const whole = called(nameTokens(label).join(' '))
-  const fields = whole.length ? whole : called(norm(rule.name))
+  const named = whole.length ? whole : called(norm(rule.name))
+  const fields = named.length ? named : meant(properties, rule.name).filter((p) => p.type === 'number')
   if (fields.length) return limitFor(fields, rule.op, rule.value, wordAfterNumber(label) || rule.unit)
   return { target: { kind: 'newField', name: rule.name, unit: rule.unit, type: 'number' }, op: rule.op, value: rule.value }
+}
+
+/**
+ * The field of the same meaning, the first as a table's column takes it (src/import/merge.ts):
+ * "Depth" is the field Tiefe. Not where a word at the end only looks like a unit ("Höhe min").
+ */
+function meant(properties: PropertyDef[], name: string): PropertyDef[] {
+  const of = (n: string) => {
+    const whole = bracketUnit(n).name
+    return splitUnit(whole).name === whole ? meaning(whole) : null
+  }
+  const wanted = of(name)
+  return wanted === null ? [] : properties.filter((p) => of(p.name) === wanted).slice(0, 1)
 }
 
 /** The name without the unit in brackets: "Tiefe (mm)" is the field Tiefe. */

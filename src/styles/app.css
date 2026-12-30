@@ -4651,8 +4651,165 @@ dialog.gallery::backdrop {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 6px 20px;
   font-size: 14px;
+}
+/* The preview of a table: what decides beside the products it sorts, on a phone above them. */
+.merge-two {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+.merge-two > * {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .merge-two {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+}
+.merge-two .panel + .panel {
+  margin-top: 0;
+}
+.merge-group,
+.merge-fields {
+  padding: 0;
+}
+.merge-group h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+}
+.merge-group .merge-items {
+  border-width: 1px 0 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+/* What it misses and what is not known, in line with its name. */
+.merge-says {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 0 32px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+.merge-says li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.merge-item.same .merge-says {
+  margin-left: 0;
+}
+.merge-aside {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.merge-other {
+  margin-left: auto;
+}
+.merge-fields > summary {
+  min-height: 44px;
+  padding: 12px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.merge-columns .check {
+  align-items: baseline;
+}
+.merge-fields .merge-columns {
+  padding: 0 16px 16px;
+}
+/* What decides: a requirement and its level on one line, below it the products it concerns. */
+.crit-panel {
+  padding: 0;
+}
+.crit-panel h2,
+.crit-known {
+  margin: 0;
+  padding: 16px;
+}
+.crit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.crit {
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+}
+.crit-known {
+  border-top: 1px solid var(--line);
+}
+/* The reason behind the ⓘ hangs from this row. */
+.crit-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.crit-row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The last word and the ⓘ stay together. */
+.crit-end {
+  white-space: nowrap;
+}
+.crit-end .tip-text {
+  white-space: normal;
+}
+.crit-end .info-tip {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.crit-fixed {
+  flex: none;
+  font-weight: 600;
+}
+.crit-row .prio-choice,
+.crit-row .prio-tag {
+  flex: none;
+}
+.crit-level {
+  min-width: 136px;
+  font-weight: 600;
+}
+.crit-level.prio-must {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+  background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%);
+}
+.crit-level.prio-out {
+  border-style: dashed;
+  color: var(--muted);
+}
+.crit-level option {
+  background: var(--surface);
+  color: var(--ink);
+}
+.crit.out .crit-text b {
+  color: var(--muted);
+}
+.crit-who {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--ink-2);
+}
+.crit-who .mark.unknown,
+.merge-group .mark.unknown {
+  border-color: var(--muted);
+  color: var(--muted);
+}
+.crit-name {
+  overflow-wrap: anywhere;
 }
 .merge-items {
   list-style: none;
@@ -4701,7 +4858,8 @@ dialog.gallery::backdrop {
   column-gap: 16px;
 }
 /* Its box ends on the baseline of the name: down to the middle of the letters. */
-.merge-item .check > input {
+.merge-item .check > input,
+.merge-columns .check > input {
   position: relative;
   top: 3px;
 }
@@ -4719,8 +4877,44 @@ dialog.gallery::backdrop {
 }
 @media (pointer: coarse) {
   .merge-table .select,
-  .merge-item .check {
+  .merge-item .check,
+  .merge-columns .check,
+  .crit .check,
+  .crit-level,
+  .merge-page .btn,
+  .start-ai .btn {
     min-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .merge-page .sticky-actions {
+    gap: 8px 12px;
+  }
+  .merge-page .sticky-actions .btn {
+    flex: 1 0 100%;
+  }
+  .merge-group h2,
+  .crit-panel h2 {
+    font-size: 18px;
+  }
+  /* The way back and the other table side by side, the title below. */
+  .merge-page .page-head h1 {
+    order: 1;
+    flex-basis: 100%;
+  }
+  /* A long name wraps in its button instead of pushing the other one down. */
+  .merge-page .page-head > a {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .merge-columns li {
+    width: 100%;
+  }
+  .merge-columns .check {
+    display: flex;
   }
 }
 .merge-changes s {
@@ -8256,6 +8450,9 @@ dialog.model3d-modal {
   gap: 8px;
   min-width: 0;
 }
+.start-steps > li:first-child .start-body {
+  gap: 16px;
+}
 .start-body h3,
 .start-body .field > span {
   font-size: 16px;
@@ -8275,12 +8472,6 @@ dialog.model3d-modal {
 }
 .start-row {
   justify-content: space-between;
-}
-.start-budget {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
 }
 .start-budget .input {
   width: 120px;
@@ -8352,6 +8543,9 @@ dialog.model3d-modal {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 1px 6px;
+}
+.start-field > .start-inline {
+  flex-wrap: nowrap;
 }
 .start-field {
   display: grid;

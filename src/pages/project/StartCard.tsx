@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addRequirementsWithRules, deleteProject, loadBundle, updateProject } from '../../db/repo'
 import { hasLink, linksIn } from '../../domain/links'
-import { startNeeded, startSteps, untouched } from '../../domain/start'
+import { isNamed, startNeeded, startSteps, untouched } from '../../domain/start'
 import { factsFromUrl } from '../../domain/url-facts'
 import { hostOf, normalizeUrl, parsePrice } from '../../domain/values'
 import { useI18n } from '../../i18n'
@@ -13,7 +13,7 @@ import { InfoTip } from '../../ui/InfoTip'
 import { CommitInput, CommitTextarea } from '../../ui/inputs'
 import { addFromLink, QuickAdd } from './QuickAdd'
 import { StartWithAi } from './StartWithAi'
-import type { ProjectData } from './useProjectData'
+import { shownOf, type ProjectData } from './useProjectData'
 
 /** Closed start cards, per comparison: a convenience of this device, so in its browser storage. */
 const closedKey = (projectId: string) => `propario.start-closed.${projectId}`
@@ -75,13 +75,19 @@ export function useDropIfUntouched(data: ProjectData | null | undefined, firstNa
   return !!data && !!firstName && untouched(data.project, firstName, data.products, data.requirements, data.properties)
 }
 
+/** A budget as typed; none when it is no amount. */
+function budgetOf(text: string): number | null {
+  const n = parsePrice(text)
+  return n !== null && n >= 0 ? n : null
+}
+
 /** How long after leaving a new comparison it is checked: enough for a last edit to be stored. */
 const LEAVE_DELAY = 300
 
 /**
- * Instead of an empty table: the shortest way to something to swipe. Its name and what one is
- * looking for, in one's own words (the comparison's goal; its links can become products), the
- * candidates, and, optionally, how much it may cost and what a product must be. Each is the same
+ * Instead of an empty table: the shortest way to something to swipe. Its name, what one is
+ * looking for, in one's own words (the comparison's goal; its links can become products), and how
+ * much it may cost; the candidates; and, optionally, what a product must be. Each is the same
  * input as in its own tab. A requirement typed here is a must; with a limit and a number ("Width
  * at most 60 cm") it gets its number field and an automatic check, as the requirements tab would
  * offer. Its other priorities wait in the requirements tab, for whoever needs them.
@@ -91,6 +97,21 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
   const toast = useToast()
   const { project, products, requirements } = data
   const steps = startSteps(project, products)
+  /**
+   * The comparison as it stands in the fields right now, for the AI: a click straight after typing
+   * comes before it is stored, and what could not be saved still stands there.
+   */
+  const first = useRef<HTMLLIElement>(null)
+  const latest = () => {
+    const typed = (field: string) => first.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${field}"]`)?.value ?? ''
+    return shownOf(
+      { ...data, project: { ...project, name: typed('name').trim() || project.name, description: typed('goal'), budget: budgetOf(typed('budget')) } },
+      m,
+      fmt,
+    )
+  }
+  /** Something says what is wanted: the goal, or at least a name of its own. */
+  const described = steps.goal || isNamed(project.name, m.home.newTitle)
   const links = linksIn(project.description).filter((url) => !products.some((p) => hasLink(p, url)))
   const [label, setLabel] = useState('')
   /** The unit of the common criterion chosen last, for a number typed without one. */
@@ -130,13 +151,14 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
         </button>
       </div>
       <ol className="start-steps">
-        <li>
-          {mark(1, steps.goal)}
+        <li ref={first}>
+          {mark(1, described)}
           <div className="start-body">
             <label className="start-inline start-name">
               <span className="start-label">{m.firstSteps.name}</span>
               <CommitInput
                 className="input"
+                name="name"
                 value={project.name}
                 placeholder={m.home.namePlaceholder}
                 autoFocus={fresh}
@@ -154,6 +176,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
               </div>
               <CommitTextarea
                 id="start-goal"
+                name="goal"
                 className="textarea"
                 rows={4}
                 value={project.description}
@@ -171,8 +194,18 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
                 ))}
               </div>
             )}
-            {/* The AI works from what was written, so it is offered once there is something. */}
-            {steps.goal && <StartWithAi data={data} />}
+            <label className="start-inline start-budget">
+              <span className="start-label">{m.firstSteps.budget}</span>
+              <CommitInput
+                className="input num"
+                name="budget"
+                inputMode="decimal"
+                value={fmt.amount(project.budget)}
+                onCommit={(v) => updateProject(project.id, { budget: budgetOf(v) })}
+              />
+            </label>
+            {/* The AI works from what was written; a name is enough. */}
+            {described && <StartWithAi data={data} latest={latest} />}
           </div>
         </li>
         <li>
@@ -186,28 +219,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
           </div>
         </li>
         <li>
-          {mark(3, steps.budget)}
-          <div className="start-body">
-            <div className="start-inline">
-              <h3>{m.firstSteps.budgetTitle}</h3>
-              <span className="start-optional">{m.firstSteps.optional}</span>
-              <label className="start-budget">
-                <span className="muted">{m.firstSteps.budget}</span>
-                <CommitInput
-                  className="input num"
-                  inputMode="decimal"
-                  value={fmt.amount(project.budget)}
-                  onCommit={(v) => {
-                    const n = parsePrice(v)
-                    return updateProject(project.id, { budget: n !== null && n >= 0 ? n : null })
-                  }}
-                />
-              </label>
-            </div>
-          </div>
-        </li>
-        <li>
-          {mark(4, requirements.length > 0)}
+          {mark(3, requirements.length > 0)}
           <div className="start-body">
             <div className="start-inline">
               <h3>{m.firstSteps.criteria}</h3>

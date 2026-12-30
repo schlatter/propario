@@ -11,6 +11,13 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   the share of the nice-to-haves a product meets, so the **fit of existing comparisons, and the order by it, can
   change**. The same products are ruled out as before, and nothing stored is changed: _Exclusion_ and _Avoid_ keep
   their meaning and are marked _must not_ and _better not_, _Info_ is a note
+- `Changed` Starting with your own AI takes one copy and one paste: a name is enough, a budget and a goal help. It proposes
+  at most seven criteria and up to eight products at once, without asking first
+- `Added` The preview of a table with criteria lets you make each one Must have or Nice to have, or leave it out, and sorts
+  the products at once: which meet every must-have, which fail one, and where a value is not known
+- `Changed` The start of a comparison has three steps: the budget stands with the name and the goal
+- `Fixed` With an AI connected in Settings, the start card offers to ask it every time, not only sometimes
+- `Fixed` A field's unit stays in the table for your AI, such as _Weight (g)_
 - `Fixed` _What's new_ has space between its entries, so it is clear where each one starts by @schlatter in #278
 - `Fixed` A requirement's result set by hand goes back to automatic with the third click
 - `Fixed` Requirements an AI proposes without products are checked: _Pressure sensor = yes_ and _Type = sonic_ create their

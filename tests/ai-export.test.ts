@@ -40,7 +40,7 @@ describe('copy for my AI', () => {
     expect(text).toContain('# Küchenschrank')
     expect(text).toContain(en.ai.prompt)
     expect(text).toContain('- [Must have] Budget ≤ €500 – Price ≤ 500')
-    expect(text).toContain('- [Must have] Max. Tiefe – Tiefe ≤ 40')
+    expect(text).toContain('- [Must have] Max. Tiefe – Tiefe (cm) ≤ 40')
     expect(text).toContain('### Nordhaus Arvika – Open')
     expect(text).toContain('- Not met: Max. Tiefe')
     expect(text).toContain('- Ratings: 4/5')
@@ -182,5 +182,18 @@ describe('product links in an answer', () => {
     expect(text).toContain('- Price: liked ≤ €2 (2 of 2), disliked ≥ €8 (2 of 2)')
     const plan = planMerge(textToGrids(text.slice(text.indexOf(`## ${en.ai.tableTitle}`))), products, [own])!
     expect(plan.columns.filter((c) => c.kind === 'field').map((c) => c.header)).toEqual(['Verdicts'])
+  })
+})
+
+describe('a field in a table for an AI', () => {
+  it('has its unit in brackets, unless its name says it as a word of its own', () => {
+    const header = (name: string, unit: string) => {
+      const prop = makeProperty('c', { name, type: 'number', unit })
+      return productTable({ products: [makeProduct('c', { model: 'Ada', values: { [prop.id]: 1 } })], properties: [prop] }, en).find((l) => l.startsWith('| '))
+    }
+    expect(header('Weight', 'g')).toContain('| Weight (g) |')
+    expect(header('Charge time', 'h')).toContain('| Charge time (h) |')
+    expect(header('Price per piece (ct)', 'ct')).toContain('| Price per piece (ct) |')
+    expect(header('Gewicht kg', 'kg')).toContain('| Gewicht kg |')
   })
 })

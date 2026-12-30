@@ -3,7 +3,7 @@ import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/
 import { planRequirements } from '../src/import/merge'
 import { textToGrids } from '../src/import/table-text'
 import { linksIn } from '../src/domain/links'
-import { planRules, ruleFromText, startNeeded, startSteps, untouched } from '../src/domain/start'
+import { isNamed, planRules, ruleFromText, startNeeded, startSteps, untouched } from '../src/domain/start'
 
 describe('links in a free text', () => {
   it('finds each link once, in order, without the punctuation after it', () => {
@@ -27,13 +27,13 @@ describe('the steps of the start', () => {
 
   it('are all open in a new comparison, and the card is needed', () => {
     const s = startSteps(project, [])
-    expect(s).toEqual({ goal: false, budget: false, product: false })
+    expect(s).toEqual({ goal: false, product: false })
     expect(startNeeded(s)).toBe(true)
   })
 
   it('are no longer needed once a candidate is there: goal, budget and requirements are optional', () => {
     const s = startSteps(project, [makeProduct('c')])
-    expect(s).toMatchObject({ goal: false, budget: false })
+    expect(s).toMatchObject({ goal: false })
     expect(startNeeded(s)).toBe(false)
     expect(startNeeded(startSteps({ ...project, budget: 80 }, []))).toBe(true)
   })
@@ -108,5 +108,12 @@ describe('rules of a table that cannot be checked automatically', () => {
   it('are not those about a number field an earlier rule adds', () => {
     expect([...planRules([draft('Load (kg)', 'gte', 2), draft('Load (kg)', 'filled', '')], []).byHand]).toEqual([])
     expect([...planRules([draft('Load (kg)', 'filled', ''), draft('Load (kg)', 'gte', 2)], []).byHand]).toEqual([0])
+  })
+})
+
+describe('a name of its own', () => {
+  it('is any but the one a comparison is made with', () => {
+    for (const name of ['New comparison', 'New comparison (2)', '', '  ']) expect(isNamed(name, 'New comparison')).toBe(false)
+    for (const name of ['Electric toothbrush', 'New comparison of lamps', 'Lamp (2)']) expect(isNamed(name, 'New comparison')).toBe(true)
   })
 })

@@ -409,7 +409,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await start.getByLabel('What are you looking for, and why?').blur()
   await expect(page.locator('input.title-input')).toHaveValue('Travel tripod')
 
-  // Instead of an empty table, four steps: name and goal, candidates, and, optionally, a budget and requirements.
+  // Instead of an empty table, three steps: name, goal and budget, candidates, and, optionally, requirements.
   await accessible(page, 'start card')
   // A new comparison has no fields yet, so it shows no tab for them.
   await expect(page.getByRole('tab', { name: /Fields/ })).toHaveCount(0)
@@ -469,14 +469,51 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await page.getByRole('button', { name: 'New comparison' }).first().click()
   await expect(start.getByLabel('Comparison name')).toBeFocused()
   // Typing straight away is checked above; here the name is set as a whole.
-  await start.getByLabel('Comparison name').fill('Tripod with AI')
-  // The AI works from what was written: it is offered once there is something.
   const ai = start.getByRole('region', { name: 'Optional with AI' })
   await expect(ai).toHaveCount(0)
+  await start.getByLabel('Comparison name').fill('Tripod with AI')
+  await start.getByLabel('Comparison name').press('Enter')
+  // A name is enough for the AI, and what goes to it stands there. A budget is in the request also
+  // when it was typed or taken out just before the click.
+  await expect(ai.getByText('Goes to your AI:')).toBeVisible()
+  const copyRequest = ai.getByRole('button', { name: 'Copy the request' })
+  const copiedRequest = () => page.evaluate(() => navigator.clipboard.readText())
+  // Also while saving takes long.
+  await page.route('**/api/changes', async (route) => {
+    await new Promise((r) => setTimeout(r, 300))
+    await route.continue()
+  })
+  for (const [typed, budget] of [
+    ['90', '€90'],
+    ['100', '€100'],
+    ['', ''],
+    ['70', '€70'],
+  ]) {
+    await page.evaluate(() => navigator.clipboard.writeText('-'))
+    const box = (await copyRequest.boundingBox())!
+    await start.getByLabel('At most (€)').fill(typed)
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect.poll(copiedRequest).toContain('# Tripod with AI')
+    const text = await copiedRequest()
+    if (budget) expect(text).toContain(`Budget ≤ ${budget}`)
+    else expect(text).not.toContain('Budget ≤')
+  }
+  await page.unrouteAll({ behavior: 'wait' })
+  // One that could not be saved still stands in the field, so the request has it; given up, it has not.
+  await page.route('**/api/changes', (route) => route.abort())
+  await start.getByLabel('At most (€)').fill('120')
+  await copyRequest.click()
+  await expect.poll(copiedRequest).toContain('Budget ≤ €120')
+  await expect(start.getByLabel('At most (€)')).toHaveAttribute('aria-invalid', 'true')
+  await page.unrouteAll({ behavior: 'wait' })
+  await page.getByRole('dialog', { name: 'Not saved' }).getByRole('button', { name: 'Close' }).click()
+  await start.getByLabel('At most (€)').press('Escape')
+  await expect(start.getByLabel('At most (€)')).toHaveValue('70')
+  await copyRequest.click()
+  await expect.poll(copiedRequest).toContain('Budget ≤ €70')
   await start.getByLabel('What are you looking for, and why?').fill('A light tripod for travelling that carries a camera.')
   await start.getByLabel('What are you looking for, and why?').blur()
-  await expect(ai.getByRole('button', { name: 'Copy the request' })).toBeEnabled()
-  // Writing keeps the hint closed, and the answer field waits until the request is copied.
+  // Writing keeps the hint closed.
   await start.getByLabel('What are you looking for, and why?').focus()
   await expect(start.locator('.tip-text').first()).toBeHidden()
   // … but pointing at its ⓘ shows it, right where one looks.
@@ -494,9 +531,9 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await goalTip.click()
   await expect(goalTip.locator('.tip-text')).toBeHidden()
   await start.getByLabel('At most (€)').click()
-  await expect(ai.getByLabel('Your AI’s answer')).toHaveCount(0)
-  await ai.getByRole('button', { name: 'Copy the request' }).click()
-  const request = await page.evaluate(() => navigator.clipboard.readText())
+  await copyRequest.click()
+  await expect.poll(copiedRequest).toContain('A light tripod')
+  const request = await copiedRequest()
   expect(request).toContain('# Tripod with AI')
   expect(request).toContain('A light tripod for travelling that carries a camera.')
   expect(request).toContain('| Priority | Requirement | Rule | Description |')
@@ -512,36 +549,78 @@ test('Ada keeps a comparison with a product and its picture', async () => {
         '| Important | Short when packed | Packed length (cm) <= 35 | |',
         '| Wish | Colour known | Colour is filled in | |',
         '',
-        '| Link | Brand | Model | Price | Load capacity (kg) | Packed length (cm) |',
-        '| --- | --- | --- | --- | --- | --- |',
-        '| https://shop.example/grip-3 | Gripa | Flex 3 | 63 | 3 | 30.5 |',
-        '| https://shop.example/octo-2 | Octo | Two | 26 | 2 | 31 |',
+        '| Link | Brand | Model | Price | Load capacity (kg) | Packed length (cm) | Comments |',
+        '| --- | --- | --- | --- | --- | --- | --- |',
+        '| https://shop.example/grip-3 | Gripa | Flex 3 | 63 | 3 | 30.5 | sturdy |',
+        '| https://shop.example/octo-2 | Octo | Two | 26 | 2 | 40 | |',
+        '| https://shop.example/tall-1 | Tall | One | 95 | 4 | | |',
         '',
         'Which lens do you use most?',
       ].join('\n'),
     )
-  await expect(ai.getByText('Its answer has 2 products and 3 requirements in tables.')).toBeVisible()
-  await ai.getByRole('button', { name: 'Take its table' }).click()
-  await expect(page.getByRole('heading', { name: 'Requirements (3)' })).toBeVisible()
-  await expect(page.getByText('Load capacity (kg) ≥ 2')).toBeVisible()
-  // A rule about a field nobody has is not promised as an automatic check.
-  await expect(page.getByText('Colour is filled in – checked by hand')).toHaveCount(1)
-  await accessible(page, 'preview with requirements')
-  // Taking it reads each new product's page once, as for a pasted link.
+  await expect(ai.getByText('Its answer has 3 products and 3 requirements in tables.')).toBeVisible()
+  // Nothing is read from a shop before it is taken: watched from here.
   const pages: string[] = []
   const onPage = (r: { url(): string }) => {
     if (r.url().includes('/api/product-image?')) pages.push(decodeURIComponent(r.url()))
   }
   page.on('request', onPage)
-  await page.getByRole('button', { name: 'Add 2, update 0, 3 requirements' }).click()
-  await expect.poll(() => pages.filter((u) => /grip-3|octo-2/.test(u)).length).toBe(2)
+  await ai.getByRole('button', { name: 'Take its table' }).click()
+  const criteria = page.getByRole('region', { name: 'What matters to you?' })
+  const criterion = (text: string) => criteria.getByRole('listitem').filter({ hasText: text })
+  await expect(criterion('Carries at least 2 kg')).toContainText('Load capacity ≥ 2 kg')
+  // The budget is one of them, and says at once which product is too expensive.
+  await expect(criterion('Budget ≤ €70')).toContainText('1 of 3: Tall One')
+  // A rule about a field nobody has is not promised as an automatic check.
+  await expect(criterion('Colour known')).toContainText('checked by hand')
+  // Another choice shows its effect before anything is saved, and can be taken back.
+  const level = (text: string) => criteria.getByRole('combobox', { name: `Priority: ${text}` })
+  await expect(level('Short when packed')).toHaveValue('nice')
+  await expect(criterion('Short when packed')).not.toContainText('of 3')
+  // A must-have all of them meet says so, and its reason opens where one looks.
+  await expect(criterion('Carries at least 2 kg')).toContainText('3 of 3')
+  const reason = criterion('Carries at least 2 kg').locator('button.info-tip')
+  await reason.click()
+  await expect(reason.locator('.tip-text')).toHaveText('camera and lens')
+  await expect(reason.locator('.tip-text')).toBeInViewport()
+  await reason.click()
+  // What is saved without having been asked for stands there without opening anything.
+  await expect(page.locator('details.merge-fields')).not.toHaveAttribute('open')
+  await expect(page.getByText('Also saved: Comments')).toBeVisible()
+  // The products stand in groups, and one whose must-have is not known is not said to meet it.
+  const group = (name: string) => page.getByRole('region', { name })
+  await expect(group('Meets every must-have (2)').getByRole('listitem')).toHaveCount(2)
+  await expect(group('Fails a must-have (1)')).toContainText('Tall One')
+  await level('Short when packed').selectOption('Must have')
+  await expect(group('Meets every must-have (1)')).toContainText('Gripa Flex 3')
+  await expect(group('Fails a must-have (2)').locator('.merge-item', { hasText: 'Octo Two' })).toContainText('Short when packed')
+  await expect(page.getByText('1 of 3 meet every must-have')).toBeVisible()
+  // The box still belongs to its product after it moved, and the bar counts what is ticked.
+  await page.getByRole('checkbox', { name: /Octo Two/ }).uncheck()
+  await expect(page.getByText('1 of 2 meet every must-have')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add 2 products, 3 requirements' })).toBeVisible()
+  await expect(group('Fails a must-have (2)')).toBeVisible()
+  await page.getByRole('checkbox', { name: /Octo Two/ }).check()
+  await expect(criterion('Short when packed')).toContainText('✕1 of 3: Octo Two')
+  await expect(criterion('Short when packed')).toContainText('?1 of 3: Tall One')
+  await level('Short when packed').selectOption('Leave out')
+  await expect(page.getByText('Also saved: Packed length (cm), Comments')).toBeVisible()
+  await expect(criterion('Short when packed')).not.toContainText('of 3')
+  await level('Short when packed').selectOption('Must have')
+  await level('Colour known').selectOption('Leave out')
+  await accessible(page, 'preview with requirements')
+  // Taking it reads each new product's page once, as for a pasted link.
+  expect(pages).toEqual([])
+  await page.getByRole('button', { name: 'Add 3 products, 2 requirements' }).click()
+  await expect.poll(() => pages.filter((u) => /grip-3|octo-2|tall-1/.test(u)).length).toBe(3)
   page.off('request', onPage)
-  await expect(page.getByRole('tab', { name: /Requirements/ })).toContainText('3')
-  await expect(page.getByRole('tab', { name: /Products/ })).toContainText('2')
+  await expect(page.getByRole('tab', { name: /Requirements/ })).toContainText('2')
+  await expect(page.getByRole('tab', { name: /Products/ })).toContainText('3')
   await expect(page.getByRole('tab', { name: /Fields/ })).toContainText('2')
   await page.getByRole('tab', { name: /Requirements/ }).click()
   await expect(page.getByLabel('Value: Carries at least 2 kg')).toHaveValue('2')
   await expect(page.getByLabel('Value: Short when packed')).toHaveValue('35')
+  await expect(page.getByRole('combobox', { name: 'Priority: Short when packed' })).toHaveValue('must')
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
@@ -1481,13 +1560,15 @@ test('Ada moves rows and decides by swiping', async () => {
   const criteriaFrom = page.getByRole('combobox', { name: 'Requirements from' })
   await expect(criteriaFrom.locator('option:checked')).toHaveText('Closes gently … (4 rows)')
   // A check taken from the words is shown as it is saved, also beside a rule nobody understands.
-  await expect(page.locator('.merge-item', { hasText: 'Inside at most' })).toContainText('Inside ≤ 40 cm')
-  await expect(page.locator('.merge-item', { hasText: 'Price max. 80' })).toContainText('Price ≤ 80')
+  const proposed = (text: string) => page.locator('.crit', { hasText: text })
+  await expect(proposed('Inside at most')).toContainText('≤ 40 cm')
+  await expect(proposed('Price max. 80')).toContainText('≤ 80')
   await criteriaFrom.selectOption('First idea (1 row)')
-  await expect(page.locator('.merge-item')).toHaveText([/First idea/])
+  await expect(proposed('First idea')).toBeVisible()
+  await expect(proposed('Closes gently')).toHaveCount(0)
   await criteriaFrom.selectOption('Closes gently … (4 rows)')
   await page.getByRole('checkbox', { name: 'new field “Joint”' }).uncheck()
-  await expect(page.locator('.merge-item', { hasText: 'Built well' })).toContainText('checked by hand')
+  await expect(proposed('Built well')).toContainText('checked by hand')
   await accessible(page, 'requirements of an answer')
   // Another table: the field comes back, with the answer in it.
   await page.getByRole('button', { name: 'Other table' }).click()
@@ -1502,8 +1583,8 @@ test('Ada moves rows and decides by swiping', async () => {
   await pasteBox.fill(deciding)
   await panel.getByRole('button', { name: 'Take its table' }).click()
   const edda = page.locator('.merge-item', { hasText: 'Edda' })
-  await expect(page.locator('.merge-columns')).toContainText('Selection, Exclusion reason, Purchased → left out, you decide')
-  await expect(edda.locator('.pill')).toHaveText(['New'])
+  await expect(page.getByText('Left out, you decide: Selection, Exclusion reason, Purchased')).toBeVisible()
+  await expect(edda.locator('.pill')).toHaveCount(0)
   // Saving reads from these sites, so they are seen before.
   await expect(page.getByText('After saving, Propario reads from these sites once.')).toBeVisible()
   await expect(edda.getByText('shop.example', { exact: true })).toBeVisible()
@@ -1511,7 +1592,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await page.getByRole('button', { name: 'Other table' }).click()
   await page.getByRole('textbox', { name: 'Table' }).fill(`${deciding}\n| https://shop.example/lund | Lund | 299 | https://shop.example/lund.jpg | | | |`)
   await page.getByRole('button', { name: 'Read table' }).click()
-  await expect(edda.locator('.pill')).toHaveText(['New', 'Excluded', 'Bought'])
+  await expect(edda.locator('.pill')).toHaveText(['Excluded', 'Bought'])
   await expect(edda).toContainText('too wide')
   // A picture from the same site names it once.
   await expect(page.locator('.merge-item', { hasText: 'Lund' })).not.toContainText('Picture')
@@ -1524,7 +1605,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await expect(page.getByRole('status').filter({ hasText: '1 new, 1 with changes' })).toBeVisible()
   await expect(page.locator('.merge-item.update')).toContainText('€244')
   await accessible(page, 'merge preview')
-  await page.getByRole('button', { name: 'Add 1, update 1' }).click()
+  await page.getByRole('button', { name: 'Add 1 product, update 1' }).click()
   await expect(page.getByText('1 added, 1 updated.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Dora', exact: true })).toBeVisible()
   await expect(page.locator('table.grid tbody tr', { hasText: 'Arvika' })).toContainText('244')
@@ -2030,6 +2111,65 @@ test('a comparison exported as .json comes back on the import page whole, its pi
   await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('link', { name: 'Exported tent' })).toHaveCount(0)
+})
+
+test('Ada starts with the AI she connected, and can still paste an answer', async () => {
+  const { page } = ada
+  await expect(page.getByRole('heading', { name: 'Comparisons', exact: true })).toBeVisible()
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  // No provider is called: the server's answers about it are given here.
+  const table = (model: string) =>
+    `| Priority | Requirement | Rule |\n| --- | --- | --- |\n| Must have | Light | Weight (g) <= 200 |\n\n| Link | Model | Price | Weight (g) |\n| --- | --- | --- | --- |\n| https://shop.example/${model} | ${model} | 40 | 150 |`
+  let asked = ''
+  await page.route('**/api/me/ai', (route) => route.fulfill({ json: { provider: 'anthropic', model: 'claude', keyHint: 'abcd' } }))
+  await page.route('**/api/me/ai/models', (route) => route.fulfill({ json: ['claude'] }))
+  await page.route('**/api/ai/ask', async (route) => {
+    asked = (route.request().postDataJSON() as { text: string }).text
+    await route.fulfill({ json: { answer: `Two types.\n\n${table('Sonic-1')}` } })
+  })
+  await go(page, 'Settings')
+  const aiSwitch = page.getByRole('group', { name: 'Ask your AI from Propario' })
+  await aiSwitch.getByRole('button', { name: 'On, with an API key' }).click()
+  await expect(page.getByText('key …abcd')).toBeVisible()
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New comparison' }).first().click()
+  const start = page.getByRole('region', { name: 'Get started' })
+  await start.getByLabel('Comparison name').fill('Toothbrush')
+  await start.getByLabel('Comparison name').press('Enter')
+  const ai = start.getByRole('region', { name: 'Optional with AI' })
+  const ask = ai.getByRole('button', { name: 'Ask Claude (Anthropic)' })
+  // Opened again, too: that an AI is connected is known only a moment after the page is there.
+  await expect(ask).toBeVisible()
+  await page.reload()
+  await expect(ask).toBeVisible()
+  await expect(ai.getByText('Goes to your AI:')).toBeVisible()
+  await accessible(page, 'start card with a connected AI')
+  await start.getByLabel('At most (€)').fill('60')
+  await ask.click()
+  await expect(ai.getByText('Its answer has 1 product and 1 requirement in tables.')).toBeVisible()
+  expect(asked).toContain('# Toothbrush')
+  expect(asked).toContain('Budget ≤ €60')
+  // Another AI, or no credit: copying brings the field for an answer here as well.
+  await expect(ai.getByLabel('Your AI’s answer')).toHaveCount(0)
+  await ai.getByRole('button', { name: 'Copy the request' }).click()
+  await expect(ai.getByLabel('Your AI’s answer')).toBeVisible()
+  await ai.getByLabel('Your AI’s answer').fill(table('Sonic-2'))
+  await expect(ai.getByRole('button', { name: 'Take its table' })).toHaveCount(2)
+  await ai.getByRole('button', { name: 'Take its table' }).first().click()
+  await expect(page.locator('.merge-item', { hasText: 'Sonic-1' })).toBeVisible()
+  await page.goBack()
+
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await go(page, 'Settings')
+  await aiSwitch.getByRole('button', { name: 'Off' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Off' }).click()
+  await expect(aiSwitch.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
+  await page.unroute('**/api/me/ai')
+  await page.unroute('**/api/me/ai/models')
+  await page.unroute('**/api/ai/ask')
 })
 
 test('Ada invites Grace, who joins and sees nothing that is not hers', async ({ browser }) => {

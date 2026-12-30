@@ -17,7 +17,7 @@ import type { Messages } from '../i18n/en'
 import { isFavorite, statusOf } from './verdict.ts'
 import { linkKey, unescapeLinks, withoutTracking } from './links.ts'
 import { displayName, exclusionText, formatValue } from './display.ts'
-import { evaluate, isReversed, opText, type Summary } from './requirements.ts'
+import { evaluate, isBudget, isComplete, opText, type Summary } from './requirements.ts'
 import { reviewSummary } from './reviews.ts'
 import { productTargetFor, reqTargetFor } from '../import/synonyms.ts'
 import type { Cell, Grid } from '../import/excel'
@@ -90,19 +90,29 @@ function tasteLines(t: Taste, people: string[], m: Messages, fmt: Formatters): s
   return [...lines, '']
 }
 
+/** A requirement's rule after its words, as " – Depth (cm) ≤ 40"; nothing when it is checked by hand. */
+function ruleOf(r: Requirement, propMap: Map<string, PropertyDef>, m: Messages, fmt: Formatters): string {
+  const c = r.condition
+  if (!c || !isComplete(c)) return ''
+  const field = c.target.kind === 'property' ? propMap.get(c.target.propertyId) : null
+  const target = c.target.kind !== 'property' ? m.field[c.target.kind] : field ? withUnit(field) : '?'
+  return ` – ${target} ${opText(c.op, m)}${c.value !== undefined && c.value !== '' ? ` ${written(c.value, fmt.decimal)}` : ''}`
+}
+
+/** A field's name with its unit, unless the name says it already, as a word of its own: "Weight" does not say "g". */
+const withUnit = (p: PropertyDef) => {
+  const at = p.unit ? p.name.toLowerCase().lastIndexOf(p.unit.toLowerCase()) : -1
+  const says = at >= 0 && !/\p{L}$/u.test(p.name.slice(0, at)) && !/^\p{L}/u.test(p.name.slice(at + p.unit.length))
+  return p.unit && !says ? `${p.name} (${p.unit})` : p.name
+}
+
 export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request = m.ai.prompt): string {
   const lines: string[] = [`# ${d.project.name}${d.project.category ? ` (${d.project.category})` : ''}`, '', request.trim() || m.ai.prompt, '']
   if (d.project.description) lines.push(d.project.description, '')
 
-  const rule = (r: Requirement) => {
-    const c = r.condition
-    if (!c) return ''
-    const target = c.target.kind !== 'property' ? m.field[c.target.kind] : (d.propMap.get(c.target.propertyId)?.name ?? '?')
-    return ` – ${target} ${opText(c.op, m)}${c.value !== undefined && c.value !== '' ? ` ${written(c.value, fmt.decimal)}` : ''}`
-  }
   if (d.rules.length) {
     lines.push(`## ${m.product.requirements}`)
-    for (const r of d.rules) lines.push(`- [${m.priority[r.priority]}] ${r.label}${rule(r)}${r.description ? ` – ${r.description}` : ''}`)
+    for (const r of d.rules) lines.push(`- [${m.priority[r.priority]}] ${r.label}${ruleOf(r, d.propMap, m, fmt)}${r.description ? ` – ${r.description}` : ''}`)
     lines.push('')
   }
   const t = taste(d.products, d.properties, d.me)
@@ -154,25 +164,21 @@ export function comparisonForAi(d: Input, m: Messages, fmt: Formatters, request 
 }
 
 /**
- * The start of a comparison for one's own AI: what the person wrote (name, goal, budget, and
- * any requirements and product links already there) with the request to propose requirements,
- * candidates and open questions – answered in two tables Propario reads back: requirements with
- * a rule it can check (src/import/merge.ts `planRequirements`), and products with their links
- * and the values those rules look at (`planMerge`).
+ * The start of a comparison for one's own AI: what the person wrote (a name is enough; goal,
+ * budget, requirements and product links where they are there) with one request: a few criteria
+ * and products at once, no questions first, and every later reply with the whole tables again, so
+ * one can stop at any time. Propario reads the two tables back: requirements with a rule it can
+ * check (src/import/merge.ts `planRequirements`), and products with their links and the values
+ * those rules look at (`planMerge`).
  */
 export function startForAi(d: Pick<Input, 'project' | 'products' | 'rules' | 'propMap'>, m: Messages, fmt: Formatters): string {
   const p = d.project
   const lines: string[] = [`# ${p.name}${p.category ? ` (${p.category})` : ''}`, '', m.ai.startPrompt, '']
   if (p.description.trim()) lines.push(`## ${m.project.descriptionLabel}`, '', p.description.trim(), '')
-  // A limit an older comparison holds as unwanted stands only below, with that word: here it would read as wanted.
-  const budget = [
-    p.budget != null && !isReversed(p.budgetPriority ?? 'must') && `- ${m.budget.label}: ≤ ${fmt.money(p.budget)}`,
-    p.budgetMin != null && !isReversed(p.budgetMinPriority ?? 'wish') && `- ${m.budget.label}: ≥ ${fmt.money(p.budgetMin)}`,
-  ].filter((l) => l !== false)
-  if (budget.length) lines.push(...budget, '')
   if (d.rules.length) {
     lines.push(`## ${m.product.requirements}`)
-    for (const r of d.rules) lines.push(`- [${m.priority[r.priority]}] ${r.label}`)
+    // The budget is one of them (`withBudget`), and its words are its rule.
+    for (const r of d.rules) lines.push(`- [${m.priority[r.priority]}] ${r.label}${isBudget(r) ? '' : ruleOf(r, d.propMap, m, fmt)}`)
     lines.push('')
   }
   const known = d.products.filter((x) => x.url || displayName(x, m))
@@ -235,7 +241,7 @@ export function productTable(d: Pick<Input, 'products' | 'properties'>, m: Messa
     .filter(([key]) => ['url', 'brand', 'model', 'price'].includes(key) || d.products.some((p) => p[key]))
     .map(([key, label]) => [label, (p: Product) => (key === 'price' ? (p.price === null ? '' : String(toCents(p.price))) : String(p[key] ?? ''))])
   const fields: [string, (p: Product) => string][] = d.properties.map((prop) => [
-    prop.unit && !prop.name.toLowerCase().includes(prop.unit.toLowerCase()) ? `${prop.name} (${prop.unit})` : prop.name,
+    withUnit(prop),
     (p) => {
       const v = p.values?.[prop.id]
       if (v === null || v === undefined) return ''
@@ -346,7 +352,8 @@ const MAX_HEADER = 40
 export function splitAnswer(text: string, isField?: IsField): { prose: string; rows: number; requirements: number; linked: boolean } {
   const prose = text
     .split('\n')
-    .filter((l) => !l.trim().startsWith('|'))
+    // The tables, and the code block they were asked for in.
+    .filter((l) => !/^\s*(\||```)/.test(l))
     .join('\n')
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/\n{3,}/g, '\n\n')

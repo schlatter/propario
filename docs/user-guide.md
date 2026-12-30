@@ -46,19 +46,24 @@ Both stay as you left them on this device.
   bothers you about it, links included. The text becomes the comparison's goal (in _Notes_); the
   category can be set next to the name at the top. Left without anything in it, by closing the
   start card or going back, the new comparison is removed again.
-- **Get started:** a new comparison shows four steps instead of an empty table: name and goal (each
-  link in it can become a product with one click), the candidates, and, optionally, a budget and
-  what a product must be. A name and a few links are enough: with a candidate in, **Swipe** goes
+- **Get started:** a new comparison shows three steps instead of an empty table: name, goal (each
+  link in it can become a product with one click) and, optionally, a budget; the candidates; and,
+  optionally, what a product must be. A name and a few links are enough: with a candidate in, **Swipe** goes
   through them. A requirement typed here is a must; with a limit and a number, such as _Width at
   most 60 cm_, it gets its number field and an automatic check; width, height, depth and weight are
   offered with one click. The card stays while you work in it; **Swipe** or ✕ closes it, on this
   device. Opened again with a candidate in, it does not come back.
-- **Optional with AI** (in the first step, once a few sentences are there): _Copy the request_
-  hands your name, text, budget and links to the AI you use, asking for requirements with a rule
-  Propario can check, up to five candidates with links and values, and what it still needs to
-  know. Paste its answer into the field that then opens, then _Take its table_: requirements and
-  products appear in _Add from a table_, where you tick what to keep. With your AI
-  connected in Settings, _Ask_ sends the request from here instead, and only when you click it.
+- **Optional with AI** (in the first step, once the comparison has a name): _Copy the request_
+  hands your name, category, text, budget, requirements, and the products' names and links to the
+  AI you use. A name is enough. It asks for a short overview, at most seven criteria with their
+  reason, at most three of them Must have, and up to eight products with links and values, at once
+  and without questions first. Chat on as long as you like: every later answer that changes
+  something should end with both complete tables. Then copy the last answer once, paste it into the field that
+  opened, and choose _Take its table_. In _Add from a table_ you make each criterion Must have
+  or Nice to have, or leave it out; below a must-have stands at once which products miss it and
+  where its value is not known. Nothing is saved before you add it. An AI may ignore the limits;
+  Propario then shows all it sent. With your AI connected in Settings, _Ask_ sends the same request
+  from here instead, and only when you click it.
 - **Stage:** each comparison moves from _Researching_ to _Comparing_, _Decided_ and _Purchased_.
   In a comparison the stage is the coloured dot before its name; select it to change the stage.
 - **At the top:** one main action that follows where you are: **Swipe** while products wait for

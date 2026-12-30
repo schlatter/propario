@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/db/factories'
 import { splitAnswer, startForAi } from '../src/domain/ai-export'
-import { evaluate } from '../src/domain/requirements'
+import { evaluate, withBudget } from '../src/domain/requirements'
 import { planRule, planRules } from '../src/domain/start'
 import type { Formatters } from '../src/i18n'
 import { de } from '../src/i18n/de'
@@ -14,14 +14,28 @@ import { textToGrids } from '../src/import/table-text'
 const fmt = { money: (n) => `€${n}`, date: (s) => s, number: (n) => String(n), dateTime: (s) => s, relative: (s) => s, bytes: (n) => `${n}` } as Formatters
 
 describe('the start request for one’s own AI', () => {
-  it('carries what was written and asks for the two tables', () => {
+  it('carries what was written, each requirement once with its rule, and asks for the two tables', () => {
     const project = makeProject({ name: 'Travel tripod', description: 'Light, always in the day bag. Ours: https://shop.example/big', budget: 80 })
-    const text = startForAi({ project, products: [makeProduct(project.id, { url: 'https://shop.example/mini' })], rules: [], propMap: new Map() }, en, fmt)
+    const load = makeProperty(project.id, { name: 'Load capacity', type: 'number', unit: 'kg' })
+    const rules = withBudget(
+      project,
+      [
+        makeRequirement(project.id, { label: 'Carries our camera', condition: { target: { kind: 'property', propertyId: load.id }, op: 'gte', value: 2 } }),
+        makeRequirement(project.id, { label: 'Feels solid', priority: 'wish' }),
+      ],
+      { max: 'Budget ≤ €80', min: '' },
+    )
+    const text = startForAi(
+      { project, products: [makeProduct(project.id, { url: 'https://shop.example/mini' })], rules, propMap: new Map([[load.id, load]]) },
+      en,
+      fmt,
+    )
     expect(text).toContain('# Travel tripod')
     expect(text).toContain(en.ai.startPrompt)
     expect(text).toContain(en.ai.linkRule)
     expect(text).toContain('Light, always in the day bag. Ours: https://shop.example/big')
-    expect(text).toContain('Budget: ≤ €80')
+    expect(text).toContain('- [Must have] Budget ≤ €80\n- [Must have] Carries our camera – Load capacity (kg) ≥ 2\n- [Nice to have] Feels solid\n')
+    expect(text.match(/€80/g)).toHaveLength(1)
     expect(text).toContain('https://shop.example/mini')
     expect(text).toContain('| Priority | Requirement | Rule | Description |')
     expect(text).toContain(`| ${en.field.url} | Brand | Model | Price | … |`)
@@ -138,15 +152,114 @@ describe('an answer as a chat AI really writes it', () => {
     ])
   })
 
-  it('asks for up to 10 products, limits as <= or >=, and a check of each must rule', () => {
-    const text = startForAi({ project: makeProject({ name: 'Stativ', description: 'leicht' }), products: [], rules: [], propMap: new Map() }, de, fmt)
-    expect(text).toContain('bis zu 10 Produkte')
-    expect(text).toContain('nie =')
-    expect(text).toContain('Eine Muss-Regel, die keiner erfüllt, ist zu streng')
+  it.each([
+    [
+      'en',
+      en,
+      ['at most 7, at most 3 of them Must have', 'Up to 8 products', 'without asking us anything first', 'both complete tables again', 'one code block'],
+    ],
+    [
+      'de',
+      de,
+      ['höchstens 7, davon höchstens 3 Muss', 'Bis zu 8 Produkte', 'ohne uns vorher etwas zu fragen', 'beiden vollständigen Tabellen', 'einem Codeblock'],
+    ],
+  ])('is asked for with a name alone, in one go and with few criteria (%s)', (_lang, m, asked) => {
+    const text = startForAi({ project: makeProject({ name: 'Stativ' }), products: [], rules: [], propMap: new Map() }, m, fmt)
+    for (const words of asked) expect(text).toContain(words)
+    expect(text).not.toContain(`## ${m.product.requirements}`)
+  })
+
+  it.each([
+    ['en', en],
+    ['de', de],
+  ])('shows rules by examples that Propario checks by itself (%s)', (_lang, m) => {
+    const line = m.ai.startFormat.split('\n').find((l) => l.includes('USB-C'))!
+    const rules = [...line.matchAll(/[“„]([^“”„]+)[”“]/g)].map(([, rule]) => rule)
+    expect(rules).toHaveLength(4)
+    expect(
+      planRules(
+        rules.map((rule) => ({ label: 'x', rule, condition: parseRuleText(rule) })),
+        [],
+      ).byHand.size,
+    ).toBe(0)
+  })
+
+  it('may have its tables right below each other', () => {
+    const grids = textToGrids(answerEn.replace(/\n\n(?=\|)/g, '\n'))
+    expect(grids).toHaveLength(textToGrids(answerEn).length)
+    expect(grids.map((g) => g.length)).toEqual(textToGrids(answerEn).map((g) => g.length))
+  })
+
+  it('keeps every product of a table with lines of dashes in it', () => {
+    const models = (...rows: string[]) =>
+      textToGrids(['| Model | Price | Weight (g) |', '| --- | --- | --- |', ...rows].join('\n')).map((g) => g.slice(1).map((r) => r[0]?.w))
+    const [a, b, c] = ['| Ada | 1 | 10 |', '| Bo | 2 | 20 |', '| Cleo | 3 | 30 |']
+    expect(models(a, b, '| --- | --- | --- |', c)).toEqual([['Ada', 'Bo', 'Cleo']])
+    expect(models(a, b, '| --- | --- | --- |')).toEqual([['Ada', 'Bo']])
+    expect(models(a, '| --- |', b, '| -- | -- | -- |', c)).toEqual([['Ada', 'Bo', 'Cleo']])
+  })
+
+  it('takes no product for the next header, and a header said twice for one', () => {
+    const read = (text: string) => textToGrids(text).map((g) => g.slice(1).map((r) => r[0]?.w))
+    const linked = (n: string) => `| ${n} | 1 | [Shop](https://shop.example/${n}) | [Link](https://maker.example/${n}) |`
+    const head = '| Model | Price | Shop | Link |\n| --- | --- | --- | --- |'
+    expect(read([head, linked('A'), linked('B'), '| --- | --- | --- | --- |', linked('C')].join('\n'))).toEqual([['A', 'B', 'C']])
+    expect(read([head, linked('A'), head, linked('B')].join('\n'))).toEqual([['A', 'B']])
+    expect(
+      read('| Priority | Requirement | Rule |\n| --- | --- | --- |\n| Must | Price | Price (max. 100 €) |\n| --- | --- | --- |\n| Must | Quiet | |'),
+    ).toEqual([['Must', 'Must']])
+    expect(read('| Priority | Requirement |\n| --- | --- |\n| Must | Quiet |\n| Model | Price |\n| --- | --- |\n| A | 1 |')).toEqual([['Must'], ['A']])
+  })
+
+  it('reads a line of very many spaces in a moment', () => {
+    const started = performance.now()
+    textToGrids(`| Model | Price |\n| --- | --- |\n| Ada | 1 |\n${' '.repeat(200_000)}x\n|${' '.repeat(200_000)}x`)
+    expect(performance.now() - started).toBeLessThan(2000)
+  })
+
+  it('says a rule only when it is a whole one', () => {
+    const depth = makeProperty('c', { name: 'Tiefe', type: 'number', unit: 'mm' })
+    const half = makeRequirement('c', { label: 'Half', condition: { target: { kind: 'property', propertyId: depth.id }, op: 'lte' } })
+    const text = startForAi({ project: makeProject({ name: 'Cabinet' }), products: [], rules: [half], propMap: new Map([[depth.id, depth]]) }, en, fmt)
+    expect(text).toContain('- [Must have] Half\n')
+  })
+
+  it('may come in a code block, which is no part of its words', () => {
+    const fenced = answer.replace('## Anforderungen', 'Kurz:\n\n```markdown').replace(/$/, '```\nPasst das?')
+    expect(splitAnswer(fenced)).toMatchObject({ rows: 2, requirements: 2 })
+    expect(splitAnswer(fenced).prose).not.toContain('`')
+  })
+
+  it('does not double the budget, but keeps another price limit', () => {
+    const table = (rule: string) => textToGrids(`| Priority | Requirement | Rule |\n| --- | --- | --- |\n| Must | Affordable | ${rule} |\n| Must | Quiet | |`)
+    const budget = withBudget(makeProject({ budget: 100 }), [], { max: 'Budget ≤ €100', min: '' })
+    const labels = (rule: string, rules = budget) => planRequirements(table(rule), rules).map((r) => r.label)
+    expect(labels('Price <= 100')).toEqual(['Quiet'])
+    expect(labels('Price <= 80')).toEqual(['Affordable', 'Quiet'])
+    expect(labels('Price >= 100')).toEqual(['Affordable', 'Quiet'])
+    expect(labels('Price <= 100', [])).toEqual(['Affordable', 'Quiet'])
+    // Only a limit that counts at least as much makes another superfluous.
+    const budgetAs = (priority: 'avoid' | 'exclusion' | 'wish') =>
+      withBudget(makeProject({ budget: 100, budgetPriority: priority }), [], { max: 'Budget ≤ €100', min: '' })
+    expect(labels('Price <= 100', budgetAs('avoid'))).toEqual(['Affordable', 'Quiet'])
+    expect(labels('Price <= 100', budgetAs('wish'))).toEqual(['Affordable', 'Quiet'])
+    expect(labels('Price <= 100', budgetAs('exclusion'))).toEqual(['Affordable', 'Quiet'])
+    expect(planRequirements(textToGrids('| Priority | Requirement |\n| --- | --- |\n| Must | Price at most 100 |'), budget)).toEqual([])
   })
 })
 
 describe('the check a requirement gets', () => {
+  it('finds the field a column finds, by its meaning', () => {
+    const field = (name: string, type: 'number' | 'text', unit = '') => makeProperty('c', { name, type, unit })
+    const depth = field('Tiefe', 'number', 'mm')
+    const colour = field('Farbe', 'text')
+    expect(planRule('Depth at most 35 cm', null, [depth])).toMatchObject({ target: { id: depth.id }, value: 350 })
+    expect(planRule('Black', parseRuleText('Colour = black'), [colour])).toMatchObject({ target: { id: colour.id } })
+    // Of two, the first: the column's values go there.
+    const all = [field('Gesamttiefe', 'number', 'mm'), field('Tiefe', 'number', 'cm')]
+    expect(planRule('Compact', parseRuleText('Depth (cm) <= 35'), all)).toMatchObject({ target: { id: all[0].id }, value: 350 })
+  })
+
   const load = makeProperty('c', { name: 'Load capacity', type: 'number', unit: 'kg' })
 
   it('uses the field the rule names, with or without its unit', () => {
