@@ -23,7 +23,7 @@ import {
 } from '../domain/values'
 import { inUnit } from '../domain/page-import'
 import { normalizeGtin } from '../shared/product-facts.ts'
-import { isBrandName, GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory, wordAfterNumber } from './normalize'
+import { bracketUnit, fieldUnit, isBrandName, GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory, wordAfterNumber } from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
 
 // ---------- grid ----------
@@ -778,9 +778,9 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
     .filter(({ pt }) => tokens.every((t) => pt.includes(t)))
     .sort((a, b) => a.pt.length - b.pt.length)
   if (!candidates.length) return null
-  const { c } = candidates[0]
-  const limit = inUnit(value, wordAfterNumber(text), c.unit)
-  return limit === null ? null : { propertyName: c.propertyName, op, value: limit }
+  // Converted when it is saved (resolveCondition): until then the column's unit can still be corrected.
+  const unit = wordAfterNumber(text)
+  return { propertyName: candidates[0].c.propertyName, op, value, ...(unit ? { unit } : {}) }
 }
 
 // ---------- commit ----------
@@ -873,7 +873,14 @@ function addRequirements(bundle: ProjectBundle, drafts: DraftRequirement[]) {
   }
 }
 
-function resolveCondition(c: DraftCondition | null, props: PropertyDef[]): Condition | null {
+/** Whether a requirement's rule will check these columns; if not, it is checked by hand. */
+export const ruleHolds = (c: DraftCondition, columns: ColumnMapping[]) =>
+  resolveCondition(
+    c,
+    columns.filter((x) => x.target === 'property').map((x) => ({ id: x.header, name: x.propertyName.trim() || x.header, unit: x.unit })),
+  ) !== null
+
+function resolveCondition(c: DraftCondition | null, props: Pick<PropertyDef, 'id' | 'name' | 'unit'>[]): Condition | null {
   if (!c) return null
   if (c.propertyName === null) return { target: { kind: 'price' }, op: c.op, value: c.value }
   const wanted = norm(c.propertyName)
@@ -882,7 +889,7 @@ function resolveCondition(c: DraftCondition | null, props: PropertyDef[]): Condi
     props.find((p) => norm(`${p.name} (${p.unit})`) === wanted) ??
     props.find((p) => norm(`${p.name} ${p.unit}`) === wanted)
   if (prop) {
-    const value = typeof c.value === 'number' ? inUnit(c.value, c.unit ?? '', prop.unit) : c.value
+    const value = typeof c.value === 'number' ? inUnit(c.value, c.unit || bracketUnit(c.propertyName).unit, fieldUnit(prop)) : c.value
     return value === null ? null : { target: { kind: 'property', propertyId: prop.id }, op: c.op, value }
   }
   return isBrandName(c.propertyName) ? { target: { kind: 'brand' }, op: c.op, value: c.value } : null

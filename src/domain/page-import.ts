@@ -13,7 +13,7 @@
  *   the shop rather than the product (shipping, payment, manufacturer address, notes).
  */
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
-import { norm, splitUnit } from '../import/normalize.ts'
+import { norm, splitUnit, unitWord } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
 import { isLego, legoField, legoUnit, setNumber } from './lego.ts'
 import { bestOffer } from './offers.ts'
@@ -82,32 +82,6 @@ export function meaning(name: string): string {
 
 const LENGTH: Record<string, number> = { mm: 0.1, cm: 1, m: 100 }
 const MASS: Record<string, number> = { g: 0.001, kg: 1 }
-
-/** Other ways to write a unit. */
-const UNIT_WORDS: Record<string, string> = {
-  millimeter: 'mm',
-  zentimeter: 'cm',
-  centimeter: 'cm',
-  meter: 'm',
-  gramm: 'g',
-  gram: 'g',
-  kilogramm: 'kg',
-  kilogram: 'kg',
-  liter: 'l',
-  'db(a)': 'db',
-  dba: 'db',
-  inch: 'zoll',
-  '"': 'zoll',
-  qm: 'm²',
-}
-const unitWord = (unit: string) => {
-  const u = unit
-    .trim()
-    .toLowerCase()
-    .replace(/(met|lit)re/, '$1er')
-    .replace(/(er|gram)s$/, '$1')
-  return Object.hasOwn(UNIT_WORDS, u) ? UNIT_WORDS[u] : u
-}
 
 /** Converts between mm/cm/m or g/kg; null when the units do not belong together. */
 export function convert(n: number, from: string, to: string): number | null {

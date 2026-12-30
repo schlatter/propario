@@ -14,6 +14,7 @@ import {
   previewProducts,
   reanalyzeSheet,
   rereadRequirements,
+  ruleHolds,
   type ColumnMapping,
   type SheetDraft,
   type SheetKind,
@@ -344,6 +345,8 @@ function SheetEditor({
 }) {
   const { m, fmt } = useI18n()
   const grid = draft.grids[sheet.sheetName]
+  // The columns its rules look at: its own, or those of the products it belongs to.
+  const ruleColumns = (sheet.kind === 'products' ? sheet : draft.sheets.find((s) => s.sheetName === sheet.attachTo))?.columns ?? []
   const preview = useMemo(() => (sheet.kind === 'products' ? previewProducts(draft, sheet) : []), [draft, sheet])
   const productSheets = draft.sheets.filter((s) => s.kind === 'products')
 
@@ -614,11 +617,12 @@ function SheetEditor({
                     </td>
                     <td className="small" style={{ whiteSpace: 'nowrap' }}>
                       {r.condition && (
-                        <span className="pill pass">
+                        <span className={ruleHolds(r.condition, ruleColumns) ? 'pill pass' : 'muted'}>
                           {r.condition.propertyName ?? m.field.price} {opText(r.condition.op, m)}{' '}
                           {r.condition.propertyName === null && typeof r.condition.value === 'number'
                             ? fmt.money(r.condition.value)
-                            : written(r.condition.value, fmt.decimal)}
+                            : `${written(r.condition.value, fmt.decimal)} ${r.condition.unit ?? ''}`.trimEnd()}
+                          {!ruleHolds(r.condition, ruleColumns) && ` – ${m.merge.byHand}`}
                         </span>
                       )}
                     </td>

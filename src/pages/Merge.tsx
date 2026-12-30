@@ -131,7 +131,7 @@ export function MergePage() {
   const shown = !!plan || reqs.length > 0
   const ruleText = (r: DraftRequirement) =>
     r.condition
-      ? `${r.condition.propertyName ?? m.field.price} ${opText(r.condition.op, m)} ${written(r.condition.value, fmt.decimal)}`.trim()
+      ? `${r.condition.propertyName ?? m.field.price} ${opText(r.condition.op, m)} ${written(r.condition.value, fmt.decimal)} ${r.condition.unit ?? ''}`.trim()
       : /[\p{L}\p{N}]/u.test(r.rule ?? '')
         ? r.rule!
         : ''

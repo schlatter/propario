@@ -140,6 +140,22 @@ describe('units of a column', () => {
   })
 })
 
+describe('units in the name of a field', () => {
+  it('a name that ends like a unit has none, and a unit in brackets counts', () => {
+    const read = (name: string, unit: string, header: string, cell: string) => {
+      const field = makeProperty('p', { name, type: 'number', unit })
+      return planMerge(textToGrids(`| Modell | ${header} |\n|---|---|\n| Neu | ${cell} |`), [], [field])!.items[0].incoming.values[field.id]
+    }
+    expect(read('Höhe min', 'cm', 'Höhe min', '95')).toBe(95)
+    expect(read('Höhe min', 'm', 'Höhe min', '95')).toBe(95)
+    expect(read('Größe L', 'cm', 'Größe L', '95')).toBe(95)
+    expect(read('Breite (mm)', '', 'Breite (cm)', '95')).toBe(950)
+    expect(read('Leistung', 'Watt', 'Leistung (W)', '95')).toBe(95)
+    expect(read('Laufzeit', 'Stunden', 'Laufzeit (h)', '95')).toBe(95)
+    expect(read('Versand', '€', 'Versand (EUR)', '95')).toBe(95)
+  })
+})
+
 describe('applying a merge', () => {
   beforeEach(async () => {
     await testServer().person('Ada', true).use()

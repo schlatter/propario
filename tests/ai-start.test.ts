@@ -6,7 +6,7 @@ import { planRule, rulesByHand } from '../src/domain/start'
 import type { Formatters } from '../src/i18n'
 import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
-import { analyzeGrids, buildBundles, parseRuleText } from '../src/import/excel'
+import { analyzeGrids, buildBundles, parseRuleText, ruleHolds } from '../src/import/excel'
 import { planMerge, planRequirements } from '../src/import/merge'
 import { textToGrids } from '../src/import/table-text'
 
@@ -209,15 +209,63 @@ describe('the check a requirement gets', () => {
     })
 
     it('also in a workbook that brings the field and the requirement', () => {
-      const conditionFor = (label: string, rule = '') => {
+      const conditionFor = (label: string, rule = '', details = '') => {
         const [products, reqs] = textToGrids(`Marke;Modell;Preis;Tiefe (mm)\nNordhaus;Arvika;499;320\nLund;Bo;399;580`).concat(
-          textToGrids(`Priorität;Anforderung;Regel\nMuss;${label};${rule}`),
+          textToGrids(`Priorität;Anforderung;Regel;Details\nMuss;${label};${rule};${details}`),
         )
         return buildBundles(analyzeGrids({ Schrank: products, Anforderungen: reqs }, 'Schrank.xlsx', { people: [] }))[0].requirements[0].condition
       }
       expect(conditionFor('Tiefe max. 35 cm')).toMatchObject({ op: 'lte', value: 350 })
       expect(conditionFor('Flach', 'Tiefe <= 35 cm')).toMatchObject({ op: 'lte', value: 350 })
       expect(conditionFor('Tiefe max. 35 kg')).toBeNull()
+      expect(conditionFor('Maximale Tiefe', '', '"max. 800, Kabel 2 m"')).toMatchObject({ value: 800 })
+    })
+
+    it('in a workbook by the unit its column has when it is saved, and the preview says what will not hold', () => {
+      const [products] = textToGrids('Marke;Modell;Preis;Tiefe (mm);Leistung (W)\nNordhaus;Arvika;499;32;500\nLund;Bo;399;58;700')
+      const [reqs] = textToGrids('Priorität;Anforderung;Regel\nMuss;Tiefe max. 65 cm;\nMuss;Stark;Leistung >= 500 Watt\nMuss;Schwer;Tiefe >= 5 kg')
+      const draft = analyzeGrids({ Schrank: products, Anforderungen: reqs }, 'Schrank.xlsx', { people: [] })
+      const columns = draft.sheets[0].columns
+      expect(draft.sheets[1].requirements.map((r) => ruleHolds(r.condition!, columns))).toEqual([true, true, false])
+      columns.find((c) => c.propertyName === 'Tiefe')!.unit = 'cm'
+      expect(buildBundles(draft)[0].requirements.map((r) => r.condition?.value)).toEqual([65, 500, undefined])
+    })
+
+    it('not on a field whose name only ends like a unit', () => {
+      const field = (name: string, unit = 'cm') => makeProperty('c', { name, type: 'number', unit })
+      const height = field('Höhe')
+      for (const other of ['Höhe min', 'Höhe L']) {
+        for (const fields of [
+          [field(other), height],
+          [height, field(other)],
+        ]) {
+          expect(typed('Höhe max. 120 cm', fields)).toMatchObject({ target: { id: height.id }, value: 120 })
+          expect(pasted('Höhe (cm) <= 120', fields)).toMatchObject({ target: { id: height.id }, value: 120 })
+        }
+        expect(pasted('Höhe (cm) <= 120', [field(other)])).toMatchObject({ target: { kind: 'newField', name: 'Höhe' } })
+        const own = field(other)
+        expect(pasted(`${other} (cm) <= 120`, [height, own])).toMatchObject({ target: { id: own.id }, value: 120 })
+        expect(pasted(`${other} <= 120`, [height, own])).toMatchObject({ target: { id: own.id }, value: 120 })
+      }
+    })
+
+    it('with the unit of its own number, never of a later one', () => {
+      expect(typed('Tiefe max. 800 (0,8 m)')).toMatchObject({ value: 800 })
+      expect(typed('Tiefe max. 60 (0,6 m)', [cm])).toMatchObject({ value: 60 })
+      expect(typed('Tiefe max. 60 cm!')).toMatchObject({ value: 600 })
+      expect(typed('Tiefe max. 1 200 mm', [cm])).toMatchObject({ value: 120 })
+      expect(typed('Tiefe max. 35 Zentimeter')).toMatchObject({ target: { id: mm.id }, value: 350 })
+      expect(typed('Tiefe max. 35 Zentimeter', [])).toMatchObject({ target: { kind: 'newField', name: 'Tiefe', unit: 'cm' }, value: 35 })
+      expect(typed('Mindestens 5 Stunden', [])).toMatchObject({ target: { kind: 'newField', name: 'Stunden' }, value: 5 })
+      expect(typed('Tiefe max. 14 inches')).toBeNull()
+    })
+
+    it('on a field without a unit only when no other fits, and a new field keeps the unit', () => {
+      const none = makeProperty('c', { name: 'Tiefe', type: 'number' })
+      expect(pasted('Tiefe (cm) <= 35', [none, cm])).toMatchObject({ target: { id: cm.id }, value: 35 })
+      expect(pasted('Tiefe (cm) <= 35', [none, mm])).toMatchObject({ target: { id: mm.id }, value: 350 })
+      expect(pasted('Tiefe (cm) <= 35', [none])).toMatchObject({ target: { id: none.id }, value: 35 })
+      expect(pasted('Tiefe <= 35 Zentimeter', [])).toMatchObject({ target: { kind: 'newField', unit: 'cm' }, value: 35 })
     })
 
     it('as it is where the field names the same unit in other words, or none', () => {
@@ -228,6 +276,7 @@ describe('the check a requirement gets', () => {
         ['Wert max. 40 m²', 'm²'],
         ['Wert max. 40 kWh/a', 'kWh/a'],
         ['Wert max. 40 kg', ''],
+        ['Wert max. 40 EUR', '€'],
       ])
         expect(typed(label, [field(unit)]), label).toMatchObject({ target: { kind: 'field' }, value: 40 })
       expect(pasted('Wert <= 40 rpm', [field('rpm')])).toMatchObject({ target: { kind: 'field' }, value: 40 })

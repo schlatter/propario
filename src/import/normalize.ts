@@ -1,5 +1,5 @@
 /** Text helpers shared by the importer. */
-import { parseNumber, type Decimal } from '../domain/values.ts'
+import { AMOUNT, parseNumber, type Decimal } from '../domain/values.ts'
 
 export function norm(s: string): string {
   return s
@@ -38,21 +38,73 @@ export function splitUnit(header: string): { name: string; unit: string } {
   return { name: h, unit: '' }
 }
 
-/**
- * The word right after a text's first number, mostly its unit ("max. 35 cm deep" → "cm"). Where
- * none follows, a unit after a later number ("40–60 cm", "1 279 mm"); else empty.
- */
-export function wordAfterNumber(s: string): string {
-  const words = [...s.slice(0, 1000).matchAll(/\d(?:[\d.,]*\d)?\s*(?:[-–](?=\p{L}))?([^\s\d.,;:()–-]*)/gu)].map((m) => m[1])
-  return words[0] || words.find(isUnit) || ''
+/** Other ways to write a unit. */
+const UNIT_WORDS: Record<string, string> = {
+  millimeter: 'mm',
+  zentimeter: 'cm',
+  centimeter: 'cm',
+  meter: 'm',
+  gramm: 'g',
+  gram: 'g',
+  kilogramm: 'kg',
+  kilogram: 'kg',
+  liter: 'l',
+  zoll: 'inch',
+  inches: 'inch',
+  '"': 'inch',
+  watt: 'w',
+  volt: 'v',
+  stunde: 'h',
+  stunden: 'h',
+  hour: 'h',
+  hours: 'h',
+  minute: 'min',
+  minuten: 'min',
+  minutes: 'min',
+  'db(a)': 'db',
+  dba: 'db',
+  qm: 'm²',
+  eur: '€',
+  euro: '€',
 }
+/** A unit in its one spelling: "Zentimeter" and "centimetres" are cm. */
+export function unitWord(unit: string): string {
+  const u = unit
+    .trim()
+    .toLowerCase()
+    .replace(/(met|lit)re/, '$1er')
+    .replace(/(er|gram)s$/, '$1')
+  return Object.hasOwn(UNIT_WORDS, u) ? UNIT_WORDS[u] : u
+}
+/** Written out ("Zentimeter"), not as its sign. */
+const isUnitWord = (s: string) => /^\p{L}{4,}$/u.test(s) && isUnit(unitWord(s))
+
+/**
+ * A name and the unit in brackets behind it. Without brackets it may be part of the name: "Höhe
+ * min" is not a height in minutes.
+ */
+export function bracketUnit(name: string): { name: string; unit: string } {
+  return /\)\s*$/.test(name) ? splitUnit(name) : { name: name.trim(), unit: '' }
+}
+/** A field's unit, also where only its name holds it ("Tiefe (mm)"). */
+export const fieldUnit = (p: { name: string; unit: string }) => p.unit || bracketUnit(p.name).unit
+
+const WORD_AFTER = new RegExp(String.raw`(?:${AMOUNT.source})(?:\s*[-–]\s*(?:${AMOUNT.source}))?\s*(?:[-–](?=\p{L}))?([^\s\d.,;:()–-][^\s.,;:()–-]*)?`, 'u')
+/**
+ * The word right after a text's first number, mostly its unit: "max. 35 cm deep", "40–60 cm" and
+ * "1 279 cm" → "cm". Empty when none follows; a unit further on belongs to something else.
+ */
+export const wordAfterNumber = (s: string) => (s.slice(0, 1000).match(WORD_AFTER)?.[1] ?? '').replace(/[!?/]+$/, '')
 
 /** Tokens of a name without units, for fuzzy matching of requirement labels to properties. */
 export function nameTokens(s: string): string[] {
   const { name } = splitUnit(s)
-  return norm(name)
+  const tokens = norm(name)
     .split(' ')
     .filter((t) => t && !STOP.has(t) && !isUnit(t) && !/^\d+$/.test(t))
+  // "Tiefe max. 35 Zentimeter" is about Tiefe; "mindestens 5 Stunden" says nothing else.
+  const named = tokens.filter((t) => !isUnitWord(t))
+  return named.length ? named : tokens
 }
 
 const STOP = new Set([
@@ -123,6 +175,7 @@ export function suggestCategory(name: string): string {
 export const LTE = /(^|\s)(max|maximal\w*|höchstens|bis|unter|kleiner|weniger|at most|up to|below|under|≤)(\s|\.|:|$)/i
 export const GTE = /(^|\s)(min|mind|minimal\w*|mindestens|ab|über|größer|mehr als|at least|above|over|≥)(\s|\.|:|$)/i
 
+const LIMIT = new RegExp(String.raw`(${AMOUNT.source})\s*(cm|mm|m|kg|g|l|w|kw|zoll|db)?(?![\w])`, 'i')
 /**
  * A number field a requirement asks about, read from its words: "Maximale Tiefe 40 cm" →
  * field "Tiefe" in cm, rule ≤ 40. Only the name is sure; unit, direction and limit are taken
@@ -138,7 +191,13 @@ export function fieldFromRequirement(
   // The number stands at the beginning; matching a very long text could take seconds.
   const text = `${label} ${description}`.slice(0, 1000)
   const op = LTE.test(label) || (!GTE.test(label) && LTE.test(description)) ? 'lte' : GTE.test(text) ? 'gte' : undefined
-  const m = text.match(/(\d(?:[\d.,]*\d)?)\s*(cm|mm|m|kg|g|l|w|kw|zoll|db)?(?![\w])/i)
+  const m = text.match(LIMIT)
   const value = m ? (parseNumber(m[1], decimal) ?? undefined) : undefined
-  return { name, unit: (m?.[2] ?? '').toLowerCase(), ...(op ? { op } : {}), ...(value !== undefined && Number.isFinite(value) ? { value } : {}) }
+  const word = wordAfterNumber(text)
+  return {
+    name,
+    unit: (m?.[2] ?? (isUnitWord(word) ? unitWord(word) : '')).toLowerCase(),
+    ...(op ? { op } : {}),
+    ...(value !== undefined && Number.isFinite(value) ? { value } : {}),
+  }
 }
