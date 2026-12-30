@@ -11,6 +11,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.43.0',
+    notes: {
+      en: [
+        'Calmer to use: a clear symbol comes before words, and ✕ closes a dialog.',
+        'One menu for a product’s pictures, “Edit picture”: main picture, dimension drawing, 3D.',
+        'Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring width, height and depth.',
+        'If you use the “Add to Propario” bookmark, set it up again (Settings).',
+      ],
+      de: [
+        'Ruhiger zu bedienen: Ein klares Symbol steht vor dem Text, und ✕ schließt einen Dialog.',
+        'Ein Menü für die Bilder eines Produkts, „Bild bearbeiten“: Hauptbild, Maßzeichnung, 3D.',
+        'Links zu Segmüller, Porta, Möbel Boss, JYSK und Roller bringen Breite, Höhe und Tiefe mit.',
+        'Falls du das Lesezeichen „Zu Propario hinzufügen“ nutzt, richte es neu ein (Einstellungen).',
+      ],
+    },
+  },
+  {
     version: '0.42.0',
     notes: {
       en: [

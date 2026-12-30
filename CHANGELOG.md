@@ -6,35 +6,58 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
-- `New` **Links to Segmüller, Porta, Möbel Boss, JYSK and Roller bring more** by @schlatter in #254<br>
-  All of them bring the size, Segmüller also the price, Roller the picture, Porta and Möbel Boss the weight. For
-  the bookmark, set it up again (_Settings_).
-- `New` **One menu for a product's pictures, _Edit picture_** by @schlatter in #265<br>
-  The same in the details and in the large view: main picture, dimension drawing, _For 3D_, add, update, delete.
-  A dimension drawing is marked with one tap and always stands last; symbols on the thumbnails show what a
-  picture is. Deleting a picture now asks first.
-- `New` **The details no longer enlarge a picture under the mouse** by @schlatter in #265<br>
-  A click opens it large. The table keeps its preview.
-- `New` **Calmer buttons: a clear symbol before words** by @schlatter in #271<br>
-  Dialogs that are only looked at close with a ✕ at the top right. Undo, remove and revoke are symbols, and long
-  labels are short: _Add from a table_, _Edit fields_, _Move to …_, _Lost your passkey?_
-- `New` **The 3D view shows how to turn and zoom in symbols** by @schlatter in #271<br>
-  They lie on the picture for a moment, in place of the line below it. The buttons that turn it are on the picture too.
-- `New` **Removing a passkey and revoking an invitation ask first** by @schlatter in #271
-- `New` **Shorter messages when your own AI does not answer** by @dcgrosi in #227<br>
-  What is wrong, then what to do next. The details are in the guide.
-- `New` **Shorter introductions on _Import_ and _Add from a table_** by @dcgrosi in #272<br>
-  One sentence each, the details are behind ⓘ.
-- `Fixed` **The 3D view of a product stands in the middle of the screen** by @schlatter in #265<br>
-  On a wide screen it stood to the left. It is also larger there.
-- `Fixed` **Some dimension drawings could not be marked** by @schlatter in #265<br>
-  Those whose side view has many steps or a very thin part.
-- `Fixed` **_Front photo_ in 3D lets you choose the picture** by @schlatter in #262<br>
-  Before, it always took the main picture and could replace the dimension drawing.
-- `Fixed` **A photo of a room is no longer read as a dimension drawing** by @schlatter in #262<br>
-  No front or side view is set in it.
-- `Fixed` **The server checks how large a picture is** by @schlatter in #269<br>
-  At most 2048 pixels a side. The app makes its own pictures much smaller, so nothing changes when you add one.
+## 0.43.0 — 2026-12-30
+
+### Highlights
+
+- `Security` **The server checks how large a picture is** by @schlatter in #269<br>
+  At most 2048 pixels a side, when a picture is saved and when it is shown. The app makes its own pictures much
+  smaller, so nothing changes when you add one.
+- `New` **Calmer to use: clear symbols, and one menu for a product's pictures** by @schlatter in #265, #271<br>
+  A symbol comes before words, labels are short, and a ✕ closes dialogs without input. _Edit picture_ is the
+  same in the details and in the large view: main picture, dimension drawing, _For 3D_, add, update, delete.
+
+> [!IMPORTANT]
+> **After updating:** if you use the _Add to Propario_ bookmark, set it up again (_Settings_), so that it reads the new shops too.
+
+### What's changed
+
+#### Pictures and 3D
+
+- `Security` The server takes and shows only pictures of at most 2048 pixels a side by @schlatter in #269
+- `New` One menu for a product's pictures, _Edit picture_ by @schlatter in #265
+- `New` One tap marks a dimension drawing, which then always comes last by @schlatter in #265
+- `New` Symbols on the thumbnails show the use of each picture by @schlatter in #265
+- `New` A question before a picture is deleted by @schlatter in #265
+- `New` Pictures in the details open large on a click, no longer under the mouse by @schlatter in #265
+- `New` Symbols on the 3D view show how to turn and zoom, and its buttons are on the picture too by @schlatter in #271
+- `Fixed` The 3D view stands in the middle of a wide screen, and is larger there by @schlatter in #265
+- `Fixed` _Front photo_ in 3D lets you choose the picture and never replaces the dimension drawing by @schlatter in #262
+- `Fixed` A photo of a room is no longer read as a dimension drawing by @schlatter in #262
+- `Fixed` Marking works for dimension drawings with many steps or a very thin part by @schlatter in #265
+
+#### Shop links
+
+- `New` Segmüller, Porta, Möbel Boss, JYSK and Roller: width, height and depth by @schlatter in #254
+- `New` Also the price from Segmüller, the picture from Roller, the weight from Porta and Möbel Boss by @schlatter in #254
+
+#### Buttons and texts
+
+- `New` Clear symbols before words, and short labels such as _Add from a table_ and _Edit fields_ by @schlatter in #271
+- `New` Dialogs without input close with a ✕ at the top right by @schlatter in #271
+- `New` A question before removing a passkey or revoking an invitation by @schlatter in #271
+- `New` Shorter introductions on _Import_ and _Add from a table_, with the details behind ⓘ by @dcgrosi in #272
+- `New` Shorter messages, with the problem and the next step, when your own AI does not answer by @dcgrosi in #227
+
+<details><summary><b>For contributors</b></summary>
+
+- Look for a pull request from outside before our own goes in by @schlatter in #255
+- Release notes with a highlight, links to the changes, and who made them by @schlatter in #258
+- Ideally, a person tries new features before the release by @schlatter in #261
+- Changelog lines for #227 and #272 by @schlatter in #273
+- New pictures for the guide and the start page by @schlatter in #275
+
+</details>
 
 ## 0.42.0 — 2026-12-29
 
