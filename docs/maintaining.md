@@ -114,7 +114,7 @@ fixes. 1.0 is a deliberate decision, not a count.
   ```md
   ### Highlight
 
-  - `New` **Links to IKEA and Höffner bring the size** by @schlatter in #250, #251<br>
+  - `New` **Links to IKEA and Höffner bring the size**<br>
     Paste a link, and width, height and depth come along.
 
   > [!IMPORTANT]
@@ -135,15 +135,15 @@ fixes. 1.0 is a deliberate decision, not a count.
   </details>
   ```
 
-  - **Highlight:** one or two entries (then _Highlights_), with a sentence or two more than below. A
-    security fix is always one, and comes first. A release that only fixes something small can go
-    without.
+  - **Highlight:** one or two entries (then _Highlights_), with a sentence or two more than below, but
+    without author and number: each also stands under _What's changed_, with both. A security fix is
+    always one, and comes first. A release that only fixes something small can go without.
   - **The box** only when people have to do something, each step on one line, as GitHub shows every
     line break in it. It comes before the highlight only when something breaks without it, such as a
     setting to change before updating.
-  - **What's changed:** everything people notice, the highlights too, one short line each. `Security`
-    comes first in its topic, then `New` (also what works differently now), then `Fixed`. Up to
-    about four lines need no topics.
+  - **What's changed:** everything people notice, the highlights too, one short line each, with author
+    and number. `Security` comes first in its topic, then `New` (also what works differently now), then
+    `Fixed`. Up to about four lines need no topics.
   - **For contributors:** every other pull request. This prints all of them with author and number, and
     publishes nothing (here for 0.43.0 after 0.42.0):
 

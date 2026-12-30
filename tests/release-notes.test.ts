@@ -117,7 +117,7 @@ without an account.
   it('prints the highlight, the box, the topics and the fold, with the headings one level up', () => {
     const entry = `### Highlight
 
-- \`New\` **Links bring the size** by @ada in #1, #2<br>
+- \`New\` **Links bring the size**<br>
   Paste a link, and width
   and height come along.
 
@@ -141,7 +141,7 @@ without an account.
       ok: true,
       stdout: `## Highlight
 
-- \`New\` **Links bring the size** by @ada in #1, #2<br> Paste a link, and width and height come along.
+- \`New\` **Links bring the size**<br> Paste a link, and width and height come along.
 
 > [!IMPORTANT]
 > **After updating:** set up the bookmark again.

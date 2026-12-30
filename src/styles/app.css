@@ -1107,6 +1107,13 @@ dialog::backdrop {
     height: 44px;
   }
 }
+/* "What's new": the gap shows where each entry starts, also when it wraps. */
+.whats-new {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
 /* The details: the whole screen on a phone, a sheet in the middle on a wide screen. */
 dialog.drawer {
   margin: 0;

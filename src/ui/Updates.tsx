@@ -72,7 +72,7 @@ export function WhatsNew() {
           <h2 id="whats-new-title">{m.updates.whatsNew(release)}</h2>
           <CloseButton onClose={close} autoFocus />
         </div>
-        <ul>
+        <ul className="whats-new">
           {notes?.notes[locale].map((line) => (
             <li key={line}>{line}</li>
           ))}
