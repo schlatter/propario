@@ -8,6 +8,7 @@ import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
 import { analyzeGrids, buildBundles, parseRuleText, ruleHolds } from '../src/import/excel'
 import { planMerge, planRequirements } from '../src/import/merge'
+import { fieldFromRequirement } from '../src/import/normalize'
 import { textToGrids } from '../src/import/table-text'
 
 const fmt = { money: (n) => `€${n}`, date: (s) => s, number: (n) => String(n), dateTime: (s) => s, relative: (s) => s, bytes: (n) => `${n}` } as Formatters
@@ -231,6 +232,8 @@ describe('the check a requirement gets', () => {
       }
       expect(ruleOf('Akku mindestens 500 Watt', '', 'Akku Stunden', 'Akku Watt')).toEqual(['Akku Watt', 500])
       expect(ruleOf('Breite max. 800', 'wegen der Nische', 'Höhe (mm)', 'Breite (mm)')).toEqual(['Breite', 800])
+      expect(ruleOf('Akku mindestens 500 Watt', '', 'Preis pro Stück', 'Akku Stunden')).toBeNull()
+      expect(ruleOf('Breite max. 80', '190 cm hoch', 'Höhe (cm)', 'Breite (cm)')).toEqual(['Breite', 80])
       expect(ruleOf('Breite max. 80 Zentimeter', '', 'Höhe (mm)', 'Breite (mm)')).toEqual(['Breite', 800])
     })
 
@@ -267,6 +270,9 @@ describe('the check a requirement gets', () => {
       expect(typed('Tiefe max. 60 (0,6 m)', [cm])).toMatchObject({ value: 60 })
       expect(typed('Tiefe max. 800 – 0,8 m')).toMatchObject({ value: 800 })
       expect(typed('Tiefe max. 40–60 cm')).toMatchObject({ value: 400 })
+      expect(planRule('Tiefe max. 1.200 – 2 m', null, [mm], '', ',')).toMatchObject({ value: 1200 })
+      expect(planRule('Tiefe max. 800–1.200 mm', null, [cm], '', ',')).toMatchObject({ value: 80 })
+      expect(fieldFromRequirement('Tiefe max. 80', '190 cm hoch')).toMatchObject({ name: 'Tiefe', value: 80 })
       for (const end of ['!', '*', '/600 mm']) expect(typed(`Tiefe max. 60 cm${end}`)).toMatchObject({ value: 600 })
       expect(typed('Tiefe max. 1 200 mm', [cm])).toMatchObject({ value: 120 })
       expect(typed('Tiefe max. 35 Zentimeter')).toMatchObject({ target: { id: mm.id }, value: 350 })

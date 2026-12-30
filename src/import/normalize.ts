@@ -97,7 +97,7 @@ const WORD_AFTER = new RegExp(String.raw`(${AMOUNT.source})(?:\s*[-–]\s*(${AMO
 export function wordAfterNumber(s: string): string {
   const [, first, second, word = ''] = s.slice(0, 1000).match(WORD_AFTER) ?? []
   // "800 – 0,8 m" is no range: the metres are not those of the 800.
-  if (second && !((parseNumber(second) ?? 0) > (parseNumber(first) ?? 0))) return ''
+  if (second && !((parseNumber(second, 'money') ?? 0) > (parseNumber(first, 'money') ?? 0))) return ''
   // "60 cm/600 mm", "60 cm*": the unit alone.
   return word.replace(/[!?/*]+$/, '').replace(/[/*]\d[\d.,]*$/, '')
 }
@@ -204,7 +204,7 @@ export function fieldFromRequirement(
   // The number stands at the beginning; matching a very long text could take seconds.
   const text = `${label} ${description}`.slice(0, 1000)
   const op = LTE.test(label) || (!GTE.test(label) && LTE.test(description)) ? 'lte' : GTE.test(text) ? 'gte' : undefined
-  const m = text.match(LIMIT)
+  const m = limitText(label, description).slice(0, 1000).match(LIMIT)
   const value = m ? (parseNumber(m[1], decimal) ?? undefined) : undefined
   const word = wordAfterNumber(limitText(label, description))
   return {

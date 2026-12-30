@@ -762,7 +762,6 @@ function requirementFromRow(texts: string[], category: string): DraftRequirement
  */
 export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]): DraftCondition | null {
   if (req.priority === 'info') return null
-  const text = `${req.label} ${req.description}`
   const op: ConditionOp | null = LTE.test(req.label)
     ? 'lte'
     : GTE.test(req.label)
@@ -773,7 +772,7 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
           ? 'gte'
           : null
   if (!op) return null
-  const amount = text.match(AMOUNT)
+  const amount = limitText(req.label, req.description).match(AMOUNT)
   if (!amount) return null
   const value = parseNumber(amount[0], activeDecimal())
   if (value === null) return null
@@ -793,7 +792,9 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
       .filter(({ pt }) => words.every((t) => pt.includes(t)))
       .sort((a, b) => a.pt.length - b.pt.length)
   const whole = matching(tokens)
-  const candidates = whole.length ? whole : matching(askedTokens(req.label))
+  // Without the unit's word only a column of just that name: "Akku mindestens 500 Watt" is not about Akku Stunden.
+  const asked = askedTokens(req.label)
+  const candidates = whole.length ? whole : matching(asked).filter(({ pt }) => pt.length === asked.length)
   if (!candidates.length) return null
   // Converted when it is saved (resolveCondition): until then the column's unit can still be corrected.
   const unit = wordAfterNumber(limitText(req.label, req.description))
