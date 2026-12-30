@@ -347,7 +347,9 @@ would refuse.
 file. A row with the same link, GTIN or name updates that product; the others are added; empty
 cells change nothing. A table with _Priority_ and _Requirement_ columns adds requirements; its
 _Rule_ (such as `Load capacity (kg) >= 2`) becomes an automatic check, with a number field where
-the comparison has none. You see every change before it is saved.
+the comparison has none. A number in another unit is converted, such as 35 cm for a field in mm. Where
+the units do not belong together, the requirement is checked by hand and the column is not used. You
+see every change before it is saved.
 
 **Find and ask** – the button with the Propario sign bottom right in a comparison, with two tabs, _Search_ and _Ask AI_:
 

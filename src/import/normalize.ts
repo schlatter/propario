@@ -38,6 +38,15 @@ export function splitUnit(header: string): { name: string; unit: string } {
   return { name: h, unit: '' }
 }
 
+/**
+ * The word right after a text's first number, mostly its unit ("max. 35 cm deep" → "cm"). Where
+ * none follows, a unit after a later number ("40–60 cm", "1 279 mm"); else empty.
+ */
+export function wordAfterNumber(s: string): string {
+  const words = [...s.slice(0, 1000).matchAll(/\d(?:[\d.,]*\d)?\s*(?:[-–](?=\p{L}))?([^\s\d.,;:()–-]*)/gu)].map((m) => m[1])
+  return words[0] || words.find(isUnit) || ''
+}
+
 /** Tokens of a name without units, for fuzzy matching of requirement labels to properties. */
 export function nameTokens(s: string): string[] {
   const { name } = splitUnit(s)

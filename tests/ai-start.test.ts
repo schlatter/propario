@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from '../src/db/factories'
 import { splitAnswer, startForAi } from '../src/domain/ai-export'
-import { planRule } from '../src/domain/start'
+import { evaluate } from '../src/domain/requirements'
+import { planRule, rulesByHand } from '../src/domain/start'
 import type { Formatters } from '../src/i18n'
 import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
+import { analyzeGrids, buildBundles, parseRuleText } from '../src/import/excel'
 import { planMerge, planRequirements } from '../src/import/merge'
 import { textToGrids } from '../src/import/table-text'
 
@@ -162,6 +164,74 @@ describe('the check a requirement gets', () => {
     })
     expect(planRule('Price', { propertyName: null, op: 'lte', value: 80 }, [])?.target).toEqual({ kind: 'price' })
     expect(planRule('Preis max. 100', null, [])).toEqual({ target: { kind: 'price' }, op: 'lte', value: 100 })
+  })
+
+  describe('takes a limit in the unit of its field', () => {
+    const mm = makeProperty('c', { name: 'Tiefe', type: 'number', unit: 'mm' })
+    const cm = makeProperty('c', { name: 'Tiefe', type: 'number', unit: 'cm' })
+    const named = makeProperty('c', { name: 'Tiefe (mm)', type: 'number' })
+    const typed = (label: string, fields = [mm], unit = '') => planRule(label, null, fields, unit)
+    const pasted = (rule: string, fields = [mm]) => planRule('x', parseRuleText(rule), fields)
+
+    it('typed and pasted, so that 320 mm is met and 580 mm is not', () => {
+      const depth = makeProperty('c', { name: 'Depth', type: 'number', unit: 'mm' })
+      const rules = [
+        [depth, typed('Depth at most 35 cm', [depth])],
+        [depth, typed('Depth at most 35', [depth], 'cm')],
+        [depth, pasted('Depth <= 35 centimeters', [depth])],
+        [depth, pasted('Depth (cm) <= 35', [depth])],
+        [depth, pasted('Depth <= 35 cm', [depth])],
+        [mm, typed('Tiefe max. 35 cm')],
+        [mm, typed('Tiefe höchstens 0,35 m')],
+        [mm, typed('Tiefe max. 350')],
+        [mm, pasted('Tiefe (cm) ≤ 35')],
+        [mm, pasted('Tiefe ≤ 35 Zentimeter')],
+        [named, typed('Tiefe max. 35 cm', [named])],
+        [named, pasted('Tiefe (cm) <= 35', [named])],
+      ] as const
+      for (const [field, rule] of rules) {
+        expect(rule).toEqual({ target: { kind: 'field', id: field.id }, op: 'lte', value: 350 })
+        const req = makeRequirement('c', { priority: 'must', condition: { target: { kind: 'property', propertyId: field.id }, op: 'lte', value: rule!.value } })
+        const result = (n: number) => evaluate(req, makeProduct('c', { values: { [field.id]: n } }), new Map([[field.id, field]]))
+        expect([result(320), result(580)]).toEqual(['pass', 'fail'])
+      }
+    })
+
+    it('checked by hand when the units do not belong together', () => {
+      for (const label of ['Tiefe max. 35 kg', 'Tiefe max. 14 Zoll']) expect(typed(label)).toBeNull()
+      for (const rule of ['Tiefe (kg) <= 35', 'Tiefe <= 35 kg', 'Tiefe <= 14 inches', 'Tiefe (Zoll) <= 14']) expect(pasted(rule)).toBeNull()
+      expect(rulesByHand([{ label: 'x', condition: parseRuleText('Tiefe (kg) <= 35') }], [mm])).toEqual(new Set([0]))
+    })
+
+    it('of two fields with one name, the one in its own unit', () => {
+      expect(typed('Tiefe max. 35 cm', [mm, cm])).toMatchObject({ target: { id: cm.id }, value: 35 })
+      expect(pasted('Tiefe (cm) <= 35', [mm, cm])).toMatchObject({ target: { id: cm.id }, value: 35 })
+    })
+
+    it('also in a workbook that brings the field and the requirement', () => {
+      const conditionFor = (label: string, rule = '') => {
+        const [products, reqs] = textToGrids(`Marke;Modell;Preis;Tiefe (mm)\nNordhaus;Arvika;499;320\nLund;Bo;399;580`).concat(
+          textToGrids(`Priorität;Anforderung;Regel\nMuss;${label};${rule}`),
+        )
+        return buildBundles(analyzeGrids({ Schrank: products, Anforderungen: reqs }, 'Schrank.xlsx', { people: [] }))[0].requirements[0].condition
+      }
+      expect(conditionFor('Tiefe max. 35 cm')).toMatchObject({ op: 'lte', value: 350 })
+      expect(conditionFor('Flach', 'Tiefe <= 35 cm')).toMatchObject({ op: 'lte', value: 350 })
+      expect(conditionFor('Tiefe max. 35 kg')).toBeNull()
+    })
+
+    it('as it is where the field names the same unit in other words, or none', () => {
+      const field = (unit: string) => makeProperty('c', { name: 'Wert', type: 'number', unit })
+      for (const [label, unit] of [
+        ['Wert max. 40 l', 'Liter'],
+        ['Wert max. 40 dB(A)', 'dB'],
+        ['Wert max. 40 m²', 'm²'],
+        ['Wert max. 40 kWh/a', 'kWh/a'],
+        ['Wert max. 40 kg', ''],
+      ])
+        expect(typed(label, [field(unit)]), label).toMatchObject({ target: { kind: 'field' }, value: 40 })
+      expect(pasted('Wert <= 40 rpm', [field('rpm')])).toMatchObject({ target: { kind: 'field' }, value: 40 })
+    })
   })
 
   it('reads the words when there is no rule, and stays manual without a number', () => {

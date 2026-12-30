@@ -21,8 +21,9 @@ import {
   toCents,
   AMOUNT,
 } from '../domain/values'
+import { inUnit } from '../domain/page-import'
 import { normalizeGtin } from '../shared/product-facts.ts'
-import { isBrandName, GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory } from './normalize'
+import { isBrandName, GTE, isUnit, LTE, nameTokens, norm, splitUnit, suggestCategory, wordAfterNumber } from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
 
 // ---------- grid ----------
@@ -103,6 +104,8 @@ export interface DraftCondition {
   propertyName: string | null
   op: ConditionOp
   value: number | string
+  /** The unit written after the number ("Tiefe ≤ 35 cm"); most rules have it in the field's name. */
+  unit?: string
 }
 
 export interface DraftRequirement {
@@ -641,7 +644,8 @@ export function parseRuleText(rule: string): DraftCondition | null {
     return { propertyName: name, op: bool === (m[2] === '=') ? 'isTrue' : 'isFalse', value: '' }
   }
   const n = parseNumber(m[3], isPrice ? 'money' : activeDecimal())
-  return { propertyName: isPrice ? null : name, op: ops[m[2]], value: n ?? m[3].trim() }
+  const unit = n === null || isPrice ? '' : wordAfterNumber(m[3])
+  return { propertyName: isPrice ? null : name, op: ops[m[2]], value: n ?? m[3].trim(), ...(unit ? { unit } : {}) }
 }
 
 interface Trailing {
@@ -774,7 +778,9 @@ export function guessCondition(req: DraftRequirement, columns: ColumnMapping[]):
     .filter(({ pt }) => tokens.every((t) => pt.includes(t)))
     .sort((a, b) => a.pt.length - b.pt.length)
   if (!candidates.length) return null
-  return { propertyName: candidates[0].c.propertyName, op, value }
+  const { c } = candidates[0]
+  const limit = inUnit(value, wordAfterNumber(text), c.unit)
+  return limit === null ? null : { propertyName: c.propertyName, op, value: limit }
 }
 
 // ---------- commit ----------
@@ -875,6 +881,9 @@ function resolveCondition(c: DraftCondition | null, props: PropertyDef[]): Condi
     props.find((p) => norm(p.name) === wanted) ??
     props.find((p) => norm(`${p.name} (${p.unit})`) === wanted) ??
     props.find((p) => norm(`${p.name} ${p.unit}`) === wanted)
-  if (prop) return { target: { kind: 'property', propertyId: prop.id }, op: c.op, value: c.value }
+  if (prop) {
+    const value = typeof c.value === 'number' ? inUnit(c.value, c.unit ?? '', prop.unit) : c.value
+    return value === null ? null : { target: { kind: 'property', propertyId: prop.id }, op: c.op, value }
+  }
   return isBrandName(c.propertyName) ? { target: { kind: 'brand' }, op: c.op, value: c.value } : null
 }

@@ -17,7 +17,7 @@ import type { Product, PropertyDef, PropertyType, PropertyValue, Requirement } f
 import { productName } from '../domain/display'
 import { sameLink, withoutTracking } from '../domain/links'
 import { hostOf } from '../domain/values'
-import { convert, meaning } from '../domain/page-import'
+import { convert, inUnit, meaning } from '../domain/page-import'
 import { analyzeSheet, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
 import { norm, splitUnit } from './normalize'
 
@@ -162,10 +162,14 @@ function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof anal
       // Worked out here: a table's number would only stand in its way.
       columns.push({ header: col.header, kind: 'ignore', target: '' })
       col.target = 'ignore'
+    } else if (prop?.type === 'number' && col.unit && inUnit(1, col.unit, prop.unit) === null) {
+      // Kilograms are no centimetres: nothing says what such a number means in this field.
+      columns.push({ header: col.header, kind: 'ignore', target: '' })
+      col.target = 'ignore'
     } else if (prop) {
       propIds.set(col.index, prop.id)
       col.propertyType = prop.type
-      if (prop.type === 'number' && col.unit && prop.unit && norm(col.unit) !== norm(prop.unit)) units.set(prop.id, { from: col.unit, to: prop.unit })
+      if (prop.type === 'number' && col.unit && prop.unit) units.set(prop.id, { from: col.unit, to: prop.unit })
       columns.push({ header: col.header, kind: 'field', target: prop.id })
     } else if (col.samples.length) {
       const key = `${NEW_KEY}${col.index}`
@@ -185,7 +189,7 @@ function plan(grid: Grid, mapped: ColumnMapping[], draft: ReturnType<typeof anal
     const incoming = rowToProduct(grid[r] ?? [], draft, '', propIds)
     for (const [id, u] of units) {
       const v = incoming.values[id]
-      if (typeof v === 'number') incoming.values[id] = convert(v, u.from, u.to) ?? v
+      if (typeof v === 'number') incoming.values[id] = convert(v, u.from, u.to)
     }
     // A link as Propario keeps it (utm_source=chatgpt.com … dropped), its shop as the retailer.
     if (incoming.url) {
