@@ -4896,6 +4896,13 @@ dialog.gallery::backdrop {
   .merge-page .sticky-actions .btn {
     flex: 1 0 100%;
   }
+  /* A label with several counts wraps inside its bar instead of sticking out. */
+  .sticky-actions .btn {
+    white-space: normal;
+    max-width: 100%;
+    padding-block: 6px;
+    text-wrap: balance;
+  }
   .merge-group h2,
   .crit-panel h2 {
     font-size: 18px;
