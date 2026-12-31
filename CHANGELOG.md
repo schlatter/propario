@@ -9,6 +9,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `New` In _Side by side_, the large view of a picture has the menu _Edit picture_ too by @schlatter in #330
 - `Fixed` Somebody who may only view is no longer invited to paste or drop a picture, and gets no error by @Saksham576 in #317
 - `Fixed` In Compare, duels and Swipe, screen readers no longer say that a picture can be pasted or dropped there by @prathambalehosurr in #320
+- `Fixed` On a phone, the buttons below the table preview and in the workbook import now fit inside their bar by @prathambalehosurr in #331
 
 ## 0.44.0 — 2026-12-30
 
