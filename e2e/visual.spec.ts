@@ -69,6 +69,57 @@ test('no tab of a comparison makes the page wider than a phone', async ({ browse
   await page.close()
 })
 
+/** Its main button carries up to three counts; on a narrow phone it wraps inside the bar instead of sticking out. */
+test('buttons in the table preview and import bar stay inside their bar on a phone', async ({ browser }) => {
+  const table = [
+    '| Priorität | Anforderung |',
+    '|---|---|',
+    ...Array.from({ length: 12 }, (_, i) => `| Muss | Testkriterium ${i + 1} |`),
+    '',
+    '| Link | Marke | Modell | Preis |',
+    '|---|---|---|---|',
+    '| | Nordhaus | Arvika | 1 |',
+    ...Array.from({ length: 12 }, (_, i) => `| | Marke${i + 1} | Modell${i + 1} | ${10 + i} |`),
+  ].join('\n')
+  const csv = 'Brand,Model,Price\nNordhaus,Arvika,329\nFjell,Kanto,149\n'
+  const expectInsideBar = async (page: Page, where: string, width: number) => {
+    const inside = await page.locator('.sticky-actions').evaluate((el) => {
+      const cs = getComputedStyle(el)
+      const right = el.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth)
+      const buttons = [...el.querySelectorAll<HTMLElement>('.btn')]
+      return buttons.length > 0 && buttons.every((b) => b.getBoundingClientRect().right <= right + 0.5)
+    })
+    expect(inside, where).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), where).toBeLessThanOrEqual(width)
+  }
+  for (const locale of ['en-GB', 'de-DE']) {
+    const de = locale === 'de-DE'
+    const page = await browser.newPage({ viewport: phone, locale, hasTouch: true, isMobile: true })
+    await page.goto('/')
+    await page
+      .getByRole('button', { name: de ? 'Demo ausprobieren' : 'Try the demo' })
+      .first()
+      .click()
+    await page.getByRole('link', { name: de ? /Sideboard/ : /sideboard/ }).click()
+    await page.getByRole('tab', { name: de ? /^Produkte/ : /^Products/ }).waitFor()
+    await page.goto(page.url().replace(/(\/p\/[^/?#]+).*$/, '$1/merge'))
+    await page.locator('textarea.merge-text').fill(table)
+    await page.getByRole('button', { name: de ? 'Tabelle lesen' : 'Read table' }).click()
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: phone.height })
+      await expectInsideBar(page, `${locale} table preview at ${width} px`, width)
+    }
+    await page.goto(new URL('/import', page.url()).href)
+    await page.locator('input[type=file]').setInputFiles({ name: 'Furniture.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await page.locator('.sticky-actions').waitFor()
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: phone.height })
+      await expectInsideBar(page, `${locale} workbook import at ${width} px`, width)
+    }
+    await page.close()
+  }
+})
+
 /** An iPhone zooms into a field with text below 16 px and stays zoomed in. Chromium does not, so measure. */
 test('no field on a phone has text small enough for an iPhone to zoom in', async ({ browser }) => {
   const page = await browser.newPage({ viewport: phone, locale: 'en-GB', hasTouch: true, isMobile: true })
