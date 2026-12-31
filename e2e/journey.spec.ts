@@ -172,8 +172,10 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await page.getByRole('button', { name: /^Filter/ }).click()
   await accessible(page, 'demo comparison')
 
-  // Yes and no are the same marks on a swipe card as in the duels, not words.
+  // Yes and no are the same marks on a swipe card as in the duels, not words. Its picture
+  // button only says that it opens the picture, without offering paste or drop.
   await page.getByRole('link', { name: 'Swipe' }).click()
+  await expect(page.locator('.swipe-zoom')).toHaveAccessibleName('Product picture – open large.')
   const softClose = page.locator('.swipe-facts > div', { hasText: 'Soft-Close' })
   await expect(softClose.getByRole('img', { name: /^(Yes|No)$/ })).toBeVisible()
   await accessible(page, 'swipe card with yes or no')
@@ -181,6 +183,8 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
 
   // Everything can be tried: a change shows at once …
   await page.getByRole('button', { name: 'Arvika', exact: true }).click()
+  // In the details an editor is still told that a picture may be pasted or dropped.
+  await expect(page.locator('.pimg-stage')).toHaveAccessibleName('Product picture, 2 pictures – open large. Paste or drop an image here to add one.')
   await expect(page.locator('.pimg-slide')).toHaveCount(2)
   await page.getByRole('textbox', { name: 'Price', exact: true }).fill('299')
   await page.getByRole('textbox', { name: 'Price', exact: true }).press('Tab')
@@ -325,6 +329,10 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await page.getByRole('checkbox', { name: /^Select for comparison: .*Arvika$/ }).check()
   await page.getByRole('checkbox', { name: /^Select for comparison: .*Kanto$/ }).check()
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  // Compare's picture buttons open large and keep the count, without offering paste or drop.
+  const compared = (name: string) => page.locator('table.compare thead th', { hasText: name }).locator('.head-pic')
+  await expect(compared('Arvika')).toHaveAccessibleName('Product picture, 2 pictures – open large.')
+  await expect(compared('Kanto')).toHaveAccessibleName('Product picture – open large.')
   // Mira is out of the running (too wide), so it joins from here.
   await page.getByRole('button', { name: 'Product', exact: true }).click()
   await page
@@ -384,12 +392,47 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await accessible(page, '3D view')
   await model.getByRole('button', { name: 'Close' }).click()
   await expect(model).toBeHidden()
+  // Duels show the same picture button as Compare, without the invitation to paste or drop.
+  await page.goto(page.url().replace(/\/compare(\?.*)?$/, '') + '/compare?mode=duel')
+  await expect(page.getByRole('heading', { name: 'Duel' })).toBeVisible()
+  await expect(compared('Arvika')).toHaveAccessibleName('Product picture, 2 pictures – open large.')
+  await expect(compared('Linea')).toHaveAccessibleName('Product picture – open large.')
   expect(calls).toEqual([])
 
   // Ending the demo removes its data from the browser.
   await page.getByRole('button', { name: 'End demo' }).click()
   await expect(page.getByRole('heading', { name: 'Compare faster, decide better.' })).toBeVisible()
   await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'propario-demo'))).toBe(false)
+  await context.close()
+})
+
+test('picture buttons in Compare, duels and Swipe only open large in German too', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'de-DE' })
+  const page = await context.newPage()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Demo ausprobieren' }).first().click()
+  await page.getByRole('link', { name: /Sideboard fürs Wohnzimmer/ }).click()
+  // In the details an editor is still told that a picture may be pasted or dropped.
+  await page.getByRole('button', { name: 'Arvika', exact: true }).click()
+  await expect(page.locator('.pimg-stage')).toHaveAccessibleName('Produktbild, 2 Bilder – groß öffnen. Ein Bild hier einfügen oder hineinziehen fügt es hinzu.')
+  await page.locator('dialog.drawer').getByRole('button', { name: 'Schließen', exact: true }).click()
+  // Compare: the picture buttons open large, with the count where there are several.
+  await page.getByRole('checkbox', { name: /Nordhaus Arvika$/ }).check()
+  await page.getByRole('checkbox', { name: /Fjell Kanto$/ }).check()
+  await page.getByRole('button', { name: 'Vergleichen', exact: true }).click()
+  const headPic = (name: string) => page.locator('table.compare thead th', { hasText: name }).locator('.head-pic')
+  await expect(headPic('Arvika')).toHaveAccessibleName('Produktbild, 2 Bilder – groß öffnen.')
+  await expect(headPic('Kanto')).toHaveAccessibleName('Produktbild – groß öffnen.')
+  // Duels show the same picture button as Compare.
+  const base = page.url().replace(/\/compare(\?.*)?$/, '')
+  await page.goto(base + '/compare?mode=duel')
+  await expect(page.getByRole('heading', { name: 'Duell' })).toBeVisible()
+  await expect(headPic('Arvika')).toHaveAccessibleName('Produktbild, 2 Bilder – groß öffnen.')
+  await expect(headPic('Linea')).toHaveAccessibleName('Produktbild – groß öffnen.')
+  // Swipe: the first card still open to a verdict is Kanto.
+  await page.goto(base + '/swipe')
+  await expect(page.getByRole('heading', { name: 'Gefällt’s oder nicht?' })).toBeVisible()
+  await expect(page.locator('.swipe-zoom')).toHaveAccessibleName('Produktbild – groß öffnen.')
   await context.close()
 })
 
@@ -1160,6 +1203,7 @@ test('Ada moves rows and decides by swiping', async () => {
   await cardStar.click()
   await expect(cardStar).toHaveAttribute('aria-pressed', 'true')
   if (await card.count()) {
+    await expect(page.locator('.swipe-zoom')).toHaveAccessibleName('Product picture – open large.')
     await page.locator('.swipe-zoom').click()
     await expect(page.locator('dialog.gallery')).toBeVisible()
     await page.keyboard.press('ArrowDown')

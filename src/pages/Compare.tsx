@@ -609,7 +609,7 @@ function HeadPicture({ product, onOpen }: { product: Product; onOpen: () => void
   const { m } = useI18n()
   const pictures = usePictures(product)
   return (
-    <button type="button" className="head-pic" onClick={onOpen} aria-label={m.image.openGallery(pictures.length)}>
+    <button type="button" className="head-pic" onClick={onOpen} aria-label={m.image.openGalleryViewOnly(pictures.length)}>
       <img className="head-img" src={pictures[0]} alt="" referrerPolicy="no-referrer" />
       {pictures.length > 1 && <span className="head-count">{pictures.length}</span>}
     </button>

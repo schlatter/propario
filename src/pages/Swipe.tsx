@@ -291,7 +291,7 @@ function Card({
         <span className="swipe-media-tools">
           {tools}
           {pictures.length > 0 && (
-            <button type="button" className="btn sm swipe-zoom" onClick={() => setGallery(true)} aria-label={m.image.openGallery(pictures.length)}>
+            <button type="button" className="btn sm swipe-zoom" onClick={() => setGallery(true)} aria-label={m.image.openGalleryViewOnly(pictures.length)}>
               <Glyph name="image" /> {pictures.length > 1 ? pictures.length : ''}
             </button>
           )}
