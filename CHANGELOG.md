@@ -6,6 +6,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
+- `Fixed` Somebody who may only view is no longer invited to paste or drop a picture, and gets no error by @Saksham576 in #317
+
 ## 0.44.0 — 2026-12-30
 
 ### Highlights
