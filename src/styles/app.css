@@ -4584,6 +4584,9 @@ dialog.gallery::backdrop {
 /* On a touch screen the menu and its items are full touch targets. */
 @media (pointer: coarse) {
   .gallery-foot .btn,
+  .gallery-notes .btn,
+  .head-notes .btn,
+  .head-notes .icon-btn,
   .gallery-head .icon-btn,
   .gallery .menu-list > button {
     min-width: 44px;
@@ -7045,6 +7048,19 @@ table.compare.duel {
   border: 0;
   background: none;
   cursor: zoom-in;
+}
+/* The ✕ follows the text, below it where the column is narrow: away from the ✕ that takes the product out. */
+.head-notes {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-weight: 400;
+}
+.head-notes p {
+  margin: 0;
 }
 .head-count {
   position: absolute;

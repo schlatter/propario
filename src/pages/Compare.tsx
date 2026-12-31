@@ -1,11 +1,14 @@
 import { isFavorite, statusOf } from '../domain/verdict'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { Product, PropertyDef, Ranking } from '../db/types'
 import { updateProject } from '../db/repo'
 import { aliveIds, begin, decide, isTournament, restart as replace, startOrder, tournament, undo as takeBack } from '../domain/duel'
 import { DuelResults, OwnResult, PastTournaments, RestartButton, roundName } from './project/Tournament'
 import { Gallery } from './project/Gallery'
+import { usePictureEdit } from './project/usePictureEdit'
 import { SizeCompare } from './project/SizeCompare'
 import { FavoriteToggle, VerdictCell } from './project/Verdict'
 import { avgStars, displayName, exclusionText, formatValue } from '../domain/display'
@@ -22,6 +25,8 @@ import { CheckMark, PriorityTag, Stars, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
 import { PageHeading } from '../ui/PageHeading'
 import { productImage } from '../images'
+import { rolesOf } from '../sync'
+import { sizeFields, sizeOf, type Size } from '../domain/size'
 import { mainOf, usePictures, usesOf } from '../ui/pictures'
 
 interface Row {
@@ -46,6 +51,7 @@ export function ComparePage() {
   const data = useProjectData(id)
   const { m } = useI18n()
   const me = useMe()
+  const role = useLiveQuery(async () => (await rolesOf())[id ?? ''], [id])
   if (data === undefined) return <main aria-busy="true" />
   if (data === null)
     return (
@@ -58,6 +64,7 @@ export function ComparePage() {
       data={data}
       meId={me.id}
       duelMode={params.get('mode') === 'duel'}
+      canEdit={!!role && role !== 'viewer'}
       chosen={(params.get('ids') ?? '').split(',').filter(Boolean)}
       choose={(ids) => setParams({ ids: ids.join(',') })}
       saveDuel={(r) => updateProject(data.project.id, { rankings: { [me.id]: r } })}
@@ -70,6 +77,7 @@ export function Comparison({
   data,
   meId,
   duelMode,
+  canEdit = false,
   chosen = [],
   choose: setIds = () => {},
   saveDuel,
@@ -78,6 +86,8 @@ export function Comparison({
   data: ProjectData
   meId: string
   duelMode: boolean
+  /** May change the products' pictures; not offered in a duel. */
+  canEdit?: boolean
   /** The products side by side, outside the duels. */
   chosen?: string[]
   choose?: (ids: string[]) => void
@@ -91,8 +101,6 @@ export function Comparison({
   const [putOffs, setPutOffs] = useState<string[]>([])
   /** The last duel of this visit crowned a winner. */
   const [won, setWon] = useState(false)
-  const [gallery, setGallery] = useState<Product | null>(null)
-  const galleryPictures = usePictures(gallery)
   // In a duel the two products come first; the drawing to scale is one click away and stays as left.
   const [sizeOpen, setSizeOpen] = useState(!duelMode)
 
@@ -165,6 +173,7 @@ export function Comparison({
   // A product's column grows to 360 px at most, and the whole page with it: on a wide screen the
   // drawing, the table and the choices share one width, the values close to their names.
   const compareWidth = COMPARE_ROWHEAD + COMPARE_MAX_COL * products.length + 2
+  const fields = sizeFields(data.properties)
   const back = `/p/${data.project.id}`
   const top = guest?.top ?? (
     <Link to={back} className="crumb">
@@ -473,7 +482,7 @@ export function Comparison({
                 const img = productImage(p)
                 return (
                   <th key={p.id} scope="col" className={p.candidate === 'excluded' ? 'is-excluded' : undefined}>
-                    {img && <HeadPicture product={p} onOpen={() => setGallery(p)} />}
+                    <HeadPicture product={p} canEdit={canEdit && !duelMode} size={sizeOf(p, fields)} />
                     {p.brand && <div className="muted small">{p.brand}</div>}
                     {duelMode && !img && !href ? (
                       // Names alone: the name is the tile, and a tap on it chooses.
@@ -589,29 +598,81 @@ export function Comparison({
         </div>
       )}
       {duelMode && results}
-      {gallery && (
-        <Gallery
-          pictures={galleryPictures.filter((x) => x !== undefined)}
-          name={displayName(gallery, m)}
-          start={0}
-          open
-          main={mainOf(gallery, galleryPictures)}
-          uses={(x) => usesOf(gallery, x)}
-          onClose={() => setGallery(null)}
-        />
-      )}
     </main>
   )
 }
 
-/** The pictures decide a lot: a tap shows them large, all of them. */
-function HeadPicture({ product, onOpen }: { product: Product; onOpen: () => void }) {
+/**
+ * The pictures decide a lot: a tap shows them large, all of them. Who may edit has the menu from the
+ * details there; what a job says after the large view was closed stands below the picture.
+ */
+function HeadPicture({ product, canEdit, size }: { product: Product; canEdit: boolean; size: Size }) {
   const { m } = useI18n()
   const pictures = usePictures(product)
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const { busy, pictureMenu, largeNotes, clearRead, clearNotes, fileInput, viewDialog } = usePictureEdit(product, {
+    active: canEdit && open && pictures.length > 0,
+    size,
+    onEmpty: () => close(),
+  })
+  const close = () => {
+    setOpen(false)
+    clearRead()
+  }
+  // Somebody else may delete the last picture meanwhile: then nothing is open that could take a
+  // paste, or open by itself with the next picture.
+  useEffect(() => {
+    if (open && !pictures.length) close()
+  }, [open, pictures.length])
   return (
-    <button type="button" className="head-pic" onClick={onOpen} aria-label={m.image.openGalleryViewOnly(pictures.length)}>
-      <img className="head-img" src={pictures[0]} alt="" referrerPolicy="no-referrer" />
-      {pictures.length > 1 && <span className="head-count">{pictures.length}</span>}
-    </button>
+    <>
+      {productImage(product) && (
+        <button ref={button} type="button" className="head-pic" onClick={() => setOpen(true)} aria-label={m.image.openGalleryViewOnly(pictures.length)}>
+          <img className="head-img" src={pictures[0]} alt="" referrerPolicy="no-referrer" />
+          {pictures.length > 1 && <span className="head-count">{pictures.length}</span>}
+        </button>
+      )}
+      {!open && largeNotes && (
+        <div className="head-notes">
+          <div>{largeNotes}</div>
+          {!busy && (
+            <button
+              type="button"
+              className="icon-btn sm"
+              onClick={() => {
+                clearNotes()
+                button.current?.focus()
+              }}
+              aria-label={m.common.close}
+              title={m.common.close}
+            >
+              <Glyph name="close" />
+            </button>
+          )}
+        </div>
+      )}
+      {canEdit && fileInput}
+      {/* Outside the table: its header's type and slant are not theirs. */}
+      {createPortal(
+        <>
+          {viewDialog}
+          {open && (
+            <Gallery
+              pictures={pictures.filter((x) => x !== undefined)}
+              name={displayName(product, m)}
+              start={0}
+              open
+              main={mainOf(product, pictures)}
+              uses={(x) => usesOf(product, x)}
+              menu={canEdit ? pictureMenu : undefined}
+              notes={largeNotes}
+              onClose={close}
+            />
+          )}
+        </>,
+        document.body,
+      )}
+    </>
   )
 }

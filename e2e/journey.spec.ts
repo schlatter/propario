@@ -333,6 +333,33 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   const compared = (name: string) => page.locator('table.compare thead th', { hasText: name }).locator('.head-pic')
   await expect(compared('Arvika')).toHaveAccessibleName('Product picture, 2 pictures – open large.')
   await expect(compared('Kanto')).toHaveAccessibleName('Product picture – open large.')
+  // The large view has the menu from the details, and the column shows the change at once.
+  const large = page.locator('dialog.gallery')
+  const editLarge = async (entry: string) => {
+    await large.getByRole('button', { name: 'Edit picture' }).click()
+    await large.locator('.menu-list').getByRole('button', { name: entry }).click()
+  }
+  const column = compared('Arvika').locator('img')
+  const photo = await column.getAttribute('src')
+  await compared('Arvika').click()
+  await large.getByRole('button', { name: 'Next picture' }).click()
+  await editLarge('Main picture')
+  await expect(page.locator('.gallery-count')).toHaveText('1/2')
+  await expect(column).not.toHaveAttribute('src', photo!)
+  await accessible(page, 'large view from Side by side')
+  await editLarge('For 3D')
+  await expect(for3d).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(for3d).toHaveCount(0)
+  await editLarge('Update picture')
+  await expect(large.locator('.gallery-notes')).toContainText('Not in the demo')
+  await large.getByRole('button', { name: 'Next picture' }).click()
+  await editLarge('Main picture')
+  await expect(column).toHaveAttribute('src', photo!)
+  // What was read in the large view is not said again below the picture.
+  await page.keyboard.press('Escape')
+  await expect(large).toHaveCount(0)
+  await expect(page.locator('.head-notes')).toHaveCount(0)
   // Mira is out of the running (too wide), so it joins from here.
   await page.getByRole('button', { name: 'Product', exact: true }).click()
   await page
@@ -397,6 +424,11 @@ test('a visitor sees what Propario does and tries the demo, which never talks to
   await expect(page.getByRole('heading', { name: 'Duel' })).toBeVisible()
   await expect(compared('Arvika')).toHaveAccessibleName('Product picture, 2 pictures – open large.')
   await expect(compared('Linea')).toHaveAccessibleName('Product picture – open large.')
+  // A duel is for choosing: no menu there.
+  await compared('Arvika').click()
+  await expect(page.locator('.gallery-count')).toHaveText('1/2')
+  await expect(page.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
   expect(calls).toEqual([])
 
   // Ending the demo removes its data from the browser.
@@ -949,6 +981,91 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   await addLink('https://shop.example/regal-1.html')
   await expect.poll(countRows).toBe(2)
   await addLink('https://www.shop.example/regal-1.html/?utm_source=mail')
+  await expect.poll(countRows).toBe(2)
+
+  // Side by side, the large view adds and deletes pictures too, and the column shows it at once.
+  await page
+    .getByRole('checkbox', { name: /^Select for comparison: / })
+    .nth(0)
+    .check()
+  await page
+    .getByRole('checkbox', { name: /^Select for comparison: / })
+    .nth(1)
+    .check()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  const column = page.locator('table.compare thead th', { hasText: 'Arvika' })
+  const large = page.locator('dialog.gallery')
+  const editLarge = async (entry: string) => {
+    await large.getByRole('button', { name: 'Edit picture' }).click()
+    await large.locator('.menu-list').getByRole('button', { name: entry }).click()
+  }
+  await expect(column.locator('.head-pic')).toHaveAccessibleName('Product picture – open large.')
+  // Nothing is pasted while no picture is open: there it would be unclear whose it is.
+  await paste('body', 610)
+  await column.locator('.head-pic').click()
+  await expect(page.locator('.gallery-count')).toHaveText('1/1')
+  const picked = page.waitForEvent('filechooser')
+  await editLarge('Add picture')
+  await (await picked).setFiles({ name: 'more.png', mimeType: 'image/png', buffer: png(620, 300) })
+  await expect(column.locator('.head-count')).toHaveText('2')
+  await paste('dialog.gallery .gallery-head', 630)
+  await expect(column.locator('.head-count')).toHaveText('3')
+  for (const left of [2, 1]) {
+    await large.locator('.gallery-thumb').last().click()
+    await editLarge('Delete picture')
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page.locator('.gallery-count')).toHaveText(`${left}/${left}`)
+  }
+  await expect(column.locator('.head-count')).toHaveCount(0)
+  // Closed before the job is done: what it says stands below the picture.
+  await page.route('**/api/images**', async (route) => {
+    await new Promise((done) => setTimeout(done, 500))
+    await route.abort()
+  })
+  await paste('dialog.gallery .gallery-head', 640)
+  await page.keyboard.press('Escape')
+  await expect(column.getByRole('alert')).toHaveText('The image could not be loaded.')
+  await page.unroute('**/api/images**')
+  await accessible(page, 'side by side with a message')
+  await column.locator('.head-notes').getByRole('button', { name: 'Close' }).click()
+  await expect(column.locator('.head-notes')).toHaveCount(0)
+  await expect(column.locator('.head-pic')).toBeFocused()
+  // The only picture deleted elsewhere while it is large: the view closes, takes no paste any
+  // more and does not open by itself with the next picture.
+  const elsewhere = await page.context().newPage()
+  await elsewhere.goto(page.url().replace(/\/compare.*$/, ''))
+  await elsewhere.locator('table.grid tbody tr', { hasNotText: 'Arvika' }).locator('.name-model').click()
+  const addThere = (width: number) =>
+    elsewhere.locator('.pimg input[data-pick=add]').setInputFiles({ name: 'only.png', mimeType: 'image/png', buffer: png(width, 300) })
+  const deleteThere = async () => {
+    await elsewhere.getByRole('button', { name: 'Edit picture' }).click()
+    await elsewhere.getByRole('button', { name: 'Delete picture' }).click()
+    await elsewhere.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  }
+  const other = page.locator('table.compare thead th:not(.rowhead)', { hasNotText: 'Arvika' }).locator('.head-pic')
+  await addThere(650)
+  await other.click()
+  await expect(page.locator('.gallery-count')).toHaveText('1/1')
+  await deleteThere()
+  await expect(other).toHaveCount(0)
+  await expect(large).toHaveCount(0)
+  await column.locator('.head-pic').click()
+  await paste('dialog.gallery .gallery-head', 660)
+  await expect(column.locator('.head-count')).toHaveText('2')
+  await expect(other).toHaveCount(0)
+  await large.locator('.gallery-thumb').last().click()
+  await editLarge('Delete picture')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.locator('.gallery-count')).toHaveText('1/1')
+  await page.keyboard.press('Escape')
+  await addThere(670)
+  await expect(other).toHaveCount(1)
+  await expect(large).toHaveCount(0)
+  await deleteThere()
+  await expect(other).toHaveCount(0)
+  await elsewhere.close()
+  // Back, not the link: the table keeps showing excluded products.
+  await page.goBack()
   await expect.poll(countRows).toBe(2)
 
   // A shop that refuses automated access (some answer with a bot check): the app says so instead
@@ -2313,6 +2430,21 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
   await g.keyboard.press('Escape')
   await g.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
+  // Nor in the large view from Side by side.
+  const comparison = g.url().split('?')[0]
+  await g
+    .getByRole('checkbox', { name: /^Select for comparison: / })
+    .nth(0)
+    .check()
+  await g
+    .getByRole('checkbox', { name: /^Select for comparison: / })
+    .nth(1)
+    .check()
+  await g.getByRole('button', { name: 'Compare', exact: true }).click()
+  await g.locator('.head-pic').first().click()
+  await expect(g.locator('dialog.gallery .gallery-title')).toBeVisible()
+  await expect(g.getByRole('button', { name: 'Edit picture' })).toHaveCount(0)
+  await g.goto(comparison)
   const hide = g.getByRole('button', { name: 'Hide excluded' })
   if (!(await hide.isVisible())) await g.locator('.filter-toggle').click()
   const was = await hide.getAttribute('aria-pressed')

@@ -111,7 +111,7 @@ yourself.
 seen – older than a week is marked), dimensions and every field, and the sections:
 
 - **Pictures:** swipe or use the arrows; paste a picture anywhere in the details with Ctrl+V.
-  A tap opens them large. _Edit picture_ is the same menu in both places: it makes the picture shown the
+  A tap opens them large. _Edit picture_ is the same menu here, in the large view and in the one from _Side by side_. It makes the picture shown the
   main one, marks it as the dimension drawing or sets it _For 3D_, and adds, updates or deletes pictures. The
   main picture comes first, the dimension drawing last; its front and side view are found for 3D. _For 3D_
   takes the four corners of the front, side or back in any picture – also from _3D_, with _Front photo_.
@@ -239,7 +239,8 @@ their judgements together.
 - **Side by side:** select products in the table and **Compare**. Best values are marked,
   _Only differences_ hides what is the same, and **Size comparison** draws the products to scale next to
   a person and the space your requirements leave – from the front, the side or above, side by
-  side or overlaid, and in **3D**. On a phone that supports it, **View in your room** puts a
+  side or overlaid, and in **3D**. A tap on a picture opens it large, with _Edit picture_ as in the
+  details. On a phone that supports it, **View in your room** puts a
   product into your room.
 - **Selected products** have a bar at the bottom: the balance compares them, its ⋯ updates their
   details, loads missing pictures, exports just them or deletes them, and ✕ clears the selection.

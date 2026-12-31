@@ -1,43 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { updateProduct } from '../../db/repo'
-import type { Drawing, Product, ShapePart } from '../../db/types'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { Product } from '../../db/types'
+import { isDemo } from '../../demo'
+import { viewsOf } from '../../domain/pictures'
 import type { Size } from '../../domain/size'
 import { hostOf, safeHref } from '../../domain/values'
 import { useI18n } from '../../i18n'
-import {
-  addPicture,
-  fetchRemoteImage,
-  ImageError,
-  imageFromTransfer,
-  isPicture,
-  loadProductImage,
-  makeMainPicture,
-  pageState,
-  productImage,
-  removePicture,
-  setDrawing,
-  watchPages,
-  type ImageErrorCode,
-} from '../../images'
-import { isDemo } from '../../demo'
-import { MAX_PICTURES } from '../../shared/records.ts'
-import type { ProductFacts } from '../../shared/product-facts.ts'
+import { pageState, productImage, watchPages } from '../../images'
 import { Glyph } from '../../ui/Glyph'
-import { filledLabels } from '../../domain/display'
-import { useConfirm, useToast } from '../../ui/Dialog'
-import { picturesOf, usedIn3D, usesOf } from '../../ui/pictures'
+import { picturesOf, usesOf } from '../../ui/pictures'
 import { Gallery } from './Gallery'
-import { Menu } from '../../ui/Menu'
-import { viewsOf } from '../../domain/pictures'
 import { BookmarkSetup, PageStep } from './PageStep'
-import { PictureViewDialog } from './PictureViewDialog'
-import { drawingOf, formOf } from './useMeasured'
+import { usePictureEdit } from './usePictureEdit'
 
 /**
  * Pictures in the product drawer: a strip as wide as the drawer that a finger swipes through
  * (a swipe here changes the picture, never the product), dots below, a tap opens the gallery.
- * One menu says what the picture is for, loads, adds or deletes pictures – the same in the gallery. Ctrl+V anywhere in the details (outside a text field)
- * or dropping on the strip adds a picture; a new picture never replaces one (src/images.ts).
+ * One menu says what the picture is for, loads, adds or deletes pictures – the same in the gallery
+ * (usePictureEdit.tsx). Ctrl+V anywhere in the details (outside a text field) or dropping on the
+ * strip adds a picture; a new picture never replaces one (src/images.ts).
  */
 export function ProductImage({
   product: p,
@@ -55,22 +35,13 @@ export function ProductImage({
   /** Fills a LEGO set from Brickset; absent for anything else. */
   onBrickset?: () => void
 }) {
-  const { m, fmt } = useI18n()
-  const confirm = useConfirm()
-  const toast = useToast()
-  const file = useRef<HTMLInputElement>(null)
+  const { m } = useI18n()
   const track = useRef<HTMLDivElement>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<ImageErrorCode | null>(null)
-  /** Whether that error is the shop page's, not a picture's. */
-  const [pageError, setPageError] = useState(false)
   const [over, setOver] = useState(false)
-  /** The price the shop page states, offered when it differs from the product's price. */
-  const [pagePrice, setPagePrice] = useState<number | null>(null)
-  /** What the last page read filled in, to say so. */
-  const [filled, setFilled] = useState<string[] | null>(null)
+  /** Where the gallery opened; null while it is closed. */
+  const [gallery, setGallery] = useState<number | null>(null)
+  const { busy, take, pictureMenu, notes, largeNotes, fileInput, viewDialog } = usePictureEdit(p, { active: canEdit, size, onEmpty: () => setGallery(null) })
   const src = productImage(p)
-  const stored = !!p.image
   const link = safeHref(p.url)
   const page = useSyncExternalStore(watchPages, () => pageState(p))
   // Neither picture nor price: the server could not read the page, the person's browser can. With
@@ -78,53 +49,6 @@ export function ProductImage({
   const [setup, setSetup] = useState(false)
   const ask = canEdit && !!link && !src && p.price === null && page !== 'reading' && !busy && !isDemo()
 
-  /** How many picture jobs run; several may, they are queued in src/images.ts. */
-  const jobs = useRef(0)
-  const run = async (job: () => Promise<{ facts: ProductFacts; filled: string[] } | void>, readsPage = false) => {
-    jobs.current++
-    setBusy(true)
-    setError(null)
-    setPagePrice(null)
-    setFilled(null)
-    try {
-      const got = await job()
-      if (got) setFilled(got.filled)
-      // An empty price was filled already; a different one is only offered.
-      if (got && got.facts.price !== undefined && p.price !== null && got.facts.price !== p.price) setPagePrice(got.facts.price)
-    } catch (e) {
-      setError(e instanceof ImageError ? e.code : 'failed')
-      setPageError(readsPage)
-      if (e instanceof ImageError && e.filled) setFilled(e.filled)
-    } finally {
-      if (--jobs.current === 0) setBusy(false)
-    }
-  }
-  /** A pasted or dropped picture is always added – the first one becomes the main picture. */
-  const take = (dt: DataTransfer | null) => {
-    if (!canEdit) return false
-    const got = imageFromTransfer(dt)
-    if (!got) return false
-    void run(async () => addPicture(p, 'file' in got ? got.file : (await fetchRemoteImage(got.url)).blob))
-    return true
-  }
-  const addFiles = (files: File[]) =>
-    run(async () => {
-      for (const f of files) await addPicture(p, f)
-    })
-  // Ctrl+V anywhere in the details adds a picture – not only with the strip focused (a click on
-  // it opens the gallery). Text fields keep their own paste.
-  const takeRef = useRef(take)
-  takeRef.current = take
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const t = e.target
-      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
-      if (takeRef.current(e.clipboardData)) e.preventDefault()
-    }
-    document.addEventListener('paste', onPaste)
-    return () => document.removeEventListener('paste', onPaste)
-  }, [])
-  const further = (p.images ?? []).filter(isPicture)
   /** All pictures: the main one first, the dimension drawing last. */
   const pictures = picturesOf(p)
   /** The picture in view: follows the strip's scroll position. */
@@ -157,138 +81,6 @@ export function ProductImage({
       show(now)
     } else inView.current = { order, src: pictures[at] ?? '' }
   }, [order, at])
-  const [gallery, setGallery] = useState<number | null>(null)
-  /** The picture whose side and part are being set (src/pages/project/PictureViewDialog.tsx). */
-  const [marking, setMarking] = useState<string | null>(null)
-  /** Picture `i` becomes the main one; the former main one stays as a further picture. By path, not position: the list may have changed meanwhile. */
-  const makeMain = (i: number) => void makeMainPicture(p, pictures[i])
-  const remove = async (i: number) => {
-    const path = pictures[i]
-    if (!(await confirm({ title: m.image.removeAsk, confirmLabel: m.common.delete, danger: true }))) return
-    // The last picture gone: nothing is left to show large.
-    if (pictures.length === 1) setGallery(null)
-    await removePicture(p, path)
-  }
-  const read = useRef(0)
-  /** Picture `i` becomes the dimension drawing, its front and side view found in it – or is none any more. */
-  const toggleDrawing = async (i: number) => {
-    const path = pictures[i]
-    if (p.drawing?.src === path) {
-      await setDrawing(p, null)
-      return
-    }
-    const reading = ++read.current
-    let drawing: Drawing | undefined
-    let form: ShapePart[] = []
-    await run(async () => {
-      drawing = await drawingOf(path)
-      form = await formOf(drawing, size)
-    })
-    // Another picture was marked meanwhile: that one counts.
-    if (!drawing || reading !== read.current || !(await setDrawing(p, drawing, form))) return
-    toast(m.pictureView.marked[drawing.side ? 'both' : drawing.front ? 'front' : 'none'])
-  }
-  /**
-   * The menu for picture `i`, the same in the drawer and in the gallery: what the picture is for
-   * (a tick says what it is already), then loading, adding and deleting.
-   */
-  const pictureMenu = (i: number) => (
-    <Menu
-      label={m.image.menu}
-      className="btn sm"
-      listClassName="picture-menu"
-      floating
-      trigger={
-        <>
-          <Glyph name="image" /> <span className="hide-narrow">{m.image.menu}</span>
-        </>
-      }
-    >
-      {(close) => {
-        const act = (job: () => void) => () => {
-          close()
-          job()
-        }
-        const uses = stored ? usesOf(p, pictures[i]) : []
-        const tick = (title?: string) => (
-          <span className="tick">
-            <Glyph name="check" title={title} />
-          </span>
-        )
-        return (
-          <>
-            {stored && (
-              <>
-                <p className="menu-head">{m.pictureView.use}</p>
-                <button type="button" aria-pressed={i === 0} onClick={act(() => i > 0 && makeMain(i))}>
-                  <Glyph name="mainPicture" /> {m.gallery.isMain} {i === 0 && tick()}
-                </button>
-                <button type="button" aria-pressed={uses.includes('drawing')} onClick={act(() => void toggleDrawing(i))}>
-                  <Glyph name="ruler" /> {m.pictureView.drawing} {uses.includes('drawing') && tick()}
-                </button>
-                <button type="button" aria-haspopup="dialog" onClick={act(() => setMarking(pictures[i]))}>
-                  <Glyph name="cube" /> {m.pictureView.modelOpen} {usedIn3D(p, pictures[i]) && tick(m.pictureView.inUse)}
-                </button>
-                <hr />
-              </>
-            )}
-            {/* Choosing never replaces: without a picture it becomes the main one, otherwise it is added. */}
-            {(!stored || further.length < MAX_PICTURES) && (
-              <button type="button" title={m.image.addFurtherHint} onClick={act(() => file.current?.click())}>
-                <Glyph name={stored ? 'plus' : 'upload'} /> {stored ? m.image.addFurther : m.image.chooseFile}
-              </button>
-            )}
-            {link && (
-              <button type="button" disabled={busy} onClick={act(() => void run(() => loadProductImage(p, link), true))}>
-                <Glyph name="refresh" /> {stored ? m.image.reload : m.image.fromLink}
-              </button>
-            )}
-            {stored ? (
-              <>
-                <hr />
-                <button type="button" className="danger" onClick={act(() => void remove(i))}>
-                  <Glyph name="trash" /> {m.image.remove}
-                </button>
-              </>
-            ) : (
-              <p className="menu-note">{m.image.pasteHint}</p>
-            )}
-          </>
-        )
-      }}
-    </Menu>
-  )
-  /** What the last picture job said: in the drawer and in the gallery, where it was started. */
-  const notes = (
-    <>
-      {filled && (
-        <p className="small" role="status">
-          {filled.length ? m.pageImport.filled(filledLabels(filled, m)) : m.pageImport.nothing}
-        </p>
-      )}
-      {pagePrice !== null && (
-        <p className="small row" role="status">
-          {m.image.pagePrice(fmt.money(pagePrice))}
-          <button
-            type="button"
-            className="btn sm"
-            onClick={async () => {
-              await updateProduct(p, { price: pagePrice })
-              setPagePrice(null)
-            }}
-          >
-            {m.image.takePrice}
-          </button>
-        </p>
-      )}
-      {/* The step in the picture's place says it already. */}
-      {error && !(ask && pageError && error === 'blocked') && (
-        <p className="small pimg-error" role="alert">
-          {m.image.error[error]}
-        </p>
-      )}
-    </>
-  )
   const openGallery = () => {
     if (!src) return
     setGallery(at)
@@ -402,24 +194,13 @@ export function ProductImage({
             <Glyph name="out" /> {hostOf(p.url) || m.common.openLink}
           </a>
         )}
-        <input
-          ref={file}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          data-pick="add"
-          onChange={(e) => {
-            const files = [...(e.target.files ?? [])]
-            e.target.value = ''
-            void addFiles(files)
-          }}
-        />
+        {fileInput}
       </div>
       {/* Said once, where the person is: in the gallery while it is open. */}
-      {gallery === null && notes}
+      {/* A refused page is said by the step in the picture's place. */}
+      {gallery === null && notes(ask)}
       {link && <BookmarkSetup href={link} open={setup} onClose={() => setSetup(false)} />}
-      {marking && <PictureViewDialog product={p} src={marking} size={size} onClose={() => setMarking(null)} />}
+      {viewDialog}
       <Gallery
         pictures={pictures}
         name={name}
@@ -428,18 +209,7 @@ export function ProductImage({
         onClose={() => setGallery(null)}
         uses={(x) => usesOf(p, x)}
         menu={canEdit ? pictureMenu : undefined}
-        notes={
-          (busy || filled || pagePrice !== null || error) && (
-            <>
-              {busy && (
-                <p className="small" role="status">
-                  {m.image.working}
-                </p>
-              )}
-              {notes}
-            </>
-          )
-        }
+        notes={largeNotes}
       />
     </div>
   )
