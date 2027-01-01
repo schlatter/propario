@@ -534,7 +534,7 @@ export const en = {
     answerTable: (products: number, reqs: number) =>
       `Its answer has ${[products && `${products} ${products === 1 ? 'product' : 'products'}`, reqs && `${reqs} ${reqs === 1 ? 'requirement' : 'requirements'}`].filter(Boolean).join(' and ')} in tables.`,
     problem: {
-      key: 'Your provider rejected the API key. Check it under Settings → Your AI.',
+      key: 'Your provider rejected the API key. Connect a new one under Settings → Your AI.',
       model: 'Your provider does not offer this model to your key. Choose another under Settings → Your AI.',
       credit: 'No API credit left. Top up with your provider, or copy your question in “Find and ask” – no API account needed.',
       rate: 'Your API has reached its per-minute limit. Wait a minute.',

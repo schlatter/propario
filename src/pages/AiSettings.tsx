@@ -50,6 +50,8 @@ export function AiSection() {
   const [provider, setProvider] = useState<Provider>('anthropic')
   const [key, setKey] = useState('')
   const [models, setModels] = useState<string[]>([])
+  /** Why the list of models is missing; the one in use stays. */
+  const [listError, setListError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const on = useSettings().useAi === true
@@ -63,10 +65,15 @@ export function AiSection() {
       .catch((e) => setCurrent(e instanceof ApiError && e.code === 'disabled' ? undefined : null))
   }, [])
   useEffect(() => {
-    if (!current) return setModels([])
+    setModels([])
+    setListError(null)
+    setError('')
+    if (!current) return
+    let gone = false
     api<string[]>('/api/me/ai/models', { timeoutMs: 60_000 })
-      .then(setModels)
-      .catch(() => setModels([]))
+      .then((list) => !gone && setModels(list))
+      .catch((e: unknown) => !gone && setListError(e))
+    return () => void (gone = true)
   }, [current?.provider, current?.keyHint])
 
   if (isDemo() || current === undefined) return null
@@ -129,13 +136,22 @@ export function AiSection() {
               className="btn"
               disabled={busy}
               onClick={async () => {
-                await api('/api/me/ai', { method: 'DELETE' })
-                setCurrent(null)
+                try {
+                  await api('/api/me/ai', { method: 'DELETE' })
+                  setCurrent(null)
+                } catch (e) {
+                  setError(aiMessage(e, m.ai.problem))
+                }
               }}
             >
               <Glyph name="trash" /> {t.remove}
             </button>
           </div>
+          {(error || listError !== null) && (
+            <p className="small pimg-error" role="alert">
+              {error || aiMessage(listError, m.ai.problem)}
+            </p>
+          )}
         </>
       ) : (
         <form

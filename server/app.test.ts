@@ -469,6 +469,33 @@ describe('one’s own AI', () => {
     expect((await send('POST', '/api/ai/ask', { text: 'Which one?' }, cookie)).status).toBe(400)
     expect((await send('PUT', '/api/me/ai', { provider: 'other', key }, cookie)).status).toBe(400)
   })
+
+  it('says why the list of models is missing, and keeps the AI connected', async () => {
+    models()
+    const ada = newId()
+    createUser(db, { id: ada, name: 'Ada', isAdmin: true })
+    saveSettings(db, ada, { useAi: true })
+    const cookie = `propario=${createSession(db, ada)}`
+    expect((await send('PUT', '/api/me/ai', { provider: 'anthropic', key }, cookie)).status).toBe(200)
+    useTransport((async () =>
+      Response.json({ type: 'error', error: { type: 'authentication_error', message: `invalid: ${key}` } }, { status: 401 })) as typeof fetch)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const refused = await api('/api/me/ai/models', { headers: { cookie } })
+    expect(refused.status).toBe(400)
+    const text = await refused.text()
+    expect(JSON.parse(text)).toMatchObject({ error: 'ai', reason: 'key' })
+    expect(text).not.toContain(key)
+    expect(log).toHaveBeenCalledOnce()
+    expect(String(log.mock.calls[0])).not.toContain(key)
+    log.mockRestore()
+    expect((await api('/api/me/ai/models')).status).toBe(401)
+    useTransport((async () => {
+      throw new TypeError('fetch failed')
+    }) as typeof fetch)
+    expect(await (await api('/api/me/ai/models', { headers: { cookie } })).json()).toMatchObject({ error: 'ai', reason: 'unreachable' })
+    expect(await (await api('/api/me/ai', { headers: { cookie } })).json()).toMatchObject({ provider: 'anthropic' })
+  })
+
   it('stays off until its person switches it on, and switching off forgets the key', async () => {
     models()
     const ada = newId()
@@ -491,6 +518,7 @@ describe('one’s own AI', () => {
     createUser(db, { id: ada, name: 'Ada', isAdmin: true })
     const cookie = `propario=${createSession(db, ada)}`
     expect((await api('/api/me/ai', { headers: { cookie } })).status).toBe(404)
+    expect((await api('/api/me/ai/models', { headers: { cookie } })).status).toBe(404)
     expect((await send('PUT', '/api/me/ai', { provider: 'anthropic', key }, cookie)).status).toBe(404)
     expect((await send('POST', '/api/ai/ask', { text: 'Which one?' }, cookie)).status).toBe(404)
   })

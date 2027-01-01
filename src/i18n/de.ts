@@ -536,7 +536,7 @@ export const de: Messages = {
     answerTable: (products, reqs) =>
       `Ihre Antwort hat ${[products && `${products} ${products === 1 ? 'Produkt' : 'Produkte'}`, reqs && `${reqs} ${reqs === 1 ? 'Anforderung' : 'Anforderungen'}`].filter(Boolean).join(' und ')} in Tabellen.`,
     problem: {
-      key: 'Dein Anbieter hat den API-Schlüssel abgelehnt. Prüf ihn unter Einstellungen → Deine KI.',
+      key: 'Dein Anbieter hat den API-Schlüssel abgelehnt. Verbinde einen neuen unter Einstellungen → Deine KI.',
       model: 'Dein Anbieter bietet dieses Modell für deinen Schlüssel nicht an. Wähl unter Einstellungen → Deine KI ein anderes.',
       credit: 'Dein API-Guthaben ist leer. Lade es beim Anbieter auf oder kopiere in „Finden und fragen“ die Frage – ohne API-Konto.',
       rate: 'Dein API-Minutenlimit ist erreicht. Warte eine Minute.',
