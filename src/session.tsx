@@ -1,9 +1,9 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { api, ApiError, setAccount, setSignedOutHandler } from './api'
+import { api, ApiError, setAccount, setSignedOutHandler, startAnew } from './api'
 import { AppDB, db, DEMO_DB, dropCache, openCache, useCache } from './db/db'
 import type { Settings } from './db/types'
-import { applyLocal, pull, setLocalRole, startSync, useTransport } from './sync'
+import { allSettled, applyLocal, pull, setLocalRole, startSync, useTransport } from './sync'
 import { report, setStep } from './diagnostics'
 import { clearDemo, DEMO_USER, demoAskedFor, demoChanges, demoTransport, endDemo, isDemo } from './demo'
 import { DEMO_ONLY } from './site'
@@ -89,13 +89,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return
     }
     // Somebody else by now, signed in from another tab: a new page, so nothing of the two gets mixed.
-    if (here && here !== s.user.id) return location.reload()
+    if (here && here !== s.user.id) return startAnew()
     await enter(s.user)
     setState({ status: 'signed-in', user: s.user, imageFetch: s.imageFetch })
   }, [])
 
   const signOut = useCallback(async (ended = false) => {
     if (isDemo()) return void endDemo()
+    if (!ended && !(await allSettled())) return // what was just typed is saved first
     // Not reached: still signed in, and the person is told (src/App.tsx) instead of believing otherwise.
     if (!ended) confirmed(await api('/api/auth/logout', { method: 'POST' }))
     here = null

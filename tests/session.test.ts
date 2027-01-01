@@ -7,6 +7,7 @@ import { makeProduct } from '../src/db/factories'
 import { inlineImages, unreadPictures } from '../src/images'
 import { SessionProvider, useSession } from '../src/session'
 import { newId } from '../src/shared/ids'
+import { commit } from '../src/sync'
 
 const [ada, grace] = [newId(), newId()]
 /** Whose session the browser holds. */
@@ -30,7 +31,7 @@ beforeEach(async () => {
     if (path === '/api/session') return Response.json({ user: session && { id: session, name: 'x', isAdmin: false, settings: {} }, setupNeeded: false })
     if (session && account && account !== session) return Response.json({ error: 'other-account' }, { status: 409 })
     if (!session) return Response.json({ error: 'signed-out' }, { status: 401 })
-    return Response.json({ seq: 1, full: true, projects: [], records: [], deleted: [], guests: [] })
+    return Response.json({ ok: true, seq: 1, full: true, projects: [], records: [], deleted: [], guests: [] })
   })
   const Shown = () => {
     now = useSession()
@@ -48,6 +49,17 @@ async function until(status: string) {
   for (let i = 0; i < 200 && now.state.status !== status; i++) await act(() => new Promise((r) => setTimeout(r, 10)))
   expect(now.state.status).toBe(status)
 }
+
+it('signing out waits until everything changed is sent', async () => {
+  const product = makeProduct(newId(), { model: 'Arvika' })
+  const price = (n: number) => commit([{ op: 'patch', kind: 'products', id: product.id, projectId: product.projectId, patch: { price: n } }])
+  sent = []
+  const saves = [price(90), price(70)]
+  await act(() => now.signOut())
+  await Promise.all(saves)
+  expect(now.state.status).toBe('signed-out')
+  expect(sent.map((s) => s.path).filter((p) => p !== '/api/sync')).toEqual(['/api/changes', '/api/changes', '/api/auth/logout'])
+})
 
 it('what still runs after signing out is refused once somebody else is signed in', async () => {
   session = null

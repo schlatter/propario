@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppDB, useCache } from '../src/db/db'
 import { makeProduct, makeProject } from '../src/db/factories'
-import { applyLocal, commit, httpTransport, onSaving, pull, startSync, useTransport, type SyncResult } from '../src/sync'
+import { allSettled, applyLocal, commit, httpTransport, onSaving, pull, startSync, unsent, useTransport, type SyncResult } from '../src/sync'
 
 /** A pull scheduled by an earlier test may land here: it must not say that the comparison is gone. */
 const noPull = async (): Promise<SyncResult> => {
@@ -104,6 +104,188 @@ describe('saving changes', () => {
   })
 })
 
+describe('two saves of the same field', () => {
+  const setup = async () => {
+    const sent: { patch: unknown; ok: () => void; fail: (e: Error) => void }[] = []
+    useTransport({
+      push: ([c]) => new Promise<void>((ok, fail) => sent.push({ patch: c.op === 'patch' && c.patch, ok, fail })),
+      pull: noPull,
+    })
+    const { cache, project, product } = await cacheWithProduct()
+    const price = (n: number) => commit([{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { price: n } }])
+    const shown = async () => (await cache.products.get(product.id))?.price
+    return { sent, price, shown }
+  }
+
+  it('reach the server in the order they were made, so the last one stays', async () => {
+    const { sent, price, shown } = await setup()
+    const first = price(90)
+    const second = price(70)
+    // Both show at once; only the first is on its way.
+    await expect.poll(shown).toBe(70)
+    await expect.poll(() => sent.length).toBe(1)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(sent.map((x) => x.patch)).toEqual([{ price: 90 }])
+    sent[0].ok()
+    await first
+    await expect.poll(() => sent.length).toBe(2)
+    expect(sent[1].patch).toEqual({ price: 70 })
+    sent[1].ok()
+    await second
+    expect(await shown()).toBe(70)
+  })
+
+  it('go on after the first one failed', async () => {
+    const { sent, price, shown } = await setup()
+    const first = price(90).catch(() => 'failed')
+    const second = price(70)
+    await expect.poll(() => sent.length).toBe(1)
+    sent[0].fail(new Error('offline'))
+    expect(await first).toBe('failed')
+    await expect.poll(() => sent.length).toBe(2)
+    sent[1].ok()
+    await second
+    expect(await shown()).toBe(70)
+  })
+
+  it('are not sent for whoever signed in while they waited', async () => {
+    const { sent, price } = await setup()
+    const first = price(90)
+    const second = price(70).catch((e: Error) => e.message)
+    await expect.poll(() => sent.length).toBe(1)
+    useCache(new AppDB(`test-sync-${Math.random()}`))
+    sent[0].ok()
+    await first
+    expect(await second).toBe('offline')
+    expect(sent.length).toBe(1)
+  })
+})
+
+describe('the order of saves', () => {
+  /** Sends nothing on until told; says what was sent, in order. */
+  const setup = async () => {
+    const sent: { what: string; ok: () => void }[] = []
+    useTransport({
+      push: ([c]) => new Promise<void>((ok) => sent.push({ what: `${c.op} ${c.kind}`, ok })),
+      pull: noPull,
+    })
+    const { cache, project, product } = await cacheWithProduct()
+    const patch = (fields: Record<string, unknown>) =>
+      commit([{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { ...fields, updatedAt: 'now' } }])
+    return { sent, cache, project, patch }
+  }
+  const quiet = () => new Promise((r) => setTimeout(r, 30))
+
+  it('matters for one value of a product, not for two different ones', async () => {
+    const { sent, patch } = await setup()
+    const saves = [patch({ values: { width: 1 } }), patch({ values: { height: 2 } }), patch({ values: { width: 3 } })]
+    await expect.poll(() => sent.length).toBe(2)
+    await quiet()
+    expect(sent.length).toBe(2)
+    expect(unsent()).toBe(true)
+    sent[0].ok()
+    await expect.poll(() => sent.length).toBe(3)
+    expect(unsent()).toBe(false)
+    for (const s of sent) s.ok()
+    await Promise.all(saves)
+  })
+
+  it('deletes a comparison only after what was changed in it', async () => {
+    const { sent, cache, project, patch } = await setup()
+    const saves = [patch({ price: 90 }), patch({ price: 70 }), commit([{ op: 'delete', kind: 'projects', id: project.id, projectId: project.id }])]
+    for (let i = 0; i < 3; i++) {
+      await expect.poll(() => sent.length).toBe(i + 1)
+      sent[i].ok()
+    }
+    await Promise.all(saves)
+    expect(sent.map((s) => s.what)).toEqual(['patch products', 'patch products', 'delete projects'])
+    expect(await cache.products.count()).toBe(0)
+  })
+
+  it('sends a product only once its new comparison is saved', async () => {
+    const { sent } = await setup()
+    const project = makeProject({ name: 'Lamp' })
+    const saves = [
+      commit([{ op: 'create', kind: 'projects', record: project }]),
+      commit([{ op: 'create', kind: 'products', record: makeProduct(project.id, { model: 'Lux' }) }]),
+    ]
+    await expect.poll(() => sent.length).toBe(1)
+    await quiet()
+    expect(sent.map((s) => s.what)).toEqual(['create projects'])
+    sent[0].ok()
+    await expect.poll(() => sent.length).toBe(2)
+    sent[1].ok()
+    await Promise.all(saves)
+  })
+
+  it('asks before the page closes while one waits, and only then', async () => {
+    const { sent, patch } = await setup()
+    const stop = startSync(1_000_000)
+    const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    expect(asks()).toBe(false)
+    const saves = [patch({ price: 90 }), patch({ price: 70 })]
+    await expect.poll(() => sent.length).toBe(1)
+    expect(asks()).toBe(true)
+    sent[0].ok()
+    await expect.poll(() => sent.length).toBe(2)
+    expect(asks()).toBe(false)
+    let done = false
+    const all = allSettled().then(() => (done = true))
+    await quiet()
+    expect(done).toBe(false)
+    sent[1].ok()
+    await Promise.all([...saves, all])
+    stop()
+  })
+})
+
+describe('waiting for saves before signing out', () => {
+  it('includes one made while it waits', async () => {
+    const answers: (() => void)[] = []
+    useTransport({ push: () => new Promise<void>((ok) => answers.push(ok)), pull: noPull })
+    const { project } = await cacheWithProduct()
+    const name = (text: string) => commit([{ op: 'patch', kind: 'projects', id: project.id, projectId: project.id, patch: { name: text } }])
+    const first = name('Shelf')
+    await expect.poll(() => answers.length).toBe(1)
+    let done = false
+    const waiting = allSettled().then(() => (done = true))
+    const second = name('Shelf, white')
+    answers[0]()
+    await first
+    await expect.poll(() => answers.length).toBe(2)
+    expect(done).toBe(false)
+    answers[1]()
+    await Promise.all([second, waiting])
+  })
+
+  /** A save the server does not answer until `release`, so it weighs on no other test. */
+  const hanging = async () => {
+    let release: (() => void) | undefined
+    useTransport({ push: () => new Promise<void>((ok) => (release = ok)), pull: noPull })
+    const { project } = await cacheWithProduct()
+    const saved = commit([{ op: 'patch', kind: 'projects', id: project.id, projectId: project.id, patch: { name: 'Shelf' } }])
+    await expect.poll(() => !!release).toBe(true)
+    return async () => {
+      release!()
+      await saved
+    }
+  }
+
+  it('ends after a while when a save never does', async () => {
+    const release = await hanging()
+    expect(await allSettled(20)).toBe(true)
+    await release()
+  })
+
+  it('says when somebody else may be signed in by then', async () => {
+    const release = await hanging()
+    const waiting = allSettled(20)
+    useCache(new AppDB(`test-sync-${Math.random()}`))
+    expect(await waiting).toBe(false)
+    await release()
+  })
+})
+
 describe('a pull that crosses a change', () => {
   it('keeps a new comparison the server did not know yet when the pull started', async () => {
     const cache = new AppDB(`test-sync-${Math.random()}`)
@@ -130,6 +312,24 @@ describe('a pull that crosses a change', () => {
 })
 
 describe('a pull while a change is still on its way', () => {
+  it('keeps a change shown a moment ago, before it was sent', async () => {
+    const { cache, project, product } = await cacheWithProduct()
+    useTransport({
+      push: async () => {},
+      // The server's product from before the change.
+      pull: async () =>
+        ({ seq: 1, full: false, projects: [{ id: project.id, role: 'owner' }], records: [{ kind: 'products', data: product }], deleted: [] }) as SyncResult,
+    })
+    // The whole pull happens between showing the change and sending it.
+    const transaction = cache.transaction.bind(cache) as (...args: unknown[]) => Promise<unknown>
+    vi.spyOn(cache, 'transaction').mockImplementationOnce((async (...args: unknown[]) => {
+      await transaction(...args)
+      await pull()
+    }) as never)
+    await commit([{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { price: 459 } }])
+    expect((await cache.products.get(product.id))?.price).toBe(459)
+  })
+
   it('keeps a new comparison whose save has not been answered when the pull starts', async () => {
     const cache = new AppDB(`test-sync-${Math.random()}`)
     useCache(cache)
