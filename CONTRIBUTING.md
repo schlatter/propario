@@ -54,7 +54,8 @@ users notice, or that needs a decision, has an issue there.
 - **AI is welcome, used well.** A change AI helped with gets one independent review before you ask
   for ours, if you can get one: by a person, or by an AI in a new session that did not write it and
   gets only the issue and the diff. Check what it finds, and fix or answer it. Once, on the finished
-  change, is enough; if more than spelling or layout changes later, let it look at that part again.
+  change, is enough; only if you fix a serious finding or change something else later (not just
+  spelling or layout), let it look at that part again.
   If you cannot get one, leave the line empty: we review your change in any case.
 - **Never put personal data** into issues, commits or tests: no real names, workbooks, exports or
   screenshots of private comparisons. Test fixtures use invented people and products.
