@@ -42,7 +42,7 @@ interface Scene3D {
   grid: THREE.GridHelper | null
   render: () => void
   keep: <T extends { dispose: () => void }>(x: T) => T
-  colors: Record<'bg' | 'body' | 'edge' | 'line' | 'lineStrong' | 'brand', string>
+  colors: Record<'bg' | 'body' | 'edge' | 'line' | 'lineStrong' | 'person' | 'brand', string>
   boxes: Map<string, Placed>
   homed: boolean
   home: () => void
@@ -129,6 +129,8 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
       edge: token('--ink-2', '#374244'),
       line: token('--line', '#d6dddc'),
       lineStrong: token('--line-strong', '#b9c3c2'),
+      // The size is judged by it: at least 3 : 1 against the background, light and dark.
+      person: token('--muted', '#586466'),
       brand: token('--brand', '#1f7a80'),
     }
     const scene = new THREE.Scene()
@@ -137,7 +139,7 @@ export default function Model3D({ items, edit, onClose }: { items: Model3DItem[]
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.maxPolarAngle = Math.PI / 2 - 0.02 // never below the floor
-    const person = makePerson(keep(new THREE.MeshStandardMaterial({ color: colors.lineStrong, roughness: 1 })), keep)
+    const person = makePerson(keep(new THREE.MeshStandardMaterial({ color: colors.person, roughness: 1 })), keep)
     const products = new THREE.Group()
     scene.add(person, products)
     const c: Scene3D = {

@@ -979,6 +979,11 @@ td .prio-choice .select {
 .card.archived {
   opacity: 0.72;
 }
+/* An open menu lies above the other cards, and nothing shows through it. */
+.card:has(.card-menu [aria-expanded='true']) {
+  z-index: 3;
+  opacity: 1;
+}
 .card-hits {
   font-size: 12px;
   color: var(--ink-2);
@@ -7511,7 +7516,7 @@ table.compare.duel {
   stroke-width: 2.5;
 }
 .size-person {
-  fill: var(--line-strong);
+  fill: var(--muted);
 }
 .size-floor {
   position: absolute;
