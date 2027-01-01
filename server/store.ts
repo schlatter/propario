@@ -422,9 +422,4 @@ export function collectGarbage(db: DB, now = Date.now()): { images: number; tomb
   return { images, tombstones }
 }
 
-/** Every comparison the user owns, for export and tests. */
-export function ownedProjectIds(db: DB, userId: string): string[] {
-  return (db.prepare('SELECT id FROM projects WHERE owner_id = ?').all(userId) as { id: string }[]).map((r) => r.id)
-}
-
 export { KINDS }

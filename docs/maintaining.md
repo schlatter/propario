@@ -112,7 +112,7 @@ fixes. 1.0 is a deliberate decision, not a count.
   something people notice is complete and verified – `npm run verify`, tried in a browser, and any
   outside service (an AI provider, a shop) called for real at least once – it ships as a minor
   release; whatever is finished at the same time ships with it. Fixes for bugs and security ship at
-  once as a patch, without "What's new" (no entry in `src/releases.ts`). Docs, tests and refactoring
+  once as a patch, without "What's new" (`src/releases.ts` stays). Docs, tests and refactoring
   alone are no release; they travel with the next one.
 - **Ideally, a person has tried what is new** before it ships, on top of the checks above and with
   realistic data: `main` on a laptop that does not run your real instance
@@ -124,8 +124,8 @@ fixes. 1.0 is a deliberate decision, not a count.
 - **Making one:** in a pull request, add the lines still missing under _Unreleased_ for changes from
   outside, each checked against its change (`git log v<last release>..origin/main` lists them all),
   raise `version` in `package.json`, turn _Unreleased_ into the dated entry
-  (`## 0.x.y — YYYY-MM-DD`), and add at most four short lines per language to `src/releases.ts` –
-  people see them once after the update.
+  (`## 0.x.y — YYYY-MM-DD`), and replace version and notes in `src/releases.ts` (at most four short
+  lines per language) – people see them once after the update.
 - **Its notes** always have the same form and order, without pictures or emoji:
 
   ```md

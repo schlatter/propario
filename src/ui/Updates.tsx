@@ -73,7 +73,7 @@ export function WhatsNew() {
           <CloseButton onClose={close} autoFocus />
         </div>
         <ul className="whats-new">
-          {notes?.notes[locale].map((line) => (
+          {notes?.[locale].map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
