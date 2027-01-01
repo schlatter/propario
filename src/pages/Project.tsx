@@ -1,7 +1,7 @@
 import { OwnedDialog } from './project/OwnedDialog'
 import { inUse } from '../domain/purchase'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { deleteProject, duplicateProject, uniqueProjectName, updateProject } from '../db/repo'
 import type { ProjectStatus, TableView } from '../db/types'
@@ -17,6 +17,7 @@ import { FieldsTab } from './project/FieldsTab'
 import { NotesTab } from './project/NotesTab'
 import { ProductDrawer } from './project/ProductDrawer'
 import { ProductTable } from './project/ProductTable'
+import { comparedIn, forgetCompared } from './project/compared'
 import { RequirementsTab } from './project/RequirementsTab'
 import { useProjectData } from './project/useProjectData'
 import { useLoadImages } from './project/useLoadImages'
@@ -50,7 +51,8 @@ export function ProjectPage() {
   const confirm = useConfirm()
   const toast = useToast()
   const navigate = useNavigate()
-  const [selection, setSelection] = useState<Set<string>>(new Set())
+  const [selection, setSelection] = useState(() => new Set(comparedIn(id ?? '')))
+  useEffect(() => forgetCompared(id ?? ''), [id])
   /** A viewer's own look of the table, by comparison: kept while switching tabs. */
   const [ownViews, setOwnViews] = useState<Record<string, Partial<TableView>>>({})
   const [ownedOpen, setOwnedOpen] = useState(false)
