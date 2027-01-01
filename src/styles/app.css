@@ -587,45 +587,6 @@ svg.glyph {
 .stage[data-status='archived'] .stage-rail i {
   background: repeating-linear-gradient(135deg, var(--line) 0 2px, transparent 2px 4px);
 }
-.stage-select {
-  display: inline-flex;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 9px;
-  background: var(--sunken);
-  flex-wrap: wrap;
-}
-.stage-select button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  background: transparent;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
-}
-.stage-select button::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--line-strong);
-}
-.stage-select button.done::before {
-  background: var(--ink-2);
-}
-.stage-select button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-}
-.stage-select button[aria-pressed='true']::before {
-  background: var(--brand);
-}
 
 .pill {
   display: inline-flex;
@@ -1300,18 +1261,6 @@ dialog.drawer {
 .cat-input:hover {
   background: var(--sunken);
 }
-.project-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 24px;
-  align-items: start;
-  margin-bottom: 20px;
-}
-.project-head .actions {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
 .decision-bar {
   display: flex;
   align-items: center;
@@ -1800,13 +1749,6 @@ textarea.cell-editor {
 .compare .is-excluded {
   font-style: italic;
 }
-.check-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  min-height: 44px;
-}
 .bool-cell {
   display: flex;
   align-items: center;
@@ -1822,15 +1764,6 @@ textarea.cell-editor {
 }
 .bool.no {
   color: var(--fail);
-}
-.table-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 2px;
-  font-size: 13px;
-  color: var(--muted);
-  flex-wrap: wrap;
 }
 .compare-bar {
   position: sticky;
@@ -2311,18 +2244,6 @@ table.map {
   align-items: center;
   gap: 4px;
   overflow-wrap: anywhere;
-}
-.rating-row {
-  display: grid;
-  grid-template-columns: 140px auto minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 8px;
-}
-@media (max-width: 560px) {
-  .rating-row {
-    grid-template-columns: 1fr auto;
-  }
 }
 .req-check {
   display: flex;
@@ -3146,16 +3067,9 @@ table.map {
   justify-content: space-between;
   gap: 12px;
 }
-.swipe-dims,
-.swipe-others {
+.swipe-dims {
   margin: 0;
   font-variant-numeric: tabular-nums;
-}
-.swipe-others {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  color: var(--ink-2);
 }
 .swipe-body h2 {
   margin: 0;
@@ -3184,14 +3098,6 @@ table.map {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.swipe-desc {
-  margin: 0;
-  color: var(--ink-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .swipe-stamp {
   position: absolute;
@@ -8102,11 +8008,6 @@ dialog.model3d-modal {
   gap: 8px;
   flex-wrap: wrap;
 }
-.model3d-with-tip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
 .model3d-panel {
   display: grid;
   gap: 10px;
@@ -8486,15 +8387,11 @@ dialog.model3d-modal {
 .start-body .quick-add {
   margin-bottom: 0;
 }
-.start-links,
-.start-row {
+.start-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-.start-row {
-  justify-content: space-between;
 }
 .start-budget .input {
   width: 120px;
@@ -8513,17 +8410,6 @@ dialog.model3d-modal {
   }
   .start-steps > li {
     gap: 8px;
-  }
-}
-/* New comparison: name and category side by side under the goal. */
-.dialog-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-@media (max-width: 600px) {
-  .dialog-pair {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 /* The start with one's own AI: a quiet box inside the first step. */
