@@ -7,6 +7,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 ## Unreleased
 
 - `New` In _Side by side_, the large view of a picture has the menu _Edit picture_ too by @schlatter in #330
+- `Fixed` Back from _Side by side_, its products are still selected, one step back leads to the table, and the last product stays by @schlatter
 - `New` Coming from version 0.1? Move your comparisons with 0.44.0 first: _Backup_ no longer offers it by @schlatter in #342
 - `Fixed` Somebody who may only view is no longer invited to paste or drop a picture, and gets no error by @Saksham576 in #317
 - `Fixed` In Compare, duels and Swipe, screen readers no longer say that a picture can be pasted or dropped there by @prathambalehosurr in #320
@@ -17,7 +18,6 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` Quick changes to several offers or reviews are all saved when you sign out right after by @schlatter
 - `Fixed` On a phone, the menus of pictures and comparisons are no longer cut off at the side by @schlatter
 - `Fixed` The person beside the products, in 3D and in the drawing to scale, stands out clearly, also in dark mode by @schlatter
-- `Fixed` Back from _Side by side_, its products are still selected, one step back leads to the table, and the last product stays by @schlatter
 
 ## 0.44.0 — 2026-12-30
 
