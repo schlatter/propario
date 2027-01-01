@@ -7516,7 +7516,7 @@ table.compare.duel {
   stroke-width: 2.5;
 }
 .size-person {
-  fill: var(--line-strong);
+  fill: var(--muted);
 }
 .size-floor {
   position: absolute;
