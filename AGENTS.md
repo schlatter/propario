@@ -114,7 +114,7 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
    included, until a round confirms nothing of high or medium severity; low findings are fixed or
    named without another round. After three rounds, stop and ask the person. A strong model at high
    effort for that and for saving, loading, sync, restore and import; a regular one for the rest. In
-   doubt, the strong one.
+   doubt, the strong one. The `logic-reviewer` always runs on Opus.
 
 - **Issues are public.** Write the text to a file and run `scripts/check-repo-policy.sh --text <file>`
   before posting. Nothing from real comparisons, private notes or other private repositories.
