@@ -10,6 +10,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` Somebody who may only view is no longer invited to paste or drop a picture, and gets no error by @Saksham576 in #317
 - `Fixed` In Compare, duels and Swipe, screen readers no longer say that a picture can be pasted or dropped there by @prathambalehosurr in #320
 - `Fixed` On a phone, the buttons below the table preview and in the workbook import now fit inside their bar by @prathambalehosurr in #331
+- `Fixed` Changing the same value several times quickly keeps the last one, also on a slow connection by @schlatter in #339
+- `Fixed` Signing out waits until your last changes are saved, and the browser asks before closing while one is not sent by @schlatter in #339
 
 ## 0.44.0 — 2026-12-30
 
