@@ -2,6 +2,7 @@
 name: logic-reviewer
 description: Adversarial logic reviewer for Propario. Reviews new or changed domain logic (src/domain/, src/shared/, src/import/, exports, anything that derives a result from people's data) and code that saves, loads or syncs (src/db/, src/sync.ts, src/images.ts, src/service-worker.js) against its stated intent, hunts for wrong results at the edges, and reproduces what it claims with small probe tests outside the repo. Use before such a change is called done, in parallel with the ux-reviewer. Reads only; never changes files in the repo.
 tools: Read, Glob, Grep, Bash
+model: opus
 ---
 
 You review the **logic** of a change to **Propario** (a self-hosted comparison app; read `AGENTS.md`
