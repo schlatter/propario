@@ -1,7 +1,7 @@
 import { OwnedDialog } from './project/OwnedDialog'
 import { inUse } from '../domain/purchase'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { deleteProject, duplicateProject, uniqueProjectName, updateProject } from '../db/repo'
 import type { ProjectStatus, TableView } from '../db/types'
@@ -17,6 +17,7 @@ import { FieldsTab } from './project/FieldsTab'
 import { NotesTab } from './project/NotesTab'
 import { ProductDrawer } from './project/ProductDrawer'
 import { ProductTable } from './project/ProductTable'
+import { comparedIn, forgetCompared } from './project/compared'
 import { RequirementsTab } from './project/RequirementsTab'
 import { useProjectData } from './project/useProjectData'
 import { useLoadImages } from './project/useLoadImages'
@@ -37,8 +38,13 @@ const BOUGHT_SHOWN = 3
 const STAGES: ProjectStatus[] = ['research', 'comparing', 'decided', 'purchased', 'archived']
 type Tab = 'products' | 'requirements' | 'fields' | 'notes'
 
+/** Anew for each comparison: what was selected in one is not in its copy. */
 export function ProjectPage() {
   const { id } = useParams()
+  return <ProjectView key={id} id={id} />
+}
+
+function ProjectView({ id }: { id: string | undefined }) {
   const data = useProjectData(id)
   const { m, fmt } = useI18n()
   const [params, setParams] = useSearchParams()
@@ -50,7 +56,10 @@ export function ProjectPage() {
   const confirm = useConfirm()
   const toast = useToast()
   const navigate = useNavigate()
-  const [selection, setSelection] = useState<Set<string>>(new Set())
+  const session = useSession()
+  const meId = session.state.status === 'signed-in' ? session.state.user.id : ''
+  const [selection, setSelection] = useState(() => new Set(comparedIn(meId, id ?? '')))
+  useEffect(() => forgetCompared(meId, id ?? ''), [meId, id])
   /** A viewer's own look of the table, by comparison: kept while switching tabs. */
   const [ownViews, setOwnViews] = useState<Record<string, Partial<TableView>>>({})
   const [ownedOpen, setOwnedOpen] = useState(false)
@@ -59,8 +68,6 @@ export function ProjectPage() {
   const role = useLiveQuery(async () => (await rolesOf())[id ?? ''], [id])
   const images = useLoadImages(data?.products ?? [])
   const like = useStartLike()
-  const session = useSession()
-  const meId = session.state.status === 'signed-in' ? session.state.user.id : ''
 
   const start = useStartCard(data, role !== 'viewer')
   /** Set when this comparison was just made by "New comparison": its first name. */

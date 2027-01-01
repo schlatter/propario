@@ -20,6 +20,7 @@ import { useI18n } from '../i18n'
 import { useMe } from '../session'
 import { Glyph } from '../ui/Glyph'
 import { Menu } from '../ui/Menu'
+import { keepCompared } from './project/compared'
 import { Confetti } from '../ui/Confetti'
 import { CheckMark, PriorityTag, Stars, Verdict, YesNo } from '../ui/Marks'
 import { useProjectData, type ProjectData } from './project/useProjectData'
@@ -52,6 +53,12 @@ export function ComparePage() {
   const { m } = useI18n()
   const me = useMe()
   const role = useLiveQuery(async () => (await rolesOf())[id ?? ''], [id])
+  const duelMode = params.get('mode') === 'duel'
+  const chosen = (params.get('ids') ?? '').split(',').filter(Boolean)
+  const shown = data && !duelMode ? chosen.filter((x) => data.products.some((p) => p.id === x)).join(',') : ''
+  useEffect(() => {
+    if (id && shown) keepCompared(me.id, id, shown.split(','))
+  }, [me.id, id, shown])
   if (data === undefined) return <main aria-busy="true" />
   if (data === null)
     return (
@@ -63,10 +70,11 @@ export function ComparePage() {
     <Comparison
       data={data}
       meId={me.id}
-      duelMode={params.get('mode') === 'duel'}
+      duelMode={duelMode}
       canEdit={!!role && role !== 'viewer'}
-      chosen={(params.get('ids') ?? '').split(',').filter(Boolean)}
-      choose={(ids) => setParams({ ids: ids.join(',') })}
+      chosen={chosen}
+      // Replaced, not added: one step back leads to the table.
+      choose={(ids) => setParams({ ids: ids.join(',') }, { replace: true })}
       saveDuel={(r) => updateProject(data.project.id, { rankings: { [me.id]: r } })}
     />
   )
@@ -207,7 +215,8 @@ export function Comparison({
     )
   }
 
-  if (products.length < 2) {
+  // One left still shows, with "+ Product" beside it. None: a link whose products are gone.
+  if (!products.length) {
     return (
       <main>
         <div className="empty">
@@ -443,10 +452,12 @@ export function Comparison({
             }
           </Menu>
         )}
-        <label className="check">
-          <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
-          {m.compare.onlyDifferences}
-        </label>
+        {products.length > 1 && (
+          <label className="check">
+            <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
+            {m.compare.onlyDifferences}
+          </label>
+        )}
       </div>
       {pair && board && match && (
         // Which of the two is better: the winner goes on (src/domain/duel.ts). The round and how
@@ -506,7 +517,7 @@ export function Comparison({
                             p.model || displayName(p, m)
                           )}
                         </span>
-                        {!duelMode && (
+                        {!duelMode && products.length > 1 && (
                           <button
                             className="icon-btn sm"
                             aria-label={m.compare.remove}
@@ -538,7 +549,7 @@ export function Comparison({
           </thead>
           <tbody>
             {rows.map((g) => {
-              const visible = g.rows.filter((r) => !isEmpty(r) && (!onlyDiff || differs(r)))
+              const visible = g.rows.filter((r) => !isEmpty(r) && (!onlyDiff || products.length < 2 || differs(r)))
               if (!visible.length) return null
               return [
                 <tr className="group" key={`g-${g.group}`}>

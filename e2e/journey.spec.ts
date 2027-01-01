@@ -1070,6 +1070,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
   // Back, not the link: the table keeps showing excluded products.
   await page.goBack()
   await expect.poll(countRows).toBe(2)
+  await page.getByRole('button', { name: 'Clear selection' }).click()
 
   // A shop that refuses automated access (some answer with a bot check): the app says so instead
   // of staying silent, and takes what the address itself names – without any further request.
@@ -1540,7 +1541,41 @@ test('Ada moves rows and decides by swiping', async () => {
   expect(box.gap).toBeLessThanOrEqual(24)
   expect(box.top).toBeGreaterThanOrEqual(box.bar)
   await page.setViewportSize(tall)
+
+  // Back in the table, whichever way, the products last side by side are selected; a product taken
+  // out is no step of its own, and the last one stays instead of an empty page.
+  const columns = page.locator('table.compare thead th[scope=col]')
   await page.goBack()
+  await expect.poll(picked).toEqual([true, true, true])
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await columns.filter({ hasText: 'Cleo' }).getByRole('button', { name: 'Remove from comparison' }).click()
+  await expect(columns).toHaveCount(2)
+  await page.locator('main .crumb').click()
+  await expect(page.getByRole('checkbox', { name: 'Select for comparison: Cleo' })).not.toBeChecked()
+  await expect.poll(async () => (await picked()).filter(Boolean).length).toBe(2)
+  // A copy of the comparison starts with nothing selected.
+  const original = page.url()
+  await page.getByRole('button', { name: 'More', exact: true }).first().click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Duplicate' }).click()
+  await expect(page).not.toHaveURL(original)
+  await expect(page.getByRole('checkbox', { name: 'Select for comparison: Arvika' })).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Clear selection' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.locator('.menu-list').getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await page.goto(original)
+  await page.getByRole('checkbox', { name: 'Select for comparison: Arvika' }).check()
+  await page.getByRole('checkbox', { name: 'Select for comparison: Borre' }).check()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await columns.filter({ hasText: 'Borre' }).getByRole('button', { name: 'Remove from comparison' }).click()
+  await expect(columns).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Remove from comparison' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Product', exact: true })).toBeVisible()
+  await accessible(page, 'side by side with one product')
+  await page.goBack()
+  await expect(page.getByRole('checkbox', { name: 'Select for comparison: Arvika' })).toBeChecked()
+  expect((await picked()).filter(Boolean)).toHaveLength(1)
+  await page.getByRole('button', { name: 'Clear selection' }).click()
 
   // "Share → Propario" from another app: the link lands in the chosen comparison, once.
   const shared = '/share?title=Regal%20Cleo&text=Schau%20mal%3A%20https%3A%2F%2Fshop.example%2Fcleo-7.html'
