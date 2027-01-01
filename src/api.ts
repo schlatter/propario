@@ -41,6 +41,14 @@ export function setAccount(id: string) {
 }
 export const accountHeader = (): Record<string, string> => (account ? { [ACCOUNT_HEADER]: account } : {})
 
+/** Set once the page reloads for somebody else: nobody is asked to stay then (src/sync.ts). */
+export let leaving = false
+/** Somebody else is signed in by now: a new page, so nothing of the two gets mixed. */
+export function startAnew() {
+  leaving = true
+  location.reload()
+}
+
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; raw?: Blob; timeoutMs?: number } = {}): Promise<T> {
   // The demo and the website talk to no server (src/demo.ts): what needs one says so instead.
   if (DEMO_ONLY || isDemo()) throw new ApiError(0, 'demo')
@@ -72,7 +80,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     const code = (data as { error?: string }).error ?? `http-${res.status}`
     if (res.status === 401 && code === 'signed-out') onSignedOut()
     // Somebody else signed in from another tab: nothing was read or saved, and the page starts anew as theirs.
-    if (code === 'other-account') location.reload()
+    if (code === 'other-account') startAnew()
     const { reason, detail } = data as { reason?: unknown; detail?: unknown }
     throw new ApiError(res.status, code, String(reason ?? ''), typeof detail === 'string' ? detail : '')
   }

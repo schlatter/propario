@@ -4,6 +4,7 @@ import { api, ApiError } from '../api'
 import { db } from '../db/db'
 import { useI18n } from '../i18n'
 import { confirmed, addPasskey, renewRecoveryKey, useMe, useSession } from '../session'
+import { allSettled } from '../sync'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { CommitInput, Field } from '../ui/inputs'
@@ -161,6 +162,7 @@ export function AccountSection() {
             type="button"
             className="btn ghost"
             onClick={async () => {
+              if (!(await allSettled())) return
               confirmed(await api('/api/me/sign-out-everywhere', { method: 'POST', body: {} }))
               await signOut(true)
             }}
