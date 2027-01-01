@@ -558,6 +558,7 @@ test('Ada keeps a comparison with a product and its picture', async () => {
     await new Promise((r) => setTimeout(r, 300))
     await route.continue()
   })
+  const stored = page.waitForResponse((r) => r.url().endsWith('/api/changes') && !!r.request().postData()?.includes('"budget":70'))
   for (const [typed, budget] of [
     ['90', '€90'],
     ['100', '€100'],
@@ -573,7 +574,9 @@ test('Ada keeps a comparison with a product and its picture', async () => {
     if (budget) expect(text).toContain(`Budget ≤ ${budget}`)
     else expect(text).not.toContain('Budget ≤')
   }
+  // The last one is no longer slowed down, and still does not overtake those before it.
   await page.unrouteAll({ behavior: 'wait' })
+  await stored
   // One that could not be saved still stands in the field, so the request has it; given up, it has not.
   await page.route('**/api/changes', (route) => route.abort())
   await start.getByLabel('At most (€)').fill('120')

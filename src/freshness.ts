@@ -4,7 +4,7 @@
  * fails as soon as it loads a part it has not loaded yet (import, Excel). Three guards:
  *
  * - Coming back to the app, it asks which version the server runs and reloads when it is newer
- *   – before anything is tapped. Edits are saved as they are made, so nothing is lost.
+ *   – before anything is tapped, and not while a change still waits to be sent, so nothing is lost.
  * - When loading a part fails anyway, the app reloads.
  * - Anything else that breaks shows src/ui/Crash.tsx instead of a blank page.
  *
@@ -12,6 +12,7 @@
  */
 import { debugLog } from './debug'
 import { asset } from './site'
+import { unsent } from './sync'
 
 const RUNNING = __APP_VERSION__
 const KEY = 'propario-reloaded-at'
@@ -54,7 +55,7 @@ export function keepCurrent() {
     if (reloadOnce()) e.preventDefault()
   })
   const check = async () => {
-    if (document.visibilityState === 'visible' && (await outdated())) reloadOnce()
+    if (document.visibilityState === 'visible' && (await outdated()) && !unsent()) reloadOnce()
   }
   document.addEventListener('visibilitychange', () => void check())
   window.addEventListener('pageshow', (e) => {
