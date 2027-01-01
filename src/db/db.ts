@@ -38,9 +38,6 @@ export class AppDB extends Dexie {
   }
 }
 
-/** Browser-only data from before accounts existed (version 0.1); offered for moving to the account. */
-export const LEGACY_DB_NAME = 'produktvergleich'
-
 /** The open cache. Replaced on sign-in; an empty in-memory placeholder until then. */
 export let db: AppDB = new AppDB('propario-signed-out')
 

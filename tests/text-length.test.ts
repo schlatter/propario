@@ -23,7 +23,6 @@ const KNOWN_LONG = new Set([
   'ai.noTable',
   'ai.settings.subscription',
   'backup.intro',
-  'backup.legacyText',
   'backup.replaceConfirmText',
   'filter.builtIn',
   'filter.helpSyntax',

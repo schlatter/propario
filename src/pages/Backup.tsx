@@ -1,19 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { db } from '../db/db'
-import {
-  downloadJson,
-  exportAll,
-  fileStamp,
-  forgetLegacyData,
-  legacyData,
-  markBackupDone,
-  parseBackup,
-  restoreMerge,
-  restoreReplace,
-  RestoreError,
-  type Restored,
-} from '../db/backup'
+import { downloadJson, exportAll, fileStamp, markBackupDone, parseBackup, restoreMerge, restoreReplace, RestoreError, type Restored } from '../db/backup'
 import { unreadPictures } from '../images'
 import { rolesOf } from '../sync'
 import type { BackupFile } from '../db/types'
@@ -33,13 +21,6 @@ export function BackupPage() {
   const [error, setError] = useState('')
   const [exportError, setExportError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [legacy, setLegacy] = useState<BackupFile | null>(null)
-
-  useEffect(() => {
-    legacyData()
-      .then(setLegacy)
-      .catch(() => setLegacy(null))
-  }, [])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
@@ -60,7 +41,7 @@ export function BackupPage() {
     })
 
   /** Restores and says what became of it, here and to who went on to another page meanwhile. */
-  const restore = (job: () => Promise<Restored & { oldKept?: boolean }>, done: (n: number) => string, then?: () => Promise<void>) =>
+  const restore = (job: () => Promise<Restored & { oldKept?: boolean }>, done: (n: number) => string) =>
     run(async () => {
       setError('')
       try {
@@ -69,7 +50,6 @@ export function BackupPage() {
         const problem = [r.lostPictures && m.backup.lostPictures(r.lostPictures), r.oldKept && m.backup.oldKept].filter(Boolean).join(' ')
         toast(problem || done(r.added.length))
         setError(problem)
-        if (!problem) await then?.()
       } catch (e) {
         if (!(e instanceof RestoreError)) throw e
         console.error(e)
@@ -98,42 +78,6 @@ export function BackupPage() {
         <p role="status" className="muted small">
           {m.backup.working}
         </p>
-      )}
-
-      {legacy && (
-        <section className="panel stack" aria-labelledby="legacy-title">
-          <h2 id="legacy-title">{m.backup.legacyTitle}</h2>
-          <p>{m.backup.legacyText(legacy.projects.length)}</p>
-          <div className="row">
-            <button
-              className="btn primary"
-              disabled={busy}
-              onClick={() =>
-                restore(
-                  () => restoreMerge(legacy),
-                  m.backup.legacyMoved,
-                  async () => {
-                    await forgetLegacyData()
-                    setLegacy(null)
-                  },
-                )
-              }
-            >
-              <Glyph name="upload" /> {m.backup.legacyMove}
-            </button>
-            <button
-              className="btn ghost"
-              disabled={busy}
-              onClick={async () => {
-                if (!(await confirm({ title: m.backup.legacyForget, text: m.backup.legacyForgetConfirm, confirmLabel: m.common.delete, danger: true }))) return
-                await forgetLegacyData()
-                setLegacy(null)
-              }}
-            >
-              {m.backup.legacyForget}
-            </button>
-          </div>
-        </section>
       )}
 
       <section className="panel stack">
