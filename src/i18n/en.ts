@@ -1267,12 +1267,6 @@ export const en = {
     oldKept: 'Previous comparisons may still be there, with anything missing from the new ones; check before you delete them.',
     unreadPictures: (n: number) => `The file is incomplete. Pictures that could not be read: ${n}. Please try again.`,
     working: 'Working …',
-    legacyTitle: 'Comparisons from this browser',
-    legacyText: (n: number) => `This browser still holds ${n} comparisons from before accounts existed. Move them to your account to keep and share them.`,
-    legacyMove: 'Move to my account',
-    legacyForget: 'Remove from this browser',
-    legacyForgetConfirm: 'The copy in this browser is deleted. Comparisons already moved to your account stay.',
-    legacyMoved: (n: number) => `${n} comparisons moved to your account.`,
   },
   settings: {
     title: 'Settings',

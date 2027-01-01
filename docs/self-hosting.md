@@ -163,9 +163,6 @@ The database migrates itself on start. Open pages notice the newer server and of
 _Settings_ shows the running version, for example `0.17.3+6d8dab7` – the release and the commit
 it was built from.
 
-**Coming from version 0.1**, which kept everything in the browser: after signing in, _Backup_
-offers to move those comparisons into the account.
-
 ## When someone is locked out
 
 Everyone gets a recovery key when they join. If someone has lost all their passkeys _and_ their

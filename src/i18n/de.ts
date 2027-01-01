@@ -1272,13 +1272,6 @@ export const de: Messages = {
     oldKept: 'Bisherige Vergleiche sind eventuell noch da, samt allem, was den neuen fehlt; prüfe sie, bevor du sie löschst.',
     unreadPictures: (n: number) => `Die Datei ist unvollständig. Bilder, die nicht gelesen werden konnten: ${n}. Bitte versuche es noch einmal.`,
     working: 'Wird bearbeitet …',
-    legacyTitle: 'Vergleiche aus diesem Browser',
-    legacyText: (n: number) =>
-      `Dieser Browser enthält noch ${n} Vergleiche aus der Zeit vor den Konten. Verschiebe sie in dein Konto, um sie zu behalten und zu teilen.`,
-    legacyMove: 'In mein Konto verschieben',
-    legacyForget: 'Aus diesem Browser entfernen',
-    legacyForgetConfirm: 'Die Kopie in diesem Browser wird gelöscht. Bereits in dein Konto verschobene Vergleiche bleiben.',
-    legacyMoved: (n: number) => `${n} Vergleiche in dein Konto verschoben.`,
   },
   settings: {
     title: 'Einstellungen',
