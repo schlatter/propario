@@ -1,5 +1,4 @@
-import Dexie from 'dexie'
-import { AppDB, db, getSettings, LEGACY_DB_NAME, nowIso, saveSettings } from './db'
+import { type AppDB, db, getSettings, nowIso, saveSettings } from './db'
 import { normalizeProduct, normalizeProject } from './factories'
 import { deleteProject, deleteProjects, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
 import { SCHEMA_VERSION, type BackupFile } from './types'
@@ -153,37 +152,6 @@ export async function restoreReplace(file: BackupFile): Promise<Restored & { old
 /** Adds the backup's comparisons as new copies next to existing data, pictures included; returns what it added. */
 export function restoreMerge(file: BackupFile): Promise<Restored> {
   return addAll(file, (name) => uniqueProjectName(name))
-}
-
-/** Comparisons kept only in this browser by version 0.1 (before accounts). */
-export async function legacyData(): Promise<BackupFile | null> {
-  if (!(await Dexie.exists(LEGACY_DB_NAME))) return null
-  const legacy = new AppDB(LEGACY_DB_NAME)
-  try {
-    const [projects, properties, products, requirements] = await Promise.all([
-      legacy.projects.toArray(),
-      legacy.properties.toArray(),
-      legacy.products.toArray(),
-      legacy.requirements.toArray(),
-    ])
-    if (!projects.length) return null
-    return {
-      app: 'propario',
-      kind: 'full',
-      schemaVersion: SCHEMA_VERSION,
-      exportedAt: nowIso(),
-      projects: projects.map(normalizeProject),
-      properties,
-      products: products.map(normalizeProduct),
-      requirements,
-    }
-  } finally {
-    legacy.close()
-  }
-}
-
-export async function forgetLegacyData() {
-  await Dexie.delete(LEGACY_DB_NAME)
 }
 
 export async function markBackupDone() {

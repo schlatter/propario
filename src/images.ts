@@ -602,7 +602,7 @@ export async function dataUrlToBlob(url: string): Promise<Blob> {
 }
 
 /**
- * Copies products' images into a comparison: data URLs (backups, version 0.1) and images of
+ * Copies products' images into a comparison: data URLs (backups) and images of
  * other comparisons (duplicates) are uploaded; anything unreadable is dropped, never the product,
  * and counted in `lost`.
  */
