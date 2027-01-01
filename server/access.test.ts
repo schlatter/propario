@@ -5,7 +5,7 @@ import { sealBytes, useKey } from './crypto.ts'
 import { MAX_IMAGE_SIDE } from './image-size.ts'
 import { accessibleProjects, applyChanges, collectGarbage, listMembers, projectRole, readImage, requireOwner, saveImage, setMember, sync } from './store.ts'
 import { createGuest, guestOf, GUEST_MS, listGuests, readGuest, readGuestImage, removeGuest, renewGuest, saveGuest } from './guests.ts'
-import { createInvite, createUser, deleteUser, inviteValid, purgeExpired } from './users.ts'
+import { createInvite, createUser, deleteUser, insertPasskey, inviteValid, listPasskeys, purgeExpired, removePasskey } from './users.ts'
 import { joinShared } from './webauthn.ts'
 import { hashToken } from './crypto.ts'
 import { makeProduct, makeProject, makeProperty } from '../src/db/factories.ts'
@@ -385,6 +385,18 @@ describe('shared on purpose', () => {
   })
 })
 
+it("removes only one's own passkeys, and never the last one", () => {
+  const add = (id: string, userId: string) => insertPasskey(db, { id, userId, publicKey: new Uint8Array([1]), counter: 0, transports: [] })
+  add('ada-1', ada)
+  add('ada-2', ada)
+  add('grace-1', grace)
+  expect(removePasskey(db, ada, 'grace-1')).toBe(false)
+  expect(listPasskeys(db, grace).map((p) => p.id)).toEqual(['grace-1'])
+  expect(removePasskey(db, ada, 'ada-1')).toBe(true)
+  expect(removePasskey(db, ada, 'ada-2')).toBe(false)
+  expect(listPasskeys(db, ada).map((p) => p.id)).toEqual(['ada-2'])
+})
+
 describe('images', () => {
   it('are stored only for editors, checked by their bytes and served only to members', () => {
     const { project } = seedProject(ada)
@@ -479,6 +491,21 @@ describe('changes and sync', () => {
     expect(delta.full).toBe(false)
     expect(delta.deleted).toEqual([{ kind: 'products', id: product.id, projectId: project.id }])
     expect(delta.records.map((r) => r.kind)).toEqual(['projects'])
+  })
+
+  it('sends everything to a browser away for longer than deletions are kept', () => {
+    const { project, product } = seedProject(ada)
+    const since = sync(db, ada, 0).seq
+    applyChanges(db, ada, [{ op: 'delete', kind: 'products', id: product.id, projectId: project.id }])
+    expect(collectGarbage(db, Date.now() + 91 * 24 * 3600_000).tombstones).toBe(1)
+    expect(sync(db, ada, since).full).toBe(true)
+  })
+
+  it('sends everything to a browser ahead of the server, as after restoring its database', () => {
+    seedProject(ada)
+    const answer = sync(db, ada, sync(db, ada, 0).seq + 1)
+    expect(answer.full).toBe(true)
+    expect(answer.records).toHaveLength(2)
   })
 
   it('votes: everyone casts only their own, and votes of two people merge', () => {
