@@ -184,6 +184,7 @@ const drop = (done: (typeof inFlight)[number]) => {
 async function restore(failed: (typeof inFlight)[number]) {
   const { database } = failed
   await database.transaction('rw', recordTables(database), async () => {
+    await database.projects.count() // only a request waits its turn: a save shown before this one is now in `inFlight`
     const before = without(failed)
     drop(failed)
     for (const s of before) {

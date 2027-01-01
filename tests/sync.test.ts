@@ -348,6 +348,28 @@ describe('a save that fails while a pull brings something newer', () => {
   })
 })
 
+describe('a save that starts while an earlier one fails', () => {
+  // Both offline, so nothing may stay: not the later change, and not the earlier one with it.
+  it.each([0, 1, 2, 3, 4, 5, 6])('stays shown until it fails too, and then both are gone (started %i steps before)', async (steps) => {
+    const answers: ((e: Error) => void)[] = []
+    useTransport({ push: () => new Promise<void>((_, reject) => answers.push(reject)), pull: noPull })
+    const { cache, project, product } = await cacheWithProduct()
+    const patch = (fields: Record<string, unknown>) =>
+      commit([{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: fields }]).catch(() => 'failed')
+    const first = patch({ pros: 'light' })
+    await expect.poll(() => answers.length).toBe(1)
+    const second = patch({ cons: 'loud' })
+    for (let i = 0; i < steps; i++) await new Promise((r) => setTimeout(r, 0))
+    answers[0](new Error('offline'))
+    await first
+    await expect.poll(() => answers.length).toBe(2)
+    expect(await cache.products.get(product.id)).toMatchObject({ pros: '', cons: 'loud' })
+    answers[1](new Error('offline'))
+    await second
+    expect(await cache.products.get(product.id)).toMatchObject({ pros: '', cons: '' })
+  })
+})
+
 describe('a pull that crosses a change', () => {
   it('keeps a new comparison the server did not know yet when the pull started', async () => {
     const cache = new AppDB(`test-sync-${Math.random()}`)
