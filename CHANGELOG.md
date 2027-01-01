@@ -6,19 +6,62 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
-- `New` In _Side by side_, the large view of a picture has the menu _Edit picture_ too by @schlatter in #330
-- `Fixed` Back from _Side by side_, its products are still selected, one step back leads to the table, and the last product stays by @schlatter
-- `New` Coming from version 0.1? Move your comparisons with 0.44.0 first: _Backup_ no longer offers it by @schlatter in #342
-- `Fixed` Somebody who may only view is no longer invited to paste or drop a picture, and gets no error by @Saksham576 in #317
-- `Fixed` _Your AI_ in Settings says why the list of models is missing, such as an API key that no longer works by @schlatter
-- `Fixed` In Compare, duels and Swipe, screen readers no longer say that a picture can be pasted or dropped there by @prathambalehosurr in #320
-- `Fixed` On a phone, the buttons below the table preview and in the workbook import now fit inside their bar by @prathambalehosurr in #331
-- `Fixed` Changing the same value several times quickly keeps the last one, also on a slow connection by @schlatter in #339
+## 0.45.0 — 2027-01-02
+
+### Highlights
+
+- `New` **Side by side: change your choice without starting over**<br>
+  Back in the table, the products you compared are still selected. Taking one out is no step for the back button any
+  more, and the large view of a picture has the menu _Edit picture_.
+- `Fixed` **What you change is kept, also on a slow connection**<br>
+  Quick changes one after the other no longer overtake each other. Signing out waits until they are saved, and the
+  browser asks before closing while one is not sent.
+
+> [!IMPORTANT]
+> **Before updating from version 0.1:** update to 0.44.0 first and move your comparisons there under _Backup_. This version no longer offers it.
+
+### What's changed
+
+#### Side by side
+
+- `New` The large view of a picture has the menu _Edit picture_ too by @schlatter in #330
+- `Fixed` Back in the table, the products are still selected, and one step back leads there by @schlatter in #349
+- `Fixed` Taking out products no longer ends on an empty page: the last one stays by @schlatter in #349
+- `Fixed` A duplicated comparison starts with nothing selected by @schlatter in #349
+
+#### Saving
+
+- `Fixed` Changing the same value several times quickly keeps the last one by @schlatter in #339
 - `Fixed` Signing out waits until your last changes are saved, and the browser asks before closing while one is not sent by @schlatter in #339
-- `Fixed` When a save fails, the newest state from the server stays, not an older one by @schlatter
-- `Fixed` Quick changes to several offers or reviews are all saved when you sign out right after by @schlatter
-- `Fixed` On a phone, the menus of pictures and comparisons are no longer cut off at the side by @schlatter
-- `Fixed` The person beside the products, in 3D and in the drawing to scale, stands out clearly, also in dark mode by @schlatter
+- `Fixed` Signing out and closing also notice quick changes to offers and reviews by @schlatter in #347
+- `Fixed` When a save fails, the newest state from the server stays, not an older one by @schlatter in #347
+
+#### On a phone
+
+- `Fixed` The menus of pictures and comparisons are no longer cut off at the side by @schlatter in #348
+- `Fixed` The buttons below the table preview and in the workbook import fit inside their bar by @prathambalehosurr in #331
+
+#### Pictures and 3D
+
+- `Fixed` The person beside the products, in 3D and in the drawing to scale, stands out clearly, also in dark mode by @schlatter in #348
+- `Fixed` Somebody who may only view is no longer invited to paste or drop a picture, and gets no error by @Saksham576 in #317
+- `Fixed` In Compare, duels and Swipe, screen readers no longer say that a picture can be pasted or dropped there by @prathambalehosurr in #320
+
+#### Settings
+
+- `New` _Backup_ no longer offers to move comparisons from version 0.1 by @schlatter in #342
+- `Fixed` _Your AI_ says why the list of models is missing, such as an API key that no longer works by @schlatter in #350
+
+<details><summary><b>For contributors</b></summary>
+
+- A code of conduct, with a private address for reports by @schlatter in #315, #334
+- Agents name comments from outside that wait for an answer by @schlatter in #316
+- Changelog lines for #317, #320 and #331 by @schlatter in #319, #329, #333
+- Code, texts and styles nobody uses are gone, and a test notices new ones by @schlatter in #340
+- Logic reviewer: always on Opus by @schlatter in #343
+- Tests for three server rules that none covered by @schlatter in #344
+
+</details>
 
 ## 0.44.0 — 2026-12-30
 
