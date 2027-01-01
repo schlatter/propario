@@ -69,6 +69,59 @@ test('no tab of a comparison makes the page wider than a phone', async ({ browse
   await page.close()
 })
 
+/** An open menu is fully on the screen, with 8 px to each side, and nothing lies on top of it. */
+test('menus of a card and of the pictures are fully in sight on a phone', async ({ browser }) => {
+  for (const locale of ['en-GB', 'de-DE']) {
+    const de = locale === 'de-DE'
+    const page = await browser.newPage({ viewport: phone, locale, hasTouch: true, isMobile: true })
+    const inSight = async (where: string) => {
+      const menu = page.locator('.menu-list')
+      await expect(menu, where).toHaveCount(1)
+      const seen = await menu.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const entries = [...el.querySelectorAll<HTMLElement>('button')].map((b) => b.getBoundingClientRect())
+        return {
+          left: r.left,
+          right: innerWidth - r.right,
+          // Its entries, at both ends and in the middle, are what a tap there meets.
+          covered: entries.some((e) =>
+            [e.left + 4, (e.left + e.right) / 2, e.right - 4].some((x) => {
+              const y = (e.top + e.bottom) / 2
+              return y < r.bottom && y < innerHeight && !el.contains(document.elementFromPoint(x, y))
+            }),
+          ),
+        }
+      })
+      expect(seen.left, where).toBeGreaterThanOrEqual(8)
+      expect(seen.right, where).toBeGreaterThanOrEqual(8)
+      expect(seen.covered, where).toBe(false)
+      await page.keyboard.press('Escape')
+    }
+    await page.goto('/')
+    await page
+      .getByRole('button', { name: de ? 'Demo ausprobieren' : 'Try the demo' })
+      .first()
+      .click()
+    await page.locator('.card-menu button').first().waitFor()
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: phone.height })
+      await page.locator('.card-menu button').first().click()
+      await inSight(`${locale} card at ${width} px`)
+    }
+    await page.getByRole('link', { name: de ? /Sideboard/ : /sideboard/ }).click()
+    await page.locator('table.grid tbody .name-model').first().click()
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: phone.height })
+      await page
+        .locator('dialog.drawer')
+        .getByRole('button', { name: de ? 'Bild bearbeiten' : 'Edit picture' })
+        .click()
+      await inSight(`${locale} pictures at ${width} px`)
+    }
+    await page.close()
+  }
+})
+
 /** Its main button carries up to three counts; on a narrow phone it wraps inside the bar instead of sticking out. */
 test('buttons in the table preview and import bar stay inside their bar on a phone', async ({ browser }) => {
   const table = [

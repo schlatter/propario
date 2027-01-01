@@ -15,6 +15,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` Signing out waits until your last changes are saved, and the browser asks before closing while one is not sent by @schlatter in #339
 - `Fixed` When a save fails, the newest state from the server stays, not an older one by @schlatter
 - `Fixed` Quick changes to several offers or reviews are all saved when you sign out right after by @schlatter
+- `Fixed` On a phone, the menus of pictures and comparisons are no longer cut off at the side by @schlatter
+- `Fixed` The person in the 3D view stands out clearly, also in dark mode by @schlatter
 
 ## 0.44.0 — 2026-12-30
 
