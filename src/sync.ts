@@ -58,6 +58,7 @@ export function useTransport(t: Transport) {
   transport = t
 }
 
+const recordTables = (d: AppDB) => [d.projects, d.products, d.properties, d.requirements]
 const table = (database: AppDB, kind: Kind) => database[kind] as unknown as Table<AnyRecord, string>
 
 /** Applies accepted changes to the cache, the same way the server did. */
@@ -174,8 +175,17 @@ function without(failed: (typeof inFlight)[number]): Snapshot {
   return now
 }
 
-async function restore(before: Snapshot, database: AppDB) {
-  await database.transaction('rw', [database.projects, database.products, database.properties, database.requirements], async () => {
+const drop = (done: (typeof inFlight)[number]) => {
+  const at = inFlight.indexOf(done)
+  if (at >= 0) inFlight.splice(at, 1)
+}
+
+/** Takes a failed change back; in one transaction, so no other change is shown halfway through. */
+async function restore(failed: (typeof inFlight)[number]) {
+  const { database } = failed
+  await database.transaction('rw', recordTables(database), async () => {
+    const before = without(failed)
+    drop(failed)
     for (const s of before) {
       if (s.record) await table(database, s.kind).put(s.record)
       else await table(database, s.kind).delete(s.id)
@@ -203,6 +213,13 @@ const meet = (a: Change, b: Change) =>
 
 /** Changes not yet saved or given up; those that meet one of them wait for it, `sent` until then false. */
 const unsettled = new Set<{ changes: Change[]; settled: Promise<void>; sent: boolean }>()
+/** Counts work that will `commit` once it is its turn (src/db/repo.ts) as not yet sent, until it ends. */
+export function waits<T>(work: Promise<T>): Promise<T> {
+  const done = () => void unsettled.delete(mine)
+  const mine = { changes: [], settled: work.then(done, done), sent: false }
+  unsettled.add(mine)
+  return work
+}
 /** Whether something shown has not left this browser yet: gone if the page closes now. */
 export const unsent = () => [...unsettled].some((u) => !u.sent)
 /**
@@ -264,17 +281,22 @@ async function save(changes: Change[], turn: () => Promise<void>): Promise<void>
     return
   }
   const started = performance.now()
-  const mine = { database, changes, before: await snapshot(changes, database), saved: false }
-  // Both before it shows: `localWrites` marks a pull on its way, `unanswered` one that starts from here on.
+  const mine = { database, changes, before: [] as Snapshot, saved: false }
+  // Both before anything is read: `localWrites` marks a pull on its way, `unanswered` one that starts from here on.
   localWrites++
   unanswered++
   try {
-    await applyLocal(changes, database)
+    // One transaction: a pull or another change lands before the snapshot or after the change, never between.
+    await database.transaction('rw', [...recordTables(database), database.meta], async () => {
+      mine.before = await snapshot(changes, database)
+      await applyLocal(changes, database)
+      inFlight.push(mine)
+    })
   } catch (e) {
+    drop(mine)
     unanswered-- // a failed local write must not leave it raised for good
     throw e
   }
-  inFlight.push(mine)
   setSaving(1)
   // A save that takes this long tells, in the server log, that the connection is the problem.
   const slow = setTimeout(() => report('slow', `saving ${changes.length} change(s) for 15 s`), 15_000)
@@ -284,11 +306,10 @@ async function save(changes: Change[], turn: () => Promise<void>): Promise<void>
   } catch (e) {
     debugLog('save', `${changes.length} change(s) not saved, taken back: ${(e as Error).message}`)
     // Signed out or switched account meanwhile: that cache is gone anyway.
-    const before = without(mine)
-    inFlight.splice(inFlight.indexOf(mine), 1)
-    if (database === db) await restore(before, database)
+    if (database === db) await restore(mine)
     throw e
   } finally {
+    if (!mine.saved) drop(mine)
     while (inFlight[0]?.saved) inFlight.shift()
     unanswered--
     clearTimeout(slow)

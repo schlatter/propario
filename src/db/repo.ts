@@ -8,7 +8,7 @@ import { db, newId, nowIso, type AppDB } from './db'
 import { makeProduct, makeProject, makeProperty, makeRequirement } from './factories'
 import type { Offer, Product, Project, PropertyDef, Requirement, Review, Vote } from './types'
 import { sanitize, withoutGuests, type Change } from '../shared/records.ts'
-import { commit, pull, rolesOf, setLocalRole } from '../sync'
+import { commit, pull, rolesOf, setLocalRole, waits } from '../sync'
 import { rehostImages } from '../images'
 import { todayIso } from '../domain/values'
 import { priceFromOffers } from '../domain/offers'
@@ -282,13 +282,16 @@ export async function stepCheck(product: Product, reqId: string) {
  * each starts from the current record, so quick edits of several entries do not undo each other.
  */
 let listQueue: Promise<unknown> = Promise.resolve()
+function inQueue<T>(work: () => Promise<T>): Promise<T> {
+  const run = waits(listQueue.then(work))
+  listQueue = run.catch(() => {})
+  return run
+}
 function changeList(product: Product, change: (current: Product) => Partial<Product>): Promise<void> {
-  const run = listQueue.then(async () => {
+  return inQueue(async () => {
     const current = (await db.products.get(product.id)) ?? product
     await updateProduct(current, change(current))
   })
-  listQueue = run.catch(() => {})
-  return run
 }
 
 /**
@@ -298,7 +301,7 @@ function changeList(product: Product, change: (current: Product) => Partial<Prod
  * Returns what was filled: product field keys and field names.
  */
 export function takeFacts(product: Product, facts: ProductFacts, opts: { refreshPrice?: boolean; newOptions?: boolean } = {}): Promise<string[]> {
-  const run = listQueue.then(async () => {
+  return inQueue(async () => {
     let p = (await db.products.get(product.id)) ?? product
     let properties = await db.properties.where('projectId').equals(p.projectId).sortBy('order')
     let plan = planFacts(p, facts, properties, opts)
@@ -322,20 +325,16 @@ export function takeFacts(product: Product, facts: ProductFacts, opts: { refresh
     if (Object.keys(fields).length) await commit([...choices, productPatch(p, fields)])
     return plan.filled
   })
-  listQueue = run.catch(() => {})
-  return run
 }
 
 /** Adds the LEGO fields the comparison lacks (src/domain/lego.ts), in the same queue, so each comes once. */
 export function addLegoFields(projectId: string): Promise<void> {
-  const run = listQueue.then(async () => {
+  return inQueue(async () => {
     const properties = await db.properties.where('projectId').equals(projectId).toArray()
     const order = await nextOrder('properties', projectId)
     const made = makeLegoFields(projectId, properties, activeMessages().lego.field)
     if (made.length) await commit(made.map((p, i): Change => ({ op: 'create', kind: 'properties', record: { ...p, order: order + i } })))
   })
-  listQueue = run.catch(() => {})
-  return run
 }
 
 /** Changes a product's offers; the cheapest one becomes its price (see src/domain/offers.ts). */

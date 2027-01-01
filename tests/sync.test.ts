@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppDB, useCache } from '../src/db/db'
 import { makeProduct, makeProject } from '../src/db/factories'
+import { changeOffers } from '../src/db/repo'
+import type { Offer } from '../src/db/types'
 import { allSettled, applyLocal, commit, httpTransport, onSaving, pull, startSync, unsent, useTransport, type SyncResult } from '../src/sync'
 
 /** A pull scheduled by an earlier test may land here: it must not say that the comparison is gone. */
@@ -283,6 +285,66 @@ describe('waiting for saves before signing out', () => {
     useCache(new AppDB(`test-sync-${Math.random()}`))
     expect(await waiting).toBe(false)
     await release()
+  })
+})
+
+describe('quick edits of a product’s offers', () => {
+  const offer = (shop: string): Offer => ({ id: shop, shop, url: '', price: 10, note: '' }) as unknown as Offer
+  const twoEdits = async () => {
+    const answers: (() => void)[] = []
+    useTransport({ push: () => new Promise<void>((ok) => answers.push(ok)), pull: noPull })
+    const { cache, product } = await cacheWithProduct()
+    const edits = ['one', 'two'].map((shop) => changeOffers(product, (offers) => [...offers, offer(shop)]))
+    await expect.poll(() => answers.length).toBe(1)
+    return { answers, edits, shops: async () => (await cache.products.get(product.id))?.offers?.map((o) => o.shop) }
+  }
+
+  it('are all saved before signing out', async () => {
+    const { answers, edits, shops } = await twoEdits()
+    let done = false
+    const waiting = allSettled().then(() => (done = true))
+    answers[0]()
+    await expect.poll(() => answers.length).toBe(2)
+    expect(done).toBe(false)
+    answers[1]()
+    await Promise.all([...edits, waiting])
+    expect(await shops()).toEqual(['one', 'two'])
+  })
+
+  it('make the browser ask before closing while one waits', async () => {
+    const { answers, edits } = await twoEdits()
+    expect(unsent()).toBe(true)
+    answers[0]()
+    await expect.poll(() => answers.length).toBe(2)
+    answers[1]()
+    await Promise.all(edits)
+    await expect.poll(unsent).toBe(false)
+  })
+})
+
+describe('a save that fails while a pull brings something newer', () => {
+  // Started at once the pull's answer lands among the first steps of the save, later after them.
+  it.each([0, 1, 2, 3, 4, 5, 6])('leaves what the server sent last (started %i steps into the pull)', async (steps) => {
+    const { cache, project, product } = await cacheWithProduct()
+    const newer = { ...product, votes: { ada: 'like', grace: 'like' } } as typeof product
+    let seq = 0
+    let fail = (_: Error) => {}
+    useTransport({
+      push: () => new Promise<void>((_, reject) => (fail = reject)),
+      pull: async (since) => {
+        seq = 5
+        return { seq, full: false, projects: [{ id: project.id, role: 'owner' }], records: since < 5 ? [{ kind: 'products', data: newer }] : [], deleted: [] }
+      },
+    })
+    const pulling = pull()
+    for (let i = 0; i < steps; i++) await new Promise((r) => setTimeout(r, 0))
+    const saved = commit([{ op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { price: 1 } }]).catch(() => 'failed')
+    await pulling
+    await expect.poll(async () => (await cache.products.get(product.id))?.price).toBe(1)
+    fail(new Error('offline'))
+    expect(await saved).toBe('failed')
+    await pull()
+    expect(await cache.products.get(product.id)).toMatchObject({ price: 499, votes: { ada: 'like', grace: 'like' } })
   })
 })
 
