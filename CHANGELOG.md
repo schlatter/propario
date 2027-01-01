@@ -18,6 +18,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` On a phone, the menus of pictures and comparisons are no longer cut off at the side by @schlatter
 - `Fixed` The person beside the products, in 3D and in the drawing to scale, stands out clearly, also in dark mode by @schlatter
 - `Fixed` Back from _Side by side_, its products are still selected, one step back leads to the table, and the last product stays by @schlatter
+- `Fixed` _Your AI_ in Settings says why the list of models is missing, such as an API key that no longer works by @schlatter
 
 ## 0.44.0 — 2026-12-30
 

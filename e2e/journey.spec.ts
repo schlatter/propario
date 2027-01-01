@@ -2321,7 +2321,9 @@ test('Ada starts with the AI she connected, and can still paste an answer', asyn
     `| Priority | Requirement | Rule |\n| --- | --- | --- |\n| Must have | Light | Weight (g) <= 200 |\n\n| Link | Model | Price | Weight (g) |\n| --- | --- | --- | --- |\n| https://shop.example/${model} | ${model} | 40 | 150 |`
   let asked = ''
   await page.route('**/api/me/ai', (route) => route.fulfill({ json: { provider: 'anthropic', model: 'claude', keyHint: 'abcd' } }))
-  await page.route('**/api/me/ai/models', (route) => route.fulfill({ json: ['claude'] }))
+  // The list of models cannot be loaded at first: the section says why, and the model in use stays.
+  let refused = 'key'
+  await page.route('**/api/me/ai/models', (route) => route.fulfill({ status: 400, json: { error: 'ai', reason: refused, detail: '' } }))
   await page.route('**/api/ai/ask', async (route) => {
     asked = (route.request().postDataJSON() as { text: string }).text
     await route.fulfill({ json: { answer: `Two types.\n\n${table('Sonic-1')}` } })
@@ -2330,6 +2332,19 @@ test('Ada starts with the AI she connected, and can still paste an answer', asyn
   const aiSwitch = page.getByRole('group', { name: 'Ask your AI from Propario' })
   await aiSwitch.getByRole('button', { name: 'On, with an API key' }).click()
   await expect(page.getByText('key …abcd')).toBeVisible()
+  const yourAi = page.getByRole('region', { name: 'Your AI' })
+  await expect(yourAi.getByRole('alert')).toHaveText(/^Your provider rejected the API key/)
+  refused = 'unreachable'
+  await page.reload()
+  await expect(yourAi.getByRole('alert')).toHaveText(/could not be reached|cannot be reached|no answer/i)
+  await expect(yourAi.getByLabel('Model')).toHaveValue('claude')
+  await expect(yourAi.getByRole('button', { name: 'Remove' })).toBeEnabled()
+  await accessible(page, 'settings without the list of models')
+  await page.unroute('**/api/me/ai/models')
+  await page.route('**/api/me/ai/models', (route) => route.fulfill({ json: ['claude', 'claude-2'] }))
+  await page.reload()
+  await expect(yourAi.getByRole('option', { name: 'claude-2' })).toBeAttached()
+  await expect(yourAi.getByRole('alert')).toHaveCount(0)
 
   await page.goto('/')
   await page.getByRole('button', { name: 'New comparison' }).first().click()

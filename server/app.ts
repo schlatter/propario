@@ -407,7 +407,11 @@ export function createApp(db: DB, config: Config, version: string | null = null)
       const config = ai.getAi(db, me.id)
       if (!config) throw new HttpError(404, 'no-ai')
       limit(`ai-models:${me.id}`, 30, 600_000)
-      return send(res, 200, await ai.listModels(config).catch(() => []))
+      try {
+        return send(res, 200, await ai.listModels(config))
+      } catch (e) {
+        return send(res, 400, aiFailure(config.provider, e))
+      }
     }
     // Switched off by the person: no key is taken and nothing is asked (copying works regardless).
     const aiAllowed = () => {
