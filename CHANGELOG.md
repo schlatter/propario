@@ -13,6 +13,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - `Fixed` On a phone, the buttons below the table preview and in the workbook import now fit inside their bar by @prathambalehosurr in #331
 - `Fixed` Changing the same value several times quickly keeps the last one, also on a slow connection by @schlatter in #339
 - `Fixed` Signing out waits until your last changes are saved, and the browser asks before closing while one is not sent by @schlatter in #339
+- `Fixed` When a save fails, the newest state from the server stays, not an older one by @schlatter
+- `Fixed` Quick changes to several offers or reviews are all saved when you sign out right after by @schlatter
 
 ## 0.44.0 — 2026-12-30
 
