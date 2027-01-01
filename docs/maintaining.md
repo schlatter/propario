@@ -124,8 +124,8 @@ fixes. 1.0 is a deliberate decision, not a count.
 - **Making one:** in a pull request, add the lines still missing under _Unreleased_ for changes from
   outside, each checked against its change (`git log v<last release>..origin/main` lists them all),
   raise `version` in `package.json`, turn _Unreleased_ into the dated entry
-  (`## 0.x.y — YYYY-MM-DD`), and replace the notes in `src/releases.ts` with at most four short
-  lines per language – people see them once after the update.
+  (`## 0.x.y — YYYY-MM-DD`), and replace version and notes in `src/releases.ts` (at most four short
+  lines per language) – people see them once after the update.
 - **Its notes** always have the same form and order, without pictures or emoji:
 
   ```md

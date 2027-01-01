@@ -17,9 +17,10 @@ describe('releases', () => {
     }
   })
 
-  it('is never ahead of package.json', () => {
-    const [x, y] = [semver(RELEASE.version), semver(pkg.version)]
-    expect(x[0] - y[0] || x[1] - y[1] || x[2] - y[2]).toBeLessThanOrEqual(0)
+  it('belongs to the minor version in package.json, as only a patch comes without notes', () => {
+    const [notes, app] = [semver(RELEASE.version), semver(pkg.version)]
+    expect(notes.slice(0, 2)).toEqual(app.slice(0, 2))
+    expect(notes[2]).toBeLessThanOrEqual(app[2])
   })
 
   it('has notes for its own version, whatever the build, and for no other', () => {

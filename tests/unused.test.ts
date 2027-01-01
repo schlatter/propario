@@ -11,15 +11,18 @@ import { en } from '../src/i18n/en'
 
 const code = ['src', 'server']
   .flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((file) => join(dir, file)))
-  .filter((file) => /(?<!\.test)\.(tsx?|js)$/.test(file) && !/i18n.(en|de)\.ts$/.test(file))
+  .filter((file) => /(?<!\.test)\.(tsx?|js)$/.test(file) && !/i18n.[a-z]{2}\.ts$/.test(file))
   .concat('index.html')
   .map((file) => readFileSync(file, 'utf8'))
   .join('\n')
 
 const names = new Set(code.match(/[\w-]+/g))
-/** Names put together in the code: `medal-${place}` uses `medal-1`, `side${i}` uses `side0`. */
-const starts = new Set([...code.matchAll(/([\w-]+)\$\{/g)].map((m) => m[1]))
-const used = (name: string) => names.has(name) || starts.has(name.replace(/(\d+|(?<=-)[a-z]+)$/i, ''))
+/**
+ * Names put together in the code: `medal-${place}` uses every `medal-…`, `side${i}` uses `side0`.
+ * One that starts with the variable, such as `${kind}-card`, is not seen: write it out.
+ */
+const starts = [...code.matchAll(/([\w-]+)\$\{/g)].map((m) => m[1])
+const used = (name: string) => names.has(name) || starts.some((start) => (start.endsWith('-') ? name.startsWith(start) : name.replace(/\d+$/, '') === start))
 
 it('every class name in app.css is used', () => {
   const css = readFileSync('src/styles/app.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
