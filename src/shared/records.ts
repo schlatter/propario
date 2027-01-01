@@ -41,7 +41,7 @@ export type Change =
   | { op: 'delete'; kind: Kind; id: string; projectId: string }
 
 /** Fields merged per key instead of replaced as a whole. */
-const DEEP = new Set(['values', 'checks', 'votes', 'favorites', 'rankings', 'views'])
+export const DEEP = new Set(['values', 'checks', 'votes', 'favorites', 'rankings', 'views'])
 
 /** Fields where each person writes only their own entry, keyed by account. */
 export const PERSONAL = ['votes', 'favorites', 'rankings'] as const

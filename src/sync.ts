@@ -10,9 +10,9 @@
  *   seconds while the page is visible, when the window gets focus and after each commit.
  */
 import type { Table } from 'dexie'
-import { api, ApiError } from './api'
+import { api, ApiError, leaving } from './api'
 import { db, type AppDB } from './db/db'
-import { applyPatch, KINDS, PERSONAL, type AnyRecord, type Change, type Kind } from './shared/records.ts'
+import { applyPatch, DEEP, KINDS, PERSONAL, projectIdOf, type AnyRecord, type Change, type Kind } from './shared/records.ts'
 import { nowIso } from './shared/ids.ts'
 import { report } from './diagnostics'
 import { debugLog } from './debug'
@@ -183,13 +183,81 @@ async function restore(before: Snapshot, database: AppDB) {
   })
 }
 
-/** Shows changes at once, sends them, and takes them back if they could not be saved. */
+const idOf = (c: Change) => (c.op === 'create' ? c.record.id : c.id)
+const isEntries = (v: unknown): v is object => !!v && typeof v === 'object' && !Array.isArray(v)
+/** Whether two patches set the same: a field, or the same entry of one that is merged (`applyPatch`). */
+const sameField = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+  Object.keys(a).some((key) => {
+    if (key === 'updatedAt' || !(key in b)) return false
+    const [x, y] = [a[key], b[key]]
+    return !DEEP.has(key) || !isEntries(x) || !isEntries(y) || Object.keys(x).some((entry) => entry in y)
+  })
+/** Whether `a` creates or deletes the comparison `b` belongs to. */
+const frames = (a: Change, b: Change) =>
+  a.op !== 'patch' &&
+  a.kind === 'projects' &&
+  idOf(a) === (b.op === 'create' ? projectIdOf(b.kind, b.record as { id: string; projectId?: string }) : b.projectId)
+/** Whether the order of two changes matters. */
+const meet = (a: Change, b: Change) =>
+  frames(a, b) || frames(b, a) || (a.kind === b.kind && idOf(a) === idOf(b) && (a.op !== 'patch' || b.op !== 'patch' || sameField(a.patch, b.patch)))
+
+/** Changes not yet saved or given up; those that meet one of them wait for it, `sent` until then false. */
+const unsettled = new Set<{ changes: Change[]; settled: Promise<void>; sent: boolean }>()
+/** Whether something shown has not left this browser yet: gone if the page closes now. */
+export const unsent = () => [...unsettled].some((u) => !u.sent)
+/**
+ * Before signing out: waits until everything changed, also meanwhile, is saved or given up, but never longer
+ * than `limit`, so a save that hangs keeps nobody signed in. False when the session ended or
+ * somebody else signed in meanwhile: then there is nobody left to sign out.
+ */
+export async function allSettled(limit = 30_000): Promise<boolean> {
+  const database = db
+  let late = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const end = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      late = true
+      resolve()
+    }, limit)
+  })
+  while (unsettled.size && !late) await Promise.race([Promise.all([...unsettled].map((u) => u.settled)), end])
+  clearTimeout(timer)
+  return database === db
+}
+
+/**
+ * Shows changes at once, sends them, and takes them back if they could not be saved. Two that meet
+ * are sent one after the other: requests can overtake each other, and the server keeps the last.
+ */
 export async function commit(changes: Change[]): Promise<void> {
   if (!changes.length) return
+  const earlier = [...unsettled].filter((u) => u.changes.some((a) => changes.some((b) => meet(a, b)))).map((u) => u.settled)
+  let settle = () => {}
+  const mine = { changes, settled: new Promise<void>((resolve) => (settle = resolve)), sent: false }
+  unsettled.add(mine)
+  try {
+    await save(changes, async () => {
+      await Promise.all(earlier)
+      mine.sent = true
+    })
+  } finally {
+    unsettled.delete(mine)
+    settle()
+  }
+}
+
+/** `turn` resolves when the changes may be sent. */
+async function save(changes: Change[], turn: () => Promise<void>): Promise<void> {
   const database = db
+  const send = async () => {
+    await turn()
+    // Signed out or switched account while waiting: never sent in somebody else's name.
+    if (database !== db) throw new ApiError(0, 'offline')
+    await transport.push(changes)
+  }
   // Deleting a whole comparison waits for the server: it is rare and cannot be put back here.
   if (changes.some((c) => c.op === 'delete' && c.kind === 'projects')) {
-    await transport.push(changes)
+    await send()
     localWrites++
     await applyLocal(changes, database)
     schedulePull(300)
@@ -197,17 +265,21 @@ export async function commit(changes: Change[]): Promise<void> {
   }
   const started = performance.now()
   const mine = { database, changes, before: await snapshot(changes, database), saved: false }
+  // Both before it shows: `localWrites` marks a pull on its way, `unanswered` one that starts from here on.
   localWrites++
-  await applyLocal(changes, database)
-  inFlight.push(mine)
-  // Counted only from here, so a failed local write cannot leave it raised for good; until here
-  // `localWrites` already marks any pull on its way.
   unanswered++
+  try {
+    await applyLocal(changes, database)
+  } catch (e) {
+    unanswered-- // a failed local write must not leave it raised for good
+    throw e
+  }
+  inFlight.push(mine)
   setSaving(1)
   // A save that takes this long tells, in the server log, that the connection is the problem.
   const slow = setTimeout(() => report('slow', `saving ${changes.length} change(s) for 15 s`), 15_000)
   try {
-    await transport.push(changes)
+    await send()
     mine.saved = true
   } catch (e) {
     debugLog('save', `${changes.length} change(s) not saved, taken back: ${(e as Error).message}`)
@@ -298,8 +370,11 @@ export function startSync(intervalMs = 8000): () => void {
     timer = setTimeout(tick, intervalMs)
   }
   const onFocus = () => void pull().catch(() => {})
+  // Closed while a change still waits for its turn: the browser asks first (phones may not).
+  const onLeave = (e: BeforeUnloadEvent) => !leaving && unsent() && e.preventDefault()
   window.addEventListener('focus', onFocus)
   document.addEventListener('visibilitychange', onFocus)
+  window.addEventListener('beforeunload', onLeave)
   tick()
   return () => {
     stopped = true
@@ -308,6 +383,7 @@ export function startSync(intervalMs = 8000): () => void {
     setGuests([]) // signed out: the next person may not know them
     window.removeEventListener('focus', onFocus)
     document.removeEventListener('visibilitychange', onFocus)
+    window.removeEventListener('beforeunload', onLeave)
   }
 }
 
