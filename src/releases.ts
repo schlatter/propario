@@ -5,19 +5,19 @@
 import type { Locale } from './i18n'
 
 export const RELEASE: { version: string; notes: Record<Locale, string[]> } = {
-  version: '0.44.0',
+  version: '0.45.0',
   notes: {
     en: [
-      'Start with your own AI: copy once, paste once. A name is enough, a budget and a goal help.',
-      'In the preview you set each criterion to Must have or Nice to have and see which products fit.',
-      'Requirements are only Must have or Nice to have, and every nice-to-have counts the same.',
-      'So the fit of your existing comparisons, and their order by it, can change.',
+      'Side by side: back in the table, the products you compared are still selected.',
+      'Taking products out no longer ends on an empty page: the last one stays.',
+      'The large view of a picture there has the menu Edit picture.',
+      'Quick changes on a slow connection are kept, also when you sign out right after.',
     ],
     de: [
-      'Start mit deiner eigenen KI: einmal kopieren, einmal einfügen. Ein Name genügt, Budget und Ziel helfen.',
-      'In der Vorschau machst du jedes Kriterium zu Muss oder Wunsch und siehst, welche Produkte passen.',
-      'Anforderungen sind nur noch Muss oder Wunsch, und jeder Wunsch zählt gleich viel.',
-      'Dadurch kann sich in bestehenden Vergleichen die Eignung ändern, und damit die Reihenfolge nach Eignung.',
+      'Gegenüberstellung: Zurück in der Tabelle sind die verglichenen Produkte noch ausgewählt.',
+      'Produkte herausnehmen endet nicht mehr auf einer leeren Seite: Das letzte bleibt stehen.',
+      'Die große Ansicht eines Bildes hat dort das Menü Bild bearbeiten.',
+      'Schnelle Änderungen bei langsamer Verbindung bleiben erhalten, auch wenn du dich gleich abmeldest.',
     ],
   },
 }
