@@ -1086,21 +1086,21 @@ export function ProductTable({
         </div>
       )}
 
-      {selection.size > 0 && (
+      {selected.length > 0 && (
         <div className="compare-bar" role="region" aria-label={m.compare.title}>
           <span aria-live="polite">
             {bulk
               ? m.bulk.updating(bulk.done, bulk.total)
               : selectionImages.progress
                 ? m.image.loading(selectionImages.progress.done, selectionImages.progress.total)
-                : m.project.selected(selection.size)}
+                : m.project.selected(selected.length)}
           </span>
           <button
             className="btn sm"
-            disabled={selection.size < 2}
+            disabled={selected.length < 2}
             aria-label={m.project.compare}
             title={m.project.compare}
-            onClick={() => navigate(`/p/${project.id}/compare?ids=${[...selection].join(',')}`)}
+            onClick={() => navigate(`/p/${project.id}/compare?ids=${[...selection].filter((x) => selected.some((p) => p.id === x)).join(',')}`)}
           >
             <Glyph name="compare" /> <span className="hide-narrow">{m.project.compare}</span>
           </button>

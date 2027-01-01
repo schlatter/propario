@@ -57,8 +57,8 @@ export function ComparePage() {
   const chosen = (params.get('ids') ?? '').split(',').filter(Boolean)
   const shown = data && !duelMode ? chosen.filter((x) => data.products.some((p) => p.id === x)).join(',') : ''
   useEffect(() => {
-    if (id && shown) keepCompared(id, shown.split(','))
-  }, [id, shown])
+    if (id && shown) keepCompared(me.id, id, shown.split(','))
+  }, [me.id, id, shown])
   if (data === undefined) return <main aria-busy="true" />
   if (data === null)
     return (
@@ -452,10 +452,12 @@ export function Comparison({
             }
           </Menu>
         )}
-        <label className="check">
-          <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
-          {m.compare.onlyDifferences}
-        </label>
+        {products.length > 1 && (
+          <label className="check">
+            <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
+            {m.compare.onlyDifferences}
+          </label>
+        )}
       </div>
       {pair && board && match && (
         // Which of the two is better: the winner goes on (src/domain/duel.ts). The round and how
