@@ -67,6 +67,7 @@ export function AiSection() {
   useEffect(() => {
     setModels([])
     setListError(null)
+    setError('')
     if (!current) return
     let gone = false
     api<string[]>('/api/me/ai/models', { timeoutMs: 60_000 })
@@ -135,9 +136,12 @@ export function AiSection() {
               className="btn"
               disabled={busy}
               onClick={async () => {
-                await api('/api/me/ai', { method: 'DELETE' })
-                setError('')
-                setCurrent(null)
+                try {
+                  await api('/api/me/ai', { method: 'DELETE' })
+                  setCurrent(null)
+                } catch (e) {
+                  setError(aiMessage(e, m.ai.problem))
+                }
               }}
             >
               <Glyph name="trash" /> {t.remove}
