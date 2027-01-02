@@ -9,6 +9,8 @@ import {
   addRequirement,
   createProject,
   deleteProject,
+  deleteProperty,
+  deleteRequirement,
   duplicateProject,
   loadBundle,
   remapBundle,
@@ -534,6 +536,62 @@ describe('a restore loses nothing', () => {
     file.products[0] = { ...file.products[0], projectId: newId() }
     expect(await replace(file)).toMatchObject({ oldKept: true })
     expect((await db.projects.bulkGet(ids)).every(Boolean)).toBe(true)
+  })
+
+  it('keeps the old ones when the file lacks a field or requirement that something in it belongs to', async () => {
+    const { project, depth } = await seed()
+    await addProperty(project.id, { name: 'Je cm', type: 'number', formula: { a: 'price', op: '/', b: depth.id, factor: 1 } })
+    const ids = [project.id]
+    const whole = await exportAll()
+    const bare = whole.products.map((p) => ({ ...p, values: {}, checks: {} }))
+    const damaged: Partial<BackupFile>[] = [
+      { properties: undefined },
+      { properties: [] },
+      { requirements: undefined },
+      { requirements: [] },
+      // Only the requirement, or only a calculation, still knows of the field.
+      { properties: [], products: bare },
+      { properties: whole.properties.filter((p) => p.id !== depth.id), products: bare, requirements: [] },
+      // Nothing in the file knows of them, but every backup has both lists.
+      { properties: undefined, products: bare, requirements: [] },
+      { requirements: undefined, products: bare },
+    ]
+    for (const part of damaged) {
+      const parsed = parseBackup(JSON.stringify({ ...whole, ...part }))
+      if (!parsed.ok) throw new Error('parse failed')
+      expect(await restoreReplace(parsed.file, ids), JSON.stringify(part)).toMatchObject({ oldKept: true })
+      expect((await loadBundle(project.id))!.products[0].checks).toEqual(whole.products[0].checks)
+    }
+    for (const list of [{ 0: whole.properties[0] }, null, 'x']) {
+      expect(parseBackup(JSON.stringify({ ...whole, properties: list }))).toEqual({ ok: false, error: 'invalid' })
+      expect(parseBackup(JSON.stringify({ ...whole, requirements: list }))).toEqual({ ok: false, error: 'invalid' })
+    }
+    // Neither requirements nor results, and one set by hand for the budget, which is no requirement: nothing is missing.
+    const plain = { ...whole, requirements: [], products: whole.products.map((p) => ({ ...p, checks: { [BUDGET_RULE]: 'pass' as const } })) }
+    expect(await restoreReplace(plain, ids)).toMatchObject({ oldKept: false })
+    expect(await db.projects.get(project.id)).toBeUndefined()
+  })
+
+  it('leaves out of a backup what was filled in while somebody else deleted its field, so it still replaces', async () => {
+    const { project, depth, req, product } = await seed()
+    await deleteProperty(depth)
+    await deleteRequirement(req)
+    const rule = await addRequirement(project.id, { label: 'Leise' })
+    const sum = await addProperty(project.id, { name: 'Je cm', type: 'number' })
+    // From a device that has not heard of it.
+    const target = { kind: 'property' as const, propertyId: depth.id }
+    applyChanges(server.db, ada.id, [
+      { op: 'patch', kind: 'products', id: product.id, projectId: project.id, patch: { values: { [depth.id]: 40 }, checks: { [req.id]: 'pass' } } },
+      { op: 'patch', kind: 'requirements', id: rule.id, projectId: project.id, patch: { condition: { target, op: 'lte', value: 40 } } },
+      { op: 'patch', kind: 'properties', id: sum.id, projectId: project.id, patch: { formula: { a: 'price', op: '/', b: depth.id, factor: 1 } } },
+    ])
+    await ada.refresh()
+    expect((await db.products.get(product.id))!.values).toEqual({ [depth.id]: 40 })
+    const file = await exportAll()
+    expect(file.products[0]).toMatchObject({ values: {}, checks: {} })
+    expect(file.requirements[0]).toMatchObject({ label: 'Leise', condition: null })
+    expect(file.properties[0]).toMatchObject({ name: 'Je cm', formula: null })
+    expect(await replace(file)).toMatchObject({ oldKept: false })
   })
 
   it('counts a picture as lost when the answer was cut short or there are too many', async () => {

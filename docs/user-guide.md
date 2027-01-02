@@ -402,7 +402,7 @@ Your comparisons are stored on the server. Under **Backup**:
 - **Restore** loads such a file or a single exported comparison: **Add comparisons** keeps
   what you have and adds copies. With several in the file you choose which; those that are no longer
   there are ticked, so one deleted by mistake comes back alone; the others wait under _Already there_. **Replace my comparisons** adds the
-  backup and then deletes the comparisons you owned before. If adding fails, they stay. What comes back is
+  backup and then deletes the comparisons you owned before. If adding fails, or the file lacks fields or requirements that something in it needs, they stay. What comes back is
   private, so share it again; before it starts you see what others lose access to. Comparisons others share
   with you stay as they are. Either way, a product keeps the day it was found.
 

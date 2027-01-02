@@ -3,6 +3,7 @@ import { isDemo } from '../demo'
 import { type AppDB, db, getSettings, nowIso, saveSettings } from './db'
 import { normalizeProduct, normalizeProject } from './factories'
 import { deleteProject, deleteProjects, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
+import { isBudget } from '../domain/requirements'
 import { SCHEMA_VERSION, type BackupFile } from './types'
 import { inlineImages } from '../images'
 import { withoutGuests } from '../shared/records.ts'
@@ -15,13 +16,20 @@ import { pull, rolesOf } from '../sync'
  */
 
 export async function exportAll(database: AppDB = db): Promise<BackupFile> {
-  const [projects, properties, products, requirements, settings] = await Promise.all([
-    database.projects.toArray(),
-    database.properties.toArray(),
-    database.products.toArray(),
-    database.requirements.toArray(),
-    getSettings(database),
-  ])
+  // All at one moment: a sync in between must not make a field look deleted.
+  const [projects, fields, rows, rules, settings] = await database.transaction(
+    'r',
+    [database.projects, database.properties, database.products, database.requirements, database.meta],
+    () =>
+      Promise.all([
+        database.projects.toArray(),
+        database.properties.toArray(),
+        database.products.toArray(),
+        database.requirements.toArray(),
+        getSettings(database),
+      ]),
+  )
+  const { properties, products, requirements } = withoutLeftovers({ properties: fields, products: rows, requirements: rules })
   return {
     app: 'propario',
     kind: 'full',
@@ -32,6 +40,44 @@ export async function exportAll(database: AppDB = db): Promise<BackupFile> {
     products: await inlineImages(products.map(withoutGuests)),
     requirements,
     settings,
+  }
+}
+
+type Entries = Pick<ProjectBundle, 'properties' | 'products' | 'requirements'>
+
+/**
+ * Without the values, results, automatic checks and calculations that need a field or requirement that
+ * is not there, and how many they were. A few are normal: somebody filled in a field while somebody
+ * else deleted it. A backup leaves them out, so in a file they mean that a part of it is missing.
+ */
+function withoutLeftovers({ properties, products, requirements }: Entries): Entries & { left: number } {
+  const fields = new Set(properties.map((p) => p.id))
+  const rules = new Set(requirements.map((r) => r.id))
+  let left = 0
+  const only = <T>(map: Record<string, T>, known: (id: string) => boolean) => {
+    const all = Object.entries(map ?? {})
+    const kept = all.filter(([id]) => known(id))
+    left += all.length - kept.length
+    return Object.fromEntries(kept)
+  }
+  return {
+    properties: properties.map((p) => {
+      if (!p.formula || [p.formula.a, p.formula.b].every((part) => part === 'price' || fields.has(part))) return p
+      left++
+      return { ...p, formula: null }
+    }),
+    products: products.map((p) => ({
+      ...p,
+      values: only(p.values, (id) => fields.has(id)),
+      checks: only(p.checks, (id) => rules.has(id) || isBudget({ id })),
+    })),
+    requirements: requirements.map((r) => {
+      if (r.condition?.target.kind !== 'property' || fields.has(r.condition.target.propertyId)) return r
+      left++
+      return { ...r, condition: null }
+    }),
+    // Read last: the lists above count.
+    left,
   }
 }
 
@@ -64,6 +110,8 @@ export function parseBackup(text: string): ParseResult {
   const f = data as Partial<BackupFile>
   if (!f || (f.app !== 'propario' && f.app !== 'produktvergleich') || !Array.isArray(f.projects) || !Array.isArray(f.products))
     return { ok: false, error: 'invalid' }
+  // A list that is missing makes the file incomplete; anything else than a list is damage.
+  if ([f.properties, f.requirements].some((list) => list !== undefined && !Array.isArray(list))) return { ok: false, error: 'invalid' }
   if (typeof f.schemaVersion !== 'number' || f.schemaVersion > SCHEMA_VERSION) return { ok: false, error: 'newer' }
   for (const p of [...f.projects, ...f.products]) if (!p || typeof p.id !== 'string') return { ok: false, error: 'invalid' }
   // The list to choose from shows the names and goes by the ids.
@@ -78,9 +126,10 @@ export function parseBackup(text: string): ParseResult {
       exportedAt: String(f.exportedAt ?? ''),
       projects: f.projects.map(normalizeProject),
       products: f.products.map(normalizeProduct),
-      properties: Array.isArray(f.properties) ? f.properties : [],
-      requirements: Array.isArray(f.requirements) ? f.requirements : [],
+      properties: f.properties ?? [],
+      requirements: f.requirements ?? [],
       settings: f.settings,
+      ...(f.properties && f.requirements ? {} : { incomplete: true }),
     },
   }
 }
@@ -138,9 +187,9 @@ const ownIds = async () => Object.entries(await rolesOf()).flatMap(([id, role]) 
 
 /**
  * Adds the backup's comparisons, then deletes the `old` ones (`whatIsReplaced`). The old ones go only
- * once all of the file is there, every picture and entry included; `oldKept` says that they may
- * still be there. A backup also holds what others share with this person: as long as it is there, it
- * stays theirs and gets no copy.
+ * once all of the file is there, every picture and entry included, and nothing in it belongs to a
+ * field or requirement it lacks; `oldKept` says that they may still be there. A backup also holds what
+ * others share with this person: as long as it is there, it stays theirs and gets no copy.
  */
 export async function restoreReplace(file: BackupFile, old: string[]): Promise<Restored & { oldKept: boolean }> {
   const roles = await rolesOf()
@@ -149,7 +198,11 @@ export async function restoreReplace(file: BackupFile, old: string[]): Promise<R
   const known = new Set(file.projects.map((p) => p.id))
   // An empty file replaces nothing.
   const complete =
-    restored.added.length > 0 && !restored.lostPictures && [...file.products, ...file.properties, ...file.requirements].every((r) => known.has(r.projectId))
+    restored.added.length > 0 &&
+    !file.incomplete &&
+    !restored.lostPictures &&
+    [...file.products, ...file.properties, ...file.requirements].every((r) => known.has(r.projectId)) &&
+    bundlesOf({ ...file, projects: mine }).every((b) => !withoutLeftovers(b).left)
   const gone =
     complete &&
     (await deleteProjects(old).then(
