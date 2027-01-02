@@ -78,7 +78,8 @@ function useDraft(value: string, onCommit: (v: string) => unknown, className?: s
 
 /**
  * Text input that keeps its own draft and commits on blur or Enter.
- * Escape restores the stored value. Avoids a database write per keystroke.
+ * Escape restores the stored value, and only that: a dialog around it stays open, so nobody loses
+ * what they typed without seeing it. Avoids a database write per keystroke.
  */
 export function CommitInput({
   value,
@@ -99,6 +100,7 @@ export function CommitInput({
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
         if (e.key === 'Escape') {
+          if (draft !== value) e.preventDefault()
           reset()
           e.stopPropagation()
         }
@@ -123,6 +125,7 @@ export function CommitTextarea({
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
+          if (draft !== value) e.preventDefault()
           reset()
           e.stopPropagation()
         }

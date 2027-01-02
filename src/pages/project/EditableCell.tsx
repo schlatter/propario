@@ -58,6 +58,8 @@ export function EditableCell({
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       cancelled.current = true
+      // Something is taken back: the details around the cell stay open, as with src/ui/inputs.tsx.
+      if (draft !== value) e.preventDefault()
       e.stopPropagation()
       ;(e.target as HTMLElement).blur()
     }
