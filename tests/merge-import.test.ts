@@ -274,6 +274,7 @@ describe('a value with a unit of its own', () => {
       expect(read('Höhe min', '65 cm', '60 cm')).toEqual({ units: ['cm'], values: [65, 60] })
     }
     expect(into([], 'Höhe min', '65 cm').names).toEqual(['Höhe min'])
+    expect(into([], 'Speicher GB', '1 TB', '512 GB', '2 TB')).toEqual({ names: ['Speicher'], units: ['GB'], values: ['1 TB', 512, '2 TB'] })
   })
 
   it('agrees with the others also where somebody corrects the column in the wizard', () => {
@@ -297,6 +298,14 @@ describe('a value with a unit of its own', () => {
     const share = makeProperty('p', { name: 'Anteil', type: 'number', unit: '%' })
     const plan = planMerge([sheetToGrid(sheet)], [], [height, share])!
     expect(plan.items[0].incoming.values).toEqual({ [height.id]: 195, [share.id]: 0.8 })
+    // What does not fit stays as it is shown: "3" alone would count as 3 cm.
+    const heavy = XLSX.utils.aoa_to_sheet([
+      ['Modell', 'Preis', 'Höhe'],
+      ['A', 9, 146],
+      ['B', 9, 3],
+    ])
+    Object.assign(heavy.C3, { z: '0 "kg"', w: '3 kg' })
+    expect(planMerge([sheetToGrid(heavy)], [], [height])!.items.map((i) => i.incoming.values[height.id])).toEqual([146, '3 kg'])
   })
 
   it('reads a large table with units at once', () => {
@@ -320,6 +329,7 @@ describe('a value with a unit of its own', () => {
   it('fills a field without a unit in one unit', () => {
     expect(into([makeProperty('p', { name: 'Gewicht', type: 'number' })], 'Gewicht', '1,2 kg', '850 g').values).toEqual([1.2, 0.85])
     const bare = makeProperty('p', { name: 'Höhe min', type: 'number' })
+    expect(into([makeProperty('p', { name: 'Höhe', type: 'number' })], 'Höhe min', '65 cm', '60 cm').values).toEqual([65, 60])
     expect(into([bare], 'Höhe min', '65 cm', '0,6 m', '70 cm', 'k.A.', 'offen').values).toEqual([65, 60, 70, 'k.A.', 'offen'])
   })
 
@@ -337,6 +347,10 @@ describe('a value with a unit of its own', () => {
     expect(read('Prozent', '80 %')).toBe(80)
     expect(read('in', '27 inch')).toBe(27)
     expect(read('dB (A)', '38 dB')).toBe(38)
+    expect(read('lbs', '3 lb')).toBe(3)
+    expect(read('lb', '3 lbs')).toBe(3)
+    expect(read('Tonnen', '2 t')).toBe(2)
+    expect(read('Kilo', '10 kg')).toBe(10)
   })
 })
 

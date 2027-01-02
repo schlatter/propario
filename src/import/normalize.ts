@@ -72,6 +72,11 @@ const UNIT_WORDS: Record<string, string> = {
   std: 'h',
   'std.': 'h',
   'min.': 'min',
+  lbs: 'lb',
+  tonne: 't',
+  tonnen: 't',
+  kilo: 'kg',
+  dezibel: 'db',
   eur: '€',
   euro: '€',
 }
@@ -93,7 +98,7 @@ export function valueUnit(text: string): string {
 }
 /** A unit to compare, without what it is counted for: "EUR / Monat" and "€" are the same, and so are "kWh/a" and "kWh". */
 export function baseUnit(unit: string): string {
-  const u = unitWord(unit.trim().split(/\s*\/|\s/)[0])
+  const u = unitWord(unit.trim().split(/[\s/]/)[0])
   return u === 'in' ? 'inch' : u
 }
 /** Written out ("Zentimeter"), not as its sign. */

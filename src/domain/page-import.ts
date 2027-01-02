@@ -122,9 +122,10 @@ export function numberIn(
 
 /** A stored value as checks and calculations take it: text in a number field counts in the unit of the field, and not at all (null) where its own does not belong there. */
 export function inFieldUnit(field: PropertyDef | undefined, value: unknown): unknown {
-  const n = field?.type === 'number' && typeof value === 'string' ? eitherNumber(value) : null
-  const own = n === null ? '' : valueUnit(value as string)
-  return own ? convert(n!, baseUnit(own), baseUnit(fieldUnit(field!))) : value
+  if (field?.type !== 'number' || typeof value !== 'string' || parseNumber(value) === null) return value
+  const own = valueUnit(value)
+  const n = eitherNumber(value)
+  return !own ? value : n === null ? null : convert(n, baseUnit(own), baseUnit(fieldUnit(field)))
 }
 
 /**

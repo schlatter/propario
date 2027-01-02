@@ -7,6 +7,7 @@ import { calculate } from '../src/domain/formula'
 import { compileQuery } from '../src/domain/query'
 import { queryFields } from '../src/domain/query-fields'
 import { evaluate } from '../src/domain/requirements'
+import { baseUnit } from '../src/import/normalize'
 
 const height = makeProperty('p', { name: 'Height', type: 'number', unit: 'cm' })
 const note = makeProperty('p', { name: 'Note', type: 'text' })
@@ -21,6 +22,8 @@ const check = (value: PropertyValue, op: ConditionOp, limit: number | string, fi
 
 it('a must-have does not take kilograms or metres for centimetres', () => {
   for (const foreign of ['3 kg', '24 inch', '24 in']) for (const op of ['lte', 'gte', 'eq', 'neq'] as const) expect(check(foreign, op, 180)).toBe('unknown')
+  // Two thousand or two: nothing says which.
+  for (const op of ['lte', 'eq', 'neq'] as const) expect(check('1.950 mm', op, 60)).toBe('unknown')
   expect(check('1,95 m', 'lte', 180)).toBe('fail')
   expect(check('1,75 m', 'lte', 180)).toBe('pass')
   expect(check('175 cm', 'lte', 180)).toBe('pass')
@@ -28,6 +31,12 @@ it('a must-have does not take kilograms or metres for centimetres', () => {
   expect(check('3 kg', 'contains', 'kg')).toBe('pass')
   // A text field says what it says.
   expect(check('60 cm', 'lte', 180, note)).toBe('pass')
+})
+
+it('a unit full of spaces takes no time', () => {
+  const start = performance.now()
+  for (let i = 0; i < 100; i++) expect(baseUnit(`a${' '.repeat(49_998)}b`)).toBe('a')
+  expect(performance.now() - start).toBeLessThan(2000)
 })
 
 it('neither do a calculated field and a filter', () => {

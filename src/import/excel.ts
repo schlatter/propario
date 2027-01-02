@@ -370,8 +370,7 @@ function mapColumns(grid: Grid, headerRow: number, end: number, opts: AnalyzeOpt
 
     const inferred = inferType(values)
     const split = inferred.type === 'number' ? splitUnit(headerText) : { name: headerText, unit: '' }
-    // "Höhe min" over 65 cm is no height in minutes.
-    const partOfName = split.unit && inferred.unit && !bracketUnit(headerText).unit && convert(1, baseUnit(inferred.unit), baseUnit(split.unit)) === null
+    const partOfName = inferred.type === 'number' && isNameOnly(headerText, values)
     cols.push({
       index: i,
       header: headerText,
@@ -407,6 +406,13 @@ function commonUnit(values: Cell[]): string {
   for (const u of units) count.set(baseUnit(u), (count.get(baseUnit(u)) ?? 0) + 1)
   const [most] = [...count].sort((a, b) => b[1] - a[1])[0]
   return units.find((u) => baseUnit(u) === most)!
+}
+
+/** Whether a header's last word only looks like a unit, as its numbers bring others: "Höhe min" over 65 cm is no height in minutes. */
+export function isNameOnly(header: string, values: Cell[]): boolean {
+  const unit = bracketUnit(header).unit ? '' : baseUnit(splitUnit(header).unit)
+  const theirs = baseUnit(commonUnit(values))
+  return !!unit && !!theirs && convert(1, theirs, unit) === null && !values.some((c) => baseUnit(cellUnit(c)) === unit)
 }
 
 /** Guesses the property type of a column; tolerant so one odd value does not turn a number column into text. */
@@ -584,7 +590,8 @@ export function rowToProduct(row: (Cell | null)[], draft: SheetDraft, projectId:
                 own: cellUnit(cell),
               })
             : coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw, activeDecimal())
-        if (coerced.value !== null) p.values[id] = coerced.value
+        // As it is shown: in "3 kg" from Excel's format, the kilograms are not part of the value.
+        if (coerced.value !== null) p.values[id] = coerced.ok || col.propertyType !== 'number' ? coerced.value : text
         break
       }
     }

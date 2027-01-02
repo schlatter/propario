@@ -26,6 +26,7 @@ import {
   analyzeSheet,
   cellText,
   cellUnit,
+  isNameOnly,
   isNumber,
   parseRuleText,
   productRows,
@@ -328,7 +329,8 @@ function plan(
     col.target = 'property'
     const prop = exact ?? byMeaning(properties, col.propertyName) ?? byMeaning(properties, col.header)
     // A header that is the field's whole name brings no unit of its own ("Höhe min").
-    const headed = exact && norm(exact.name) === norm(col.header) ? bracketUnit(col.header).unit : splitUnit(col.header).unit
+    const nameOnly = exact ? norm(exact.name) === norm(col.header) : prop && !fieldUnit(prop) && isNameOnly(col.header, cellsOf(col.index))
+    const headed = nameOnly ? bracketUnit(col.header).unit : splitUnit(col.header).unit
     if (prop?.formula) {
       // Worked out here: a table's number would only stand in its way.
       columns.push({ header: col.header, kind: 'ignore', target: '' })
