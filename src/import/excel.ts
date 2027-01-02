@@ -21,22 +21,22 @@ import {
   toCents,
   AMOUNT,
 } from '../domain/values'
-import { inUnit, numberIn } from '../domain/page-import'
+import { convert, inUnit, numberIn } from '../domain/page-import'
 import { normalizeGtin } from '../shared/product-facts.ts'
 import {
   askedTokens,
+  baseUnit,
   bracketUnit,
   fieldUnit,
   isBrandName,
   GTE,
-  isUnit,
   limitText,
   LTE,
   nameTokens,
   norm,
   splitUnit,
   suggestCategory,
-  unitWord,
+  valueUnit,
   wordAfterNumber,
 } from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
@@ -104,6 +104,8 @@ export interface ColumnMapping {
   unit: string
   /** The unit of numbers that bring none, where it is not `unit`. */
   bareUnit?: string
+  /** The unit most of its numbers bring: what they are in where `unit` is empty. */
+  valueUnit?: string
   options: string[]
   /** False when the mapping is a guess the user should look at. */
   confident: boolean
@@ -368,14 +370,17 @@ function mapColumns(grid: Grid, headerRow: number, end: number, opts: AnalyzeOpt
 
     const inferred = inferType(values)
     const split = inferred.type === 'number' ? splitUnit(headerText) : { name: headerText, unit: '' }
+    // "Höhe min" over 65 cm is no height in minutes.
+    const partOfName = split.unit && inferred.unit && !bracketUnit(headerText).unit && convert(1, baseUnit(inferred.unit), baseUnit(split.unit)) === null
     cols.push({
       index: i,
       header: headerText,
       target,
       person,
-      propertyName: split.name,
+      propertyName: partOfName ? headerText : split.name,
       propertyType: inferred.type,
-      unit: split.unit || inferred.unit,
+      unit: partOfName ? inferred.unit : split.unit || inferred.unit,
+      valueUnit: commonUnit(values),
       options: inferred.options,
       confident: target === 'property' ? Boolean(rawHeader) : confident,
       samples: values.slice(0, 3).map((v) => cellText(v)),
@@ -385,6 +390,24 @@ function mapColumns(grid: Grid, headerRow: number, end: number, opts: AnalyzeOpt
 }
 
 const BOOL_WORDS = /^(ja|nein|yes|no|true|false|wahr|falsch)$/i
+
+/** The unit a cell's number brings itself, also from its format in Excel. 80 % is stored there as 0.8. */
+export function cellUnit(c: Cell): string {
+  const unit = valueUnit(cellText(c))
+  return typeof c.v === 'number' && unit === '%' ? '' : unit
+}
+export const isNumber = (c: Cell) => typeof c.v === 'number' || parseNumber(cellText(c)) !== null
+
+/** The unit most numbers of a column bring, in its first spelling. Empty where half of them bring none: nothing says what those mean. */
+function commonUnit(values: Cell[]): string {
+  const numbers = values.filter(isNumber)
+  const units = numbers.map(cellUnit).filter(Boolean)
+  if (units.length * 2 <= numbers.length) return ''
+  const count = new Map<string, number>()
+  for (const u of units) count.set(baseUnit(u), (count.get(baseUnit(u)) ?? 0) + 1)
+  const [most] = [...count].sort((a, b) => b[1] - a[1])[0]
+  return units.find((u) => baseUnit(u) === most)!
+}
 
 /** Guesses the property type of a column; tolerant so one odd value does not turn a number column into text. */
 export function inferType(values: Cell[]): { type: PropertyType; unit: string; options: string[] } {
@@ -399,16 +422,12 @@ export function inferType(values: Cell[]): { type: PropertyType; unit: string; o
   if (share((c) => c.v instanceof Date) >= 0.8) return { type: 'date', ...none }
   // Numbers, optionally with a known unit written into the value ("38g", "90 kW").
   const unitOf = (t: string) => t.replace(/^[-+~]?[\d\s.,']*/, '').trim()
-  const isNum = (c: Cell, t: string) => typeof c.v === 'number' || (parseNumber(t) !== null && (!unitOf(t) || isUnit(unitOf(t))))
+  const isNum = (c: Cell, t: string) => typeof c.v === 'number' || (parseNumber(t) !== null && (!unitOf(t) || valueUnit(t) !== ''))
   const numeric = values.filter((c, i) => isNum(c, texts[i])).length
   // One value alone counts too, also as text ("3" in a pasted table with one row).
   const singleIsNumber = n === 1 && isNum(values[0], texts[0])
   if (numeric >= 2 ? numeric / n >= 0.6 : singleIsNumber) {
-    const units = texts.filter((t, i) => typeof values[i].v === 'string' && isUnit(unitOf(t))).map(unitOf)
-    const count = (u: string) => units.filter((x) => unitWord(x) === unitWord(u)).length
-    // The one most values bring. Where most bring none, it says nothing about the others.
-    const unit = units.length * 2 >= numeric ? units.reduce((a, b) => (count(b) > count(a) ? b : a), units[0] ?? '') : ''
-    return { type: 'number', unit, options: [] }
+    return { type: 'number', unit: commonUnit(values), options: [] }
   }
   const distinct = [...new Set(texts)]
   const withDigits = distinct.filter((d) => /\d/.test(d)).length
@@ -560,7 +579,10 @@ export function rowToProduct(row: (Cell | null)[], draft: SheetDraft, projectId:
         const raw = cell.v instanceof Date ? cell.v : typeof cell.v === 'number' || typeof cell.v === 'boolean' ? cell.v : text
         const coerced =
           col.propertyType === 'number'
-            ? numberIn(raw, col.unit, activeDecimal(), col.bareUnit)
+            ? numberIn(raw, fieldUnit({ name: col.propertyName, unit: col.unit }) || (col.valueUnit ?? ''), activeDecimal(), {
+                bare: col.bareUnit,
+                own: cellUnit(cell),
+              })
             : coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw, activeDecimal())
         if (coerced.value !== null) p.values[id] = coerced.value
         break

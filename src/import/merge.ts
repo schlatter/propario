@@ -19,11 +19,23 @@ import { sameLink, withoutTracking } from '../domain/links'
 import { withCalculated, isCalculated } from '../domain/formula'
 import { atLevel, gaps, isReversed, levelOf, summarize } from '../domain/requirements'
 import { planRule, planRules, ruleFromText, type RulePlan } from '../domain/start'
-import { hostOf, parseNumber } from '../domain/values'
+import { hostOf } from '../domain/values'
 import { activeDecimal } from '../i18n/active'
-import { byMeaning, byName, fieldFor, inUnit, meaning, numberIn } from '../domain/page-import'
-import { analyzeSheet, cellText, parseRuleText, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
-import { bracketUnit, fieldUnit, norm, splitUnit, valueUnit } from './normalize'
+import { byMeaning, byName, convert, fieldFor, inUnit, meaning } from '../domain/page-import'
+import {
+  analyzeSheet,
+  cellText,
+  cellUnit,
+  isNumber,
+  parseRuleText,
+  productRows,
+  rowToProduct,
+  type Cell,
+  type ColumnMapping,
+  type DraftRequirement,
+  type Grid,
+} from './excel'
+import { baseUnit, bracketUnit, fieldUnit, norm, splitUnit } from './normalize'
 import { DECISION_TARGETS, productTargetFor } from './synonyms'
 
 export interface MergeColumn {
@@ -273,10 +285,11 @@ export function previewProducts(
   }
 }
 
-/** Whether a column can fill a field in this unit: its header's belongs there, and not every cell brings one that does not. */
-function fits(headed: string, unit: string, cells: string[]): boolean {
-  const foreign = (t: string) => parseNumber(t) !== null && valueUnit(t) !== '' && !numberIn(t, unit, activeDecimal()).ok
-  return inUnit(1, headed, unit) !== null && !(unit && cells.length && cells.every(foreign))
+/** Whether a column can fill a field in this unit: its header's belongs there, and not every number brings one that does not. */
+function fits(headed: string, unit: string, cells: Cell[]): boolean {
+  const numbers = cells.filter(isNumber)
+  const foreign = (c: Cell) => cellUnit(c) !== '' && convert(1, baseUnit(cellUnit(c)), baseUnit(unit)) === null
+  return inUnit(1, headed, unit) !== null && !(unit && numbers.length && numbers.every(foreign))
 }
 
 function plan(
@@ -293,8 +306,8 @@ function plan(
   const cellsOf = (index: number) =>
     grid
       .slice(draft.headerRow + 1, draft.dataEnd)
-      .map((row) => cellText(row[index]))
-      .filter(Boolean)
+      .map((row) => row[index])
+      .filter((c) => c != null)
 
   for (const col of mapped) {
     // A column named exactly like a field of the comparison is that field, even if the name
@@ -329,15 +342,14 @@ function plan(
       col.propertyType = prop.type
       if (prop.type === 'number') {
         // A field without a unit takes the column's, so that its numbers at least agree with each other.
-        col.unit = fieldUnit(prop) || headed || col.unit
+        col.unit = fieldUnit(prop) || headed || (col.valueUnit ?? '')
         col.bareUnit = headed || col.unit
       }
       columns.push({ header: col.header, kind: 'field', target: prop.id })
     } else if (col.samples.length) {
       const key = `${NEW_KEY}${col.index}`
       propIds.set(col.index, key)
-      const split = col.propertyType === 'number' ? splitUnit(col.header) : { name: col.propertyName, unit: col.unit }
-      newFields.push({ key, name: split.name || col.header, type: col.propertyType, unit: split.unit || col.unit, options: col.options })
+      newFields.push({ key, name: col.propertyName || col.header, type: col.propertyType, unit: col.unit, options: col.options })
       columns.push({ header: col.header, kind: 'new', target: key })
     } else columns.push({ header: col.header, kind: 'ignore', target: '' })
   }

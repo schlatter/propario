@@ -24,6 +24,8 @@ export interface QueryField {
   names: string[]
   kind: FieldKind
   get: (product: never) => unknown
+  /** A stored value as the number to compare, where its unit matters. */
+  inUnit?: (v: unknown) => unknown
   /** A price: "1.279" is read as `parsePrice` does. */
   money?: boolean
   /** Words that stand for a stored value ("ausgeschlossen" → "excluded"). */
@@ -228,7 +230,7 @@ function evaluate(n: Node, p: unknown): boolean {
     return n.op === '~' ? has : !has
   }
   let a: unknown = v
-  if (n.field.kind === 'number') a = typeof v === 'number' ? v : eitherNumber(v)
+  if (n.field.kind === 'number') a = typeof v === 'number' ? v : eitherNumber(n.field.inUnit ? n.field.inUnit(v) : v)
   else if (n.field.kind === 'boolean') a = typeof v === 'boolean' ? v : parseBoolean(v)
   else if (n.field.kind === 'date') a = String(v).slice(0, 10)
   else a = String(v).toLowerCase()

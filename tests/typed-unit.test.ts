@@ -37,5 +37,6 @@ it.each(['en-GB', 'de-DE'])('takes it in the unit of the field (%s)', async (lan
   expect(await typed('1,95 m', '', 'Height (cm)')).toBe(195)
   // Kilograms are no height, but nothing typed is lost.
   expect(await typed('3 kg', 'cm')).toBe('3 kg')
+  expect(await typed('24 in', 'cm')).toBe('24 in')
   expect(await typed('12 kg', '')).toBe(12)
 })

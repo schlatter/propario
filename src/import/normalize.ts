@@ -64,6 +64,14 @@ const UNIT_WORDS: Record<string, string> = {
   'db(a)': 'db',
   dba: 'db',
   qm: 'm²',
+  m2: 'm²',
+  lumen: 'lm',
+  hertz: 'hz',
+  prozent: '%',
+  percent: '%',
+  std: 'h',
+  'std.': 'h',
+  'min.': 'min',
   eur: '€',
   euro: '€',
 }
@@ -76,10 +84,17 @@ export function unitWord(unit: string): string {
     .replace(/(er|gram)s$/, '$1')
   return Object.hasOwn(UNIT_WORDS, u) ? UNIT_WORDS[u] : u
 }
+/** Units people write that Propario does not convert. Only behind a number: in a name, "in" is a word. */
+const MORE_UNITS = /^(in|ft|lbs?|oz|dm|mg|t)$/
 /** The unit a number brings itself, as it is written: "1,95 m" → "m". Empty for "1,95" and "3 Stück". */
 export function valueUnit(text: string): string {
   const unit = text.replace(/^.*\d[.,]*/s, '').trim()
-  return isUnit(unitWord(unit)) ? unit : ''
+  return isUnit(unitWord(unit)) || MORE_UNITS.test(unit.toLowerCase()) ? unit : ''
+}
+/** A unit to compare, without what it is counted for: "EUR / Monat" and "€" are the same, and so are "kWh/a" and "kWh". */
+export function baseUnit(unit: string): string {
+  const u = unitWord(unit.trim().split(/\s*\/|\s/)[0])
+  return u === 'in' ? 'inch' : u
 }
 /** Written out ("Zentimeter"), not as its sign. */
 const isUnitWord = (s: string) => /^\p{L}{4,}$/u.test(s) && isUnit(unitWord(s))

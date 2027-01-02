@@ -7,6 +7,7 @@ import { isFavorite, statusOf } from './verdict.ts'
 import type { Product, PropertyDef } from '../db/types'
 import { splitUnit } from '../import/normalize.ts'
 import { avgStars, isNew } from './display.ts'
+import { inFieldUnit } from './page-import.ts'
 import type { QueryField } from './query.ts'
 import type { Summary } from './requirements.ts'
 
@@ -18,6 +19,7 @@ export function queryFields(properties: PropertyDef[], summary: (p: Product) => 
     names: [prop.name, splitUnit(prop.name).name],
     kind: prop.type === 'number' || prop.type === 'rating' ? 'number' : prop.type === 'boolean' ? 'boolean' : prop.type === 'date' ? 'date' : 'text',
     get: (p) => p.values?.[prop.id],
+    inUnit: (v) => inFieldUnit(prop, v),
   }))
   const builtIn: F[] = [
     { names: ['Name', 'Produkt', 'Product'], kind: 'text', get: (p) => [p.brand, p.model].filter(Boolean).join(' ') },

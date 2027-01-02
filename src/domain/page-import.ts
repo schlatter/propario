@@ -13,11 +13,11 @@
  *   the shop rather than the product (shipping, payment, manufacturer address, notes).
  */
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
-import { MAX_NAME, norm, splitUnit, unitWord, valueUnit } from '../import/normalize.ts'
+import { baseUnit, fieldUnit, MAX_NAME, norm, splitUnit, unitWord, valueUnit } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
 import { isLego, legoField, legoUnit, setNumber } from './lego.ts'
 import { bestOffer } from './offers.ts'
-import { coerceValue, parseNumber, type Decimal } from './values.ts'
+import { coerceValue, eitherNumber, parseNumber, type Decimal } from './values.ts'
 
 export type Dimension = 'width' | 'height' | 'depth' | 'weight'
 type Group = Dimension | 'color' | 'material' | 'display' | 'power'
@@ -108,14 +108,23 @@ export const inUnit = (n: number, from: string, to: string) => (from && to ? con
  * without one it is in `bare`, the unit of its column. One that does not belong to the field ("3 kg"
  * for a height) stays text, as in `coerceValue`.
  */
-export function numberIn(raw: unknown, to: string, decimal: Decimal, bare = to): { ok: boolean; value: PropertyValue } {
+export function numberIn(
+  raw: unknown,
+  to: string,
+  decimal: Decimal,
+  { bare = to, own = typeof raw === 'string' ? valueUnit(raw) : '' } = {},
+): { ok: boolean; value: PropertyValue } {
   const c = coerceValue('number', raw, decimal)
   if (typeof c.value !== 'number') return c
-  const own = typeof raw === 'string' ? valueUnit(raw) : ''
-  // "150 kWh" for kWh/a and "3 €" for €/Stück: the short way to write the same.
-  const short = own && unitWord(to).startsWith(`${unitWord(own)}/`)
-  const n = !own ? inUnit(c.value, bare, to) : short ? c.value : convert(c.value, own, to)
+  const n = own ? convert(c.value, baseUnit(own), baseUnit(to)) : inUnit(c.value, bare, to)
   return n === null ? { ok: false, value: String(raw) } : { ok: true, value: n }
+}
+
+/** A stored value as checks and calculations take it: text in a number field counts in the unit of the field, and not at all (null) where its own does not belong there. */
+export function inFieldUnit(field: PropertyDef | undefined, value: unknown): unknown {
+  const n = field?.type === 'number' && typeof value === 'string' ? eitherNumber(value) : null
+  const own = n === null ? '' : valueUnit(value as string)
+  return own ? convert(n!, baseUnit(own), baseUnit(fieldUnit(field!))) : value
 }
 
 /**
