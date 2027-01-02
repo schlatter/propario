@@ -6,6 +6,10 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 
 ## Unreleased
 
+- Fixed: Escape in a field of a product's details no longer closes them together with what you typed. The first
+  Escape takes the text back, the next one closes the details.
+- Fixed: a cell that was only opened and left again no longer overwrites what somebody else changed in it meanwhile.
+
 ## 0.45.0 — 2027-01-02
 
 ### Highlights

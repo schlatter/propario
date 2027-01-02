@@ -37,6 +37,8 @@ export function EditableCell({
   const [draft, setDraft] = useState(value)
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement & HTMLSelectElement>(null)
   const cancelled = useRef(false)
+  /** What the editing began with: somebody else may change the stored value meanwhile. */
+  const from = useRef(value)
   const save = useSave(onCommit)
 
   useEffect(() => {
@@ -48,16 +50,19 @@ export function EditableCell({
 
   const start = () => {
     setDraft(value)
+    from.current = value
     cancelled.current = false
     setEditing(true)
   }
   const finish = () => {
     setEditing(false)
-    if (!cancelled.current && draft !== value) void save(draft)
+    if (!cancelled.current && draft !== from.current) void save(draft)
   }
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       cancelled.current = true
+      // Something is taken back: the details around the cell stay open, as with src/ui/inputs.tsx.
+      if (draft !== from.current || (e.target as HTMLInputElement).validity.badInput) e.preventDefault()
       e.stopPropagation()
       ;(e.target as HTMLElement).blur()
     }
