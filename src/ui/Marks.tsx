@@ -3,6 +3,7 @@ import type { Priority, ProjectStatus } from '../db/types'
 import { atLevel, isReversed, levelOf, type Level, splitByLevel, type CheckResult, type Summary } from '../domain/requirements'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
+import { useCanEdit } from './canEdit'
 import { Glyph } from './Glyph'
 
 export function CheckMark({ result, manual, label: own }: { result: CheckResult; manual?: boolean; label?: string }) {
@@ -154,6 +155,7 @@ export function PrioritySelect({
   leaveOut?: { chosen: boolean; choose: () => void; note: boolean }
 }) {
   const { m } = useI18n()
+  const canEdit = useCanEdit()
   const level = levelOf(value)
   const mark = useId()
   const out = leaveOut?.chosen === true
@@ -161,6 +163,7 @@ export function PrioritySelect({
     <span className="prio-choice">
       <select
         className={`${className} prio-${out ? 'out' : level}`}
+        disabled={!canEdit}
         value={out ? 'out' : level}
         onChange={(e) => {
           const to = e.target.value as Level | 'out'

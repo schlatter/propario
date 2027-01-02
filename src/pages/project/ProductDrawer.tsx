@@ -10,10 +10,11 @@ import { isValidGtin, normalizeGtin } from '../../shared/product-facts.ts'
 import { useSettings } from '../../hooks'
 import { useI18n } from '../../i18n'
 import { Modal, useConfirm } from '../../ui/Dialog'
+import { useCanEdit } from '../../ui/canEdit'
 import { Glyph } from '../../ui/Glyph'
 import { CommitInput, CommitTextarea, Field } from '../../ui/inputs'
 import { CheckMark, PriorityTag, Stars } from '../../ui/Marks'
-import { PropertyCell } from './ProductTable'
+import { PILL, PropertyCell, STATUS_GLYPH } from './ProductTable'
 import { ProductImage } from './ProductImage'
 import { Open3D } from './Open3D'
 import { sizeFields, sizeOf } from '../../domain/size'
@@ -26,8 +27,6 @@ import { FavoriteToggle, VerdictCell } from './Verdict'
 import { Menu } from '../../ui/Menu'
 import { meaning } from '../../domain/page-import'
 import { statusOf, statusPatch } from '../../domain/verdict'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { rolesOf } from '../../sync'
 import { MoveDialog } from './MoveDialog'
 
 export function ProductDrawer({
@@ -157,7 +156,7 @@ function DrawerContent({
   const [boughtNow, setBoughtNow] = useState<string | null>(null)
   const [retiredNow, setRetiredNow] = useState<string[]>([])
   const [moving, setMoving] = useState(false)
-  const canEdit = useLiveQuery(async () => ((await rolesOf())[p.projectId] ?? 'viewer') !== 'viewer', [p.projectId], false)
+  const canEdit = useCanEdit()
   const replaceable = data.products.filter((o) => o.id !== p.id && inUse(o))
   const datesHint = p.purchase.privateSale ? m.product.privateSaleDatesHint : m.product.purchaseDatesHint
   /** Stores a purchase; a bought one also marks the comparison and offers to retire the old thing. */
@@ -228,75 +227,86 @@ function DrawerContent({
               </button>
             </div>
           )}
-          <Menu label={m.common.more} trigger={<Glyph name="moreVertical" />}>
-            {(close) => {
-              const act = (job: () => unknown) => () => {
-                close()
-                void job()
-              }
-              return (
-                <>
-                  <button type="button" aria-pressed={isDecision} onClick={act(() => setDecision(project, isDecision ? null : p.id))}>
-                    <Glyph name="flag" /> {isDecision ? m.product.unmarkDecision : m.product.markDecision}
-                  </button>
-                  {href && (
-                    <button type="button" disabled={updating} title={m.pageUpdate.hint} onClick={act(() => update())}>
-                      <Glyph name="refresh" /> {m.pageUpdate.button}
+          {canEdit && (
+            <Menu label={m.common.more} trigger={<Glyph name="moreVertical" />}>
+              {(close) => {
+                const act = (job: () => unknown) => () => {
+                  close()
+                  void job()
+                }
+                return (
+                  <>
+                    <button type="button" aria-pressed={isDecision} onClick={act(() => setDecision(project, isDecision ? null : p.id))}>
+                      <Glyph name="flag" /> {isDecision ? m.product.unmarkDecision : m.product.markDecision}
                     </button>
-                  )}
-                  {legoSet && canEdit && (
-                    <button type="button" disabled={updating} title={m.lego.hint} onClick={act(() => update({ set: legoSet }))}>
-                      <Glyph name="brick" /> {m.lego.button}
+                    {href && (
+                      <button type="button" disabled={updating} title={m.pageUpdate.hint} onClick={act(() => update())}>
+                        <Glyph name="refresh" /> {m.pageUpdate.button}
+                      </button>
+                    )}
+                    {legoSet && (
+                      <button type="button" disabled={updating} title={m.lego.hint} onClick={act(() => update({ set: legoSet }))}>
+                        <Glyph name="brick" /> {m.lego.button}
+                      </button>
+                    )}
+                    {p.price !== null && (
+                      <button
+                        type="button"
+                        title={m.priceRef.hint}
+                        onClick={act(() => updateProject(project.id, { priceReference: project.priceReference === p.id ? '' : p.id }))}
+                      >
+                        <Glyph name="euro" /> {project.priceReference === p.id ? m.priceRef.unset : m.priceRef.set}
+                      </button>
+                    )}
+                    <hr />
+                    <button type="button" onClick={act(() => duplicateProduct(p))}>
+                      <Glyph name="copy" /> {m.common.duplicate}
                     </button>
-                  )}
-                  {p.price !== null && (
-                    <button
-                      type="button"
-                      title={m.priceRef.hint}
-                      onClick={act(() => updateProject(project.id, { priceReference: project.priceReference === p.id ? '' : p.id }))}
-                    >
-                      <Glyph name="euro" /> {project.priceReference === p.id ? m.priceRef.unset : m.priceRef.set}
-                    </button>
-                  )}
-                  <hr />
-                  <button type="button" onClick={act(() => duplicateProduct(p))}>
-                    <Glyph name="copy" /> {m.common.duplicate}
-                  </button>
-                  {canEdit && (
                     <button type="button" onClick={act(() => setMoving(true))}>
                       <Glyph name="move" /> {m.move.menu}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={act(async () => {
-                      const ok = await confirm({ title: m.product.deleteTitle(name), text: m.product.deleteText, confirmLabel: m.common.delete, danger: true })
-                      if (ok) {
-                        onClose()
-                        await deleteProduct(p)
-                      }
-                    })}
-                  >
-                    <Glyph name="trash" /> {m.common.delete}
-                  </button>
-                </>
-              )
-            }}
-          </Menu>
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={act(async () => {
+                        const ok = await confirm({
+                          title: m.product.deleteTitle(name),
+                          text: m.product.deleteText,
+                          confirmLabel: m.common.delete,
+                          danger: true,
+                        })
+                        if (ok) {
+                          onClose()
+                          await deleteProduct(p)
+                        }
+                      })}
+                    >
+                      <Glyph name="trash" /> {m.common.delete}
+                    </button>
+                  </>
+                )
+              }}
+            </Menu>
+          )}
           <button className="icon-btn" onClick={onClose} aria-label={m.common.close} title={m.common.close}>
             <Glyph name="close" />
           </button>
           <MoveDialog products={[p]} open={moving} onClose={() => setMoving(false)} onMoved={onClose} />
         </div>
         <div className="drawer-controls">
-          <div className="seg" role="group" aria-label={m.field.candidate}>
-            {STATUSES.map((c) => (
-              <button key={c} aria-pressed={statusOf(p) === c} onClick={() => set(statusPatch(p, c))}>
-                {m.candidate[c]}
-              </button>
-            ))}
-          </div>
+          {!canEdit ? (
+            <span className={`pill ${PILL[statusOf(p)]}`}>
+              <Glyph name={STATUS_GLYPH[statusOf(p)]} /> {m.candidate[statusOf(p)]}
+            </span>
+          ) : (
+            <div className="seg" role="group" aria-label={m.field.candidate}>
+              {STATUSES.map((c) => (
+                <button key={c} aria-pressed={statusOf(p) === c} onClick={() => set(statusPatch(p, c))}>
+                  {m.candidate[c]}
+                </button>
+              ))}
+            </div>
+          )}
           <FavoriteToggle product={p} inDetails />
           <VerdictCell product={p} inDetails />
         </div>
@@ -323,19 +333,23 @@ function DrawerContent({
             <div className="key-fact">
               {/* The € sits outside the label, so the field's name stays "Price". */}
               <label htmlFor="product-price">{m.field.price}</label>
-              <span className="input-affix">
-                <CommitInput
-                  id="product-price"
-                  className="input"
-                  inputMode="decimal"
-                  value={fmt.amount(p.price)}
-                  aria-describedby={priceAge !== null ? 'price-date' : undefined}
-                  onCommit={(v) => set({ price: parsePrice(v) })}
-                />
-                <span className="affix" aria-hidden="true">
-                  €
+              {!canEdit ? (
+                <b>{p.price !== null ? fmt.money(p.price) : p.priceNote || m.common.none}</b>
+              ) : (
+                <span className="input-affix">
+                  <CommitInput
+                    id="product-price"
+                    className="input"
+                    inputMode="decimal"
+                    value={fmt.amount(p.price)}
+                    aria-describedby={priceAge !== null ? 'price-date' : undefined}
+                    onCommit={(v) => set({ price: parsePrice(v) })}
+                  />
+                  <span className="affix" aria-hidden="true">
+                    €
+                  </span>
                 </span>
-              </span>
+              )}
               {priceAge !== null && (
                 <small id="price-date" className={`field-note${priceAge > STALE_DAYS ? ' stale' : ''}`}>
                   {priceAge > STALE_DAYS && <span className="warn-dot" aria-hidden="true" />}
@@ -359,6 +373,7 @@ function DrawerContent({
                       <span className="dim-letter" aria-hidden="true">
                         {m.product.dimLetter[d]}
                       </span>
+                      {!canEdit && <span className="sr-only">{prop!.name}: </span>}
                       <PropertyCell prop={prop!} product={p} />
                     </span>
                   ))}
@@ -458,7 +473,7 @@ function DrawerContent({
         <div className="section">
           <h3>{m.product.properties}</h3>
           {data.properties.length === 0 ? (
-            <p className="muted small">{m.product.noProperties}</p>
+            <p className="muted small">{canEdit ? m.product.noProperties : m.common.none}</p>
           ) : (
             <dl className="facts">
               {data.properties
@@ -491,13 +506,17 @@ function DrawerContent({
                 const prop = r.condition?.target.kind === 'property' ? data.propMap.get(r.condition.target.propertyId) : null
                 return (
                   <div className="req-check" key={r.id}>
-                    <button
-                      onClick={() => void stepCheck(p, r.id)}
-                      title={m.check.manualHint}
-                      aria-label={`${r.label}: ${m.check[res]}. ${m.check.manualHint}`}
-                    >
+                    {canEdit ? (
+                      <button
+                        onClick={() => void stepCheck(p, r.id)}
+                        title={m.check.manualHint}
+                        aria-label={`${r.label}: ${m.check[res]}. ${m.check.manualHint}`}
+                      >
+                        <CheckMark result={res} manual={!!manual} />
+                      </button>
+                    ) : (
                       <CheckMark result={res} manual={!!manual} />
-                    </button>
+                    )}
                     <span className="lbl">
                       {r.label}
                       {r.condition && isComplete(r.condition) && (
@@ -553,13 +572,15 @@ function DrawerContent({
                 <Field label={m.fieldHint.oldNotes} hint={m.fieldHint.oldNotesHint}>
                   <CommitTextarea className="textarea" value={p.notes} onCommit={(v) => set({ notes: v })} />
                 </Field>
-                <button
-                  type="button"
-                  className="btn sm"
-                  onClick={() => set({ comments: [p.comments.trim(), p.notes.trim()].filter(Boolean).join('\n'), notes: '' })}
-                >
-                  {m.fieldHint.moveToComments}
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => set({ comments: [p.comments.trim(), p.notes.trim()].filter(Boolean).join('\n'), notes: '' })}
+                  >
+                    {m.fieldHint.moveToComments}
+                  </button>
+                )}
               </div>
             )}
             {p.candidate !== 'excluded' && (p.exclusionReason || p.exclusionCategory) && <ExclusionFields product={p} />}
@@ -569,13 +590,17 @@ function DrawerContent({
         <div className="section">
           <h3>{m.product.purchase}</h3>
           <div className="stack">
-            <div className="seg" role="group" aria-label={m.field.purchaseStatus}>
-              {(['none', 'ordered', 'purchased'] as PurchaseStatus[]).map((s) => (
-                <button key={s} aria-pressed={p.purchase.status === s} onClick={() => void savePurchase((c) => withStatus(c, s, todayIso()))}>
-                  {m.purchase[s]}
-                </button>
-              ))}
-            </div>
+            {!canEdit ? (
+              <p>{m.purchase[p.purchase.status]}</p>
+            ) : (
+              <div className="seg" role="group" aria-label={m.field.purchaseStatus}>
+                {(['none', 'ordered', 'purchased'] as PurchaseStatus[]).map((s) => (
+                  <button key={s} aria-pressed={p.purchase.status === s} onClick={() => void savePurchase((c) => withStatus(c, s, todayIso()))}>
+                    {m.purchase[s]}
+                  </button>
+                ))}
+              </div>
+            )}
             {boughtNow === p.id && inUse(p) && (replaceable.length > 0 || retiredNow.length > 0) && (
               <div className="replace-offer">
                 {replaceable.length > 0 && (
@@ -637,14 +662,17 @@ function DrawerContent({
                 <Field label={m.field.purchaseNote} hint={m.fieldHint.purchaseNote}>
                   <CommitInput className="input" value={p.purchase.note} onCommit={(v) => setPurchase((c) => ({ ...c, note: v }))} />
                 </Field>
-                <label className="check private-sale">
-                  <input
-                    type="checkbox"
-                    checked={!!p.purchase.privateSale}
-                    onChange={(e) => void set({ purchase: withPrivateSale(p.purchase, e.target.checked) })}
-                  />
-                  {m.field.privateSale}
-                </label>
+                {(canEdit || p.purchase.privateSale) && (
+                  <label className="check private-sale">
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={!!p.purchase.privateSale}
+                      onChange={(e) => void set({ purchase: withPrivateSale(p.purchase, e.target.checked) })}
+                    />
+                    {m.field.privateSale}
+                  </label>
+                )}
                 <Field label={m.field.returnUntil} hint={datesHint}>
                   <CommitInput
                     className="input"
@@ -719,10 +747,12 @@ function DrawerContent({
 /** Why a product is out: a kind of reason to filter by, and optional details in own words. */
 function ExclusionFields({ product: p, autoFocus }: { product: Product; autoFocus?: boolean }) {
   const { m } = useI18n()
+  const canEdit = useCanEdit()
   return (
     <div className="grid-2">
       <Field label={m.exclusion.category}>
         <select
+          disabled={!canEdit}
           className="select"
           value={p.exclusionCategory ?? ''}
           autoFocus={autoFocus}

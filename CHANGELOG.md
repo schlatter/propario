@@ -21,6 +21,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   no longer there are ticked.
 - Fixed: after _Replace my comparisons_, what others share with you is no longer there twice, and products keep the day
   they were found instead of counting as new. Before it starts, you see which comparisons others lose access to.
+- Fixed: whoever may only view a comparison sees its values as text. Fields, buttons and menu entries whose change would
+  be refused are gone; verdicts, stars, swiping and duels stay.
 
 ## 0.45.0 — 2027-01-02
 

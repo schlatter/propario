@@ -3,6 +3,7 @@ import { cloneElement, type InputHTMLAttributes, isValidElement, type TextareaHT
 import { mayPass } from '../api'
 import { db } from '../db/db'
 import { useI18n } from '../i18n'
+import { useCanEdit } from './canEdit'
 import { InfoTip } from './InfoTip'
 
 /**
@@ -76,16 +77,26 @@ function useDraft(value: string, onCommit: (v: string) => unknown, className?: s
   return { draft, setDraft, commit, reset, mark }
 }
 
+/** What a field holds, as text: for somebody who may only view (src/ui/canEdit.ts). */
+function FieldValue({ value, type, className = '' }: { value: string; type?: string; className?: string }) {
+  const { m, fmt } = useI18n()
+  const look = className.split(' ').filter((c) => c !== 'input' && c !== 'textarea')
+  return <span className={['field-value', ...look].join(' ')}>{(type === 'date' && value ? fmt.date(value) : value) || m.common.none}</span>
+}
+
+type CommitInputProps = { value: string; onCommit: (v: string) => unknown } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>
+type CommitTextareaProps = { value: string; onCommit: (v: string) => unknown } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>
+
 /**
  * Text input that keeps its own draft and commits on blur or Enter.
  * Escape restores the stored value, and only that: a dialog around it stays open, so nobody loses
  * what they typed without seeing it. Avoids a database write per keystroke.
  */
-export function CommitInput({
-  value,
-  onCommit,
-  ...rest
-}: { value: string; onCommit: (v: string) => unknown } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+export function CommitInput(props: CommitInputProps) {
+  return useCanEdit() ? <DraftInput {...props} /> : <FieldValue value={props.value} type={props.type} className={props.className} />
+}
+
+function DraftInput({ value, onCommit, ...rest }: CommitInputProps) {
   const { draft, setDraft, commit, reset, mark } = useDraft(value, onCommit, rest.className)
   return (
     <input
@@ -113,11 +124,12 @@ export function CommitInput({
   )
 }
 
-export function CommitTextarea({
-  value,
-  onCommit,
-  ...rest
-}: { value: string; onCommit: (v: string) => unknown } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>) {
+/** As CommitInput, for longer texts. */
+export function CommitTextarea(props: CommitTextareaProps) {
+  return useCanEdit() ? <DraftTextarea {...props} /> : <FieldValue value={props.value} className={props.className} />
+}
+
+function DraftTextarea({ value, onCommit, ...rest }: CommitTextareaProps) {
   const { draft, setDraft, commit, reset, mark } = useDraft(value, onCommit, rest.className)
   return (
     <textarea
@@ -140,16 +152,18 @@ export function CommitTextarea({
 /**
  * A labelled control. `hint` says in a few words what belongs in it: behind a quiet ⓘ next to
  * the label (on hover, or while the control has focus), and read out as its description.
+ * Whoever may only view types nothing and gets no hint.
  */
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
   const id = useId()
+  const canEdit = useCanEdit()
   const control = hint && isValidElement<{ 'aria-describedby'?: string }>(children) ? cloneElement(children, { 'aria-describedby': id }) : children
   return (
     <label className={`field${className ? ` ${className}` : ''}`}>
       <span className="field-label-row">
         {label}
         {/* Not part of the control's name (it sits inside the label), but its description. */}
-        {hint && <InfoTip text={hint} id={id} inLabel />}
+        {hint && canEdit && <InfoTip text={hint} id={id} inLabel />}
       </span>
       {control}
     </label>

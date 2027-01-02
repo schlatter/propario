@@ -299,7 +299,7 @@ who looks after the instance invites them under _Settings → People on this ins
 you, you can do both at once: under **Invite someone to join** in _Share comparison_, choose the
 access and create a link. Whoever opens it first creates an account and has the comparison right
 away; the link works once, for 14 days, and can be revoked there until then. A
-comparison shared for viewing shows _View only_.
+comparison shared for viewing shows _View only_: everything is there to read, and your own verdicts, stars and duels work.
 
 **Which link for whom?** Both are in _Share comparison_:
 

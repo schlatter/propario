@@ -6,6 +6,7 @@ import { evaluate, levelOf, needsValue } from '../../domain/requirements'
 import { fieldFromRequirement } from '../../import/normalize'
 import { parseNumber, parsePrice, written } from '../../domain/values'
 import { useI18n } from '../../i18n'
+import { useCanEdit } from '../../ui/canEdit'
 import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
@@ -84,23 +85,25 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <form
-        className="quick-add"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (!label.trim()) return
-          // A category is given in its row, or by dragging the row into a group: the bar stays short.
-          await addRequirement(project.id, { label: label.trim(), priority })
-          setLabel('')
-        }}
-      >
-        <Glyph name="plus" />
-        <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={m.requirements.labelPlaceholder} aria-label={m.field.requirement} />
-        <PrioritySelect className="select" value={priority} onChange={setPriority} label={m.field.priority} />
-        <button className="btn primary sm" type="submit" disabled={!label.trim()}>
-          {m.requirements.add}
-        </button>
-      </form>
+      {canEdit && (
+        <form
+          className="quick-add"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!label.trim()) return
+            // A category is given in its row, or by dragging the row into a group: the bar stays short.
+            await addRequirement(project.id, { label: label.trim(), priority })
+            setLabel('')
+          }}
+        >
+          <Glyph name="plus" />
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={m.requirements.labelPlaceholder} aria-label={m.field.requirement} />
+          <PrioritySelect className="select" value={priority} onChange={setPriority} label={m.field.priority} />
+          <button className="btn primary sm" type="submit" disabled={!label.trim()}>
+            {m.requirements.add}
+          </button>
+        </form>
+      )}
 
       <datalist id="req-categories">
         {categories.map((c) => (
@@ -143,22 +146,26 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
             </tr>
           </thead>
           <tbody ref={drag.body}>
-            <tr className="group">
-              <th colSpan={7} scope="colgroup">
-                <span>{m.budget.title}</span>
-              </th>
-            </tr>
-            <BudgetRow
-              label={m.budget.max}
-              sign="≤"
-              hint={m.budget.maxHint}
-              value={project.budget ?? null}
-              priority={project.budgetPriority ?? 'must'}
-              onValue={(n) => updateProject(project.id, { budget: n })}
-              onPriority={(p) => updateProject(project.id, { budgetPriority: p })}
-            />
+            {(canEdit || project.budget != null || project.budgetMin != null) && (
+              <tr className="group">
+                <th colSpan={7} scope="colgroup">
+                  <span>{m.budget.title}</span>
+                </th>
+              </tr>
+            )}
+            {(canEdit || project.budget != null) && (
+              <BudgetRow
+                label={m.budget.max}
+                sign="≤"
+                hint={m.budget.maxHint}
+                value={project.budget ?? null}
+                priority={project.budgetPriority ?? 'must'}
+                onValue={(n) => updateProject(project.id, { budget: n })}
+                onPriority={(p) => updateProject(project.id, { budgetPriority: p })}
+              />
+            )}
             {/* A minimum is rarely the first thing: it shows once there is a budget (or a minimum). */}
-            {(project.budget != null || project.budgetMin != null) && (
+            {(canEdit ? project.budget != null || project.budgetMin != null : project.budgetMin != null) && (
               <BudgetRow
                 label={m.budget.min}
                 sign="≥"
@@ -180,7 +187,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
           </tbody>
         </table>
       </div>
-      {priceRules.length > 0 && (
+      {canEdit && priceRules.length > 0 && (
         <div className="price-rules">
           <p className="small muted">
             {project.budget != null || project.budgetMin != null ? m.budget.ownPriceRule(priceRules.map((r) => r.label)) : m.budget.ownPriceRuleNoBudget}
@@ -197,7 +204,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
           {m.budget.minAboveMax}
         </p>
       )}
-      {requirements.length === 0 && <p className="muted">{m.requirements.empty}</p>}
+      {requirements.length === 0 && <p className="muted">{canEdit ? m.requirements.empty : m.product.noRequirements}</p>}
       {data.products.length > 0 && data.checkable.length > 0 && <Matrix data={data} onOpen={onOpen} />}
       {/* After the overview: requirements and their overview stay together, what the verdicts say comes last. */}
       <TasteSection data={data} canEdit={canEdit} />
@@ -259,6 +266,7 @@ function BudgetRow({
 }
 
 function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectData; drag: RowDrag }) {
+  const canEdit = useCanEdit()
   const { m, fmt } = useI18n()
   const confirm = useConfirm()
   const set = (patch: Partial<Requirement>) => updateRequirement(req, patch)
@@ -314,9 +322,11 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
   return (
     <tr {...drag.row(req.id)}>
       <td className="grip-cell">
-        <button type="button" className="grip" aria-label={m.reorder.handle(req.label)} title={m.reorder.requirementHint} {...drag.handle(req.id)}>
-          <Glyph name="grip" />
-        </button>
+        {canEdit && (
+          <button type="button" className="grip" aria-label={m.reorder.handle(req.label)} title={m.reorder.requirementHint} {...drag.handle(req.id)}>
+            <Glyph name="grip" />
+          </button>
+        )}
       </td>
       <td>
         <PrioritySelect className="cell-select" value={req.priority} onChange={(p) => set({ priority: p })} label={named(m.field.priority)} />
@@ -329,6 +339,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
           <span className="rule-cell">
             <select
               className="cell-select"
+              disabled={!canEdit}
               value={targetKey}
               onChange={(e) => (e.target.value === NEW_FIELD ? void createField() : setTarget(e.target.value))}
               aria-label={named(m.requirements.ruleTarget)}
@@ -345,6 +356,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
             </select>
             <select
               className="cell-select"
+              disabled={!canEdit}
               value={c.op}
               onChange={(e) => {
                 const op = e.target.value as ConditionOp
@@ -376,22 +388,26 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
             {needsValue(c.op) && (c.target.kind === 'price' ? '€' : prop?.unit) && (
               <span className="muted">{c.target.kind === 'price' ? '€' : prop?.unit}</span>
             )}
-            <button
-              className="icon-btn sm"
-              onClick={() => set({ condition: null })}
-              aria-label={named(m.requirements.removeRule)}
-              title={m.requirements.removeRule}
-            >
-              <Glyph name="close" />
-            </button>
+            {canEdit && (
+              <button
+                className="icon-btn sm"
+                onClick={() => set({ condition: null })}
+                aria-label={named(m.requirements.removeRule)}
+                title={m.requirements.removeRule}
+              >
+                <Glyph name="close" />
+              </button>
+            )}
           </span>
         ) : (
           <span className="rule-cell">
             <span className="muted small">{m.requirements.noRule}</span>
-            <button className="link-btn small" onClick={() => setTarget(ruleProps.find((p) => p.type === 'number')?.id ?? 'price')}>
-              <Glyph name="plus" /> {m.requirements.addRule}
-            </button>
-            {!hasWanted && wanted.value !== undefined && (
+            {canEdit && (
+              <button className="link-btn small" onClick={() => setTarget(ruleProps.find((p) => p.type === 'number')?.id ?? 'price')}>
+                <Glyph name="plus" /> {m.requirements.addRule}
+              </button>
+            )}
+            {canEdit && !hasWanted && wanted.value !== undefined && (
               <button className="link-btn small" onClick={() => createField()}>
                 <Glyph name="plus" /> {m.requirements.newField(wanted.name, wanted.unit)}
               </button>
@@ -421,16 +437,18 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
       </td>
       <td>
         <span className="row-actions">
-          <button
-            className="icon-btn sm"
-            aria-label={named(m.common.delete)}
-            title={m.common.delete}
-            onClick={async () => {
-              if (await confirm({ title: m.requirements.deleteTitle(req.label), confirmLabel: m.common.delete, danger: true })) await deleteRequirement(req)
-            }}
-          >
-            <Glyph name="trash" />
-          </button>
+          {canEdit && (
+            <button
+              className="icon-btn sm"
+              aria-label={named(m.common.delete)}
+              title={m.common.delete}
+              onClick={async () => {
+                if (await confirm({ title: m.requirements.deleteTitle(req.label), confirmLabel: m.common.delete, danger: true })) await deleteRequirement(req)
+              }}
+            >
+              <Glyph name="trash" />
+            </button>
+          )}
         </span>
       </td>
     </tr>
@@ -439,12 +457,13 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
 
 function Matrix({ data, onOpen }: { data: ProjectData; onOpen: (id: string) => void }) {
   const { m } = useI18n()
+  const canEdit = useCanEdit()
   const products = data.products.filter((p) => p.candidate !== 'excluded')
   return (
     <section className="stack" style={{ gap: 8 }}>
       <div className="title-row">
         <h2>{m.requirements.matrix}</h2>
-        <InfoTip text={m.requirements.matrixHint} />
+        <InfoTip text={canEdit ? `${m.requirements.matrixHint} ${m.requirements.matrixSetHint}` : m.requirements.matrixHint} />
       </div>
       <div className="matrix-wrap">
         <table className="matrix">
@@ -475,13 +494,17 @@ function Matrix({ data, onOpen }: { data: ProjectData; onOpen: (id: string) => v
                   const manual = p.checks[r.id]
                   return (
                     <td key={p.id}>
-                      <button
-                        title={m.check.manualHint}
-                        aria-label={`${r.label} / ${productName(p, '')}: ${m.check[res]}`}
-                        onClick={() => void stepCheck(p, r.id)}
-                      >
+                      {canEdit ? (
+                        <button
+                          title={m.check.manualHint}
+                          aria-label={`${r.label} / ${productName(p, '')}: ${m.check[res]}`}
+                          onClick={() => void stepCheck(p, r.id)}
+                        >
+                          <CheckMark result={res} manual={!!manual} />
+                        </button>
+                      ) : (
                         <CheckMark result={res} manual={!!manual} />
-                      </button>
+                      )}
                     </td>
                   )
                 })}
