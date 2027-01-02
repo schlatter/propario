@@ -27,6 +27,7 @@ import { CheckMark, RequirementBars, Stars } from '../../ui/Marks'
 import { Menu } from '../../ui/Menu'
 import { Thumb } from '../../ui/Thumb'
 import { useUsers } from '../../users'
+import { useCanEdit } from '../../ui/canEdit'
 import { EditableCell } from './EditableCell'
 import { QuickAdd } from './QuickAdd'
 import { isCalculated } from '../../domain/formula'
@@ -49,9 +50,9 @@ interface Col {
 }
 
 /** Colour of the selection: open grey, favourite green, excluded red. */
-const PILL: Record<Status, string> = { open: '', checked: 'checked', excluded: 'excl' }
+export const PILL: Record<Status, string> = { open: '', checked: 'checked', excluded: 'excl' }
 /** The selection as a symbol in the table; its name is in the menu, the tooltip and the accessible name. */
-const STATUS_GLYPH: Record<Status, GlyphName> = { open: 'circle', checked: 'check', excluded: 'cross' }
+export const STATUS_GLYPH: Record<Status, GlyphName> = { open: 'circle', checked: 'check', excluded: 'cross' }
 
 /** Quick filters on when the address names none: only products still in the running. */
 const DEFAULT_CHIPS = 'eligible'
@@ -246,37 +247,45 @@ export function ProductTable({
         label: m.field.candidate,
         width: 80,
         sort: (p) => ({ checked: 0, open: 1, excluded: 2 })[statusOf(p)],
-        render: (p) => (
-          <Menu
-            floating
-            label={`${m.field.candidate}: ${m.candidate[statusOf(p)]}`}
-            className="cell candidate-trigger"
-            listClassName="candidate-menu"
-            trigger={
-              <span className={`pill icon ${PILL[statusOf(p)]}`}>
+        render: (p) =>
+          !canEdit ? (
+            <span className="cell static">
+              <span className={`pill icon ${PILL[statusOf(p)]}`} title={m.candidate[statusOf(p)]}>
                 <Glyph name={STATUS_GLYPH[statusOf(p)]} />
               </span>
-            }
-          >
-            {(close) =>
-              STATUSES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={statusOf(p) === c}
-                  onClick={() => {
-                    close()
-                    if (c !== statusOf(p)) void updateProduct(p, statusPatch(p, c))
-                  }}
-                >
-                  <span className={`pill ${PILL[c]}`}>
-                    <Glyph name={STATUS_GLYPH[c]} /> {m.candidate[c]}
-                  </span>
-                </button>
-              ))
-            }
-          </Menu>
-        ),
+              <span className="sr-only">{m.candidate[statusOf(p)]}</span>
+            </span>
+          ) : (
+            <Menu
+              floating
+              label={`${m.field.candidate}: ${m.candidate[statusOf(p)]}`}
+              className="cell candidate-trigger"
+              listClassName="candidate-menu"
+              trigger={
+                <span className={`pill icon ${PILL[statusOf(p)]}`}>
+                  <Glyph name={STATUS_GLYPH[statusOf(p)]} />
+                </span>
+              }
+            >
+              {(close) =>
+                STATUSES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={statusOf(p) === c}
+                    onClick={() => {
+                      close()
+                      if (c !== statusOf(p)) void updateProduct(p, statusPatch(p, c))
+                    }}
+                  >
+                    <span className={`pill ${PILL[c]}`}>
+                      <Glyph name={STATUS_GLYPH[c]} /> {m.candidate[c]}
+                    </span>
+                  </button>
+                ))
+              }
+            </Menu>
+          ),
       },
       {
         id: 'price',
@@ -859,8 +868,8 @@ export function ProductTable({
 
       {products.length === 0 ? (
         <div className="empty stack">
-          <p>{m.project.emptyProducts}</p>
-          <QuickAdd data={data} onOpen={onOpen} inline />
+          <p>{canEdit ? m.project.emptyProducts : m.project.noProducts}</p>
+          {canEdit && <QuickAdd data={data} onOpen={onOpen} inline />}
         </div>
       ) : (
         <div className={picturesOnly ? 'table-wrap pictures-only' : 'table-wrap'} onScroll={(e) => foldOnScroll(e.currentTarget)}>
@@ -974,31 +983,33 @@ export function ProductTable({
                   >
                     <td className="sticky col-sel">
                       <span className="cell-sel">
-                        <button
-                          type="button"
-                          className="grip"
-                          disabled={!canMove}
-                          aria-label={m.reorder.handle(displayName(p, m))}
-                          title={canMove ? m.reorder.hint : m.reorder.sorted}
-                          aria-keyshortcuts="ArrowUp ArrowDown"
-                          onPointerDown={(e) => {
-                            if (!canMove || e.button !== 0) return
-                            e.preventDefault()
-                            e.currentTarget.setPointerCapture(e.pointerId)
-                            setDrag({ id: p.id, target: null, after: false })
-                          }}
-                          onPointerMove={(e) => dragOver(e.clientY)}
-                          onPointerUp={() => {
-                            if (drag?.target) moveTo(drag.id, drag.target, drag.after)
-                            setDrag(null)
-                          }}
-                          onPointerCancel={() => setDrag(null)}
-                          onKeyDown={(e) => {
-                            if (canMove && moveByKey(p, e.key)) e.preventDefault()
-                          }}
-                        >
-                          <Glyph name="grip" />
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="grip"
+                            disabled={!canMove}
+                            aria-label={m.reorder.handle(displayName(p, m))}
+                            title={canMove ? m.reorder.hint : m.reorder.sorted}
+                            aria-keyshortcuts="ArrowUp ArrowDown"
+                            onPointerDown={(e) => {
+                              if (!canMove || e.button !== 0) return
+                              e.preventDefault()
+                              e.currentTarget.setPointerCapture(e.pointerId)
+                              setDrag({ id: p.id, target: null, after: false })
+                            }}
+                            onPointerMove={(e) => dragOver(e.clientY)}
+                            onPointerUp={() => {
+                              if (drag?.target) moveTo(drag.id, drag.target, drag.after)
+                              setDrag(null)
+                            }}
+                            onPointerCancel={() => setDrag(null)}
+                            onKeyDown={(e) => {
+                              if (canMove && moveByKey(p, e.key)) e.preventDefault()
+                            }}
+                          >
+                            <Glyph name="grip" />
+                          </button>
+                        )}
                         <input
                           type="checkbox"
                           aria-label={`${m.project.selectRow}: ${displayName(p, m)}`}
@@ -1350,6 +1361,7 @@ function HeaderCell({
 
 export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Product }) {
   const { m, fmt } = useI18n()
+  const canEdit = useCanEdit()
   const v = product.values[prop.id]
   const typed = v === undefined || isTyped(prop, v)
   const commit = (text: string) => {
@@ -1359,6 +1371,13 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
   }
   if (prop.type === 'boolean' && typed) {
     const next = v === true ? false : v === false ? null : true
+    const mark = (
+      <>
+        {v === true && <CheckMark result="pass" label={m.common.yes} />}
+        {v === false && <CheckMark result="fail" label={m.common.no} />}
+      </>
+    )
+    if (!canEdit) return <span className="cell static bool-cell">{mark}</span>
     return (
       <button
         type="button"
@@ -1366,15 +1385,14 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
         onClick={() => setProductValue(product, prop.id, next)}
         aria-label={`${prop.name}: ${formatValue(prop, v, m, fmt) || '—'}`}
       >
-        {v === true && <CheckMark result="pass" label={m.common.yes} />}
-        {v === false && <CheckMark result="fail" label={m.common.no} />}
+        {mark}
       </button>
     )
   }
   if (prop.type === 'rating' && typed) {
     return (
       <span className="cell" style={{ cursor: 'default' }}>
-        <Stars value={typeof v === 'number' ? v : null} onChange={(n) => setProductValue(product, prop.id, n)} label={prop.name} />
+        <Stars value={typeof v === 'number' ? v : null} onChange={canEdit ? (n) => setProductValue(product, prop.id, n) : undefined} label={prop.name} />
       </span>
     )
   }

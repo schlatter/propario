@@ -16,6 +16,7 @@ import { Glyph } from '../ui/Glyph'
 import { Field } from '../ui/inputs'
 import { Stage } from '../ui/Marks'
 import { Menu } from '../ui/Menu'
+import { rolesOf } from '../sync'
 import { isNew, productName } from '../domain/display'
 import { openReturns } from '../domain/purchase'
 import { COMPARISON_ORDERS, orderComparisons, type ComparisonOrder } from '../domain/comparison-order'
@@ -391,6 +392,8 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
   const navigate = useNavigate()
   const like = useStartLike()
   const archived = project.status === 'archived'
+  const role = useLiveQuery(async () => (await rolesOf())[project.id], [project.id])
+  const canEdit = role !== 'viewer'
   return (
     // Floating: a card clips what leaves it (its picture has round corners), a table scrolls.
     <Menu label={`${m.common.actions}: ${project.name}`} trigger={<Glyph name="more" />} floating>
@@ -399,14 +402,16 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
           <button onClick={() => navigate(`/p/${project.id}`)}>
             <Glyph name="open" /> {m.common.open}
           </button>
-          <button
-            onClick={() => {
-              close()
-              onEdit()
-            }}
-          >
-            <Glyph name="edit" /> {m.common.edit}
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => {
+                close()
+                onEdit()
+              }}
+            >
+              <Glyph name="edit" /> {m.common.edit}
+            </button>
+          )}
           <button
             onClick={async () => {
               close()
@@ -426,26 +431,30 @@ function ProjectMenu({ project, onEdit }: { project: Project; onEdit: () => void
           >
             <Glyph name="plus" /> {m.common.startLike}
           </button>
-          <button
-            onClick={async () => {
-              close()
-              await updateProject(project.id, { status: archived ? (project.decisionProductId ? 'decided' : 'comparing') : 'archived' })
-            }}
-          >
-            <Glyph name={archived ? 'unarchive' : 'archive'} /> {archived ? m.common.unarchive : m.common.archive}
-          </button>
+          {canEdit && (
+            <button
+              onClick={async () => {
+                close()
+                await updateProject(project.id, { status: archived ? (project.decisionProductId ? 'decided' : 'comparing') : 'archived' })
+              }}
+            >
+              <Glyph name={archived ? 'unarchive' : 'archive'} /> {archived ? m.common.unarchive : m.common.archive}
+            </button>
+          )}
           <ExportChoice close={close} run={(f) => exportComparison(project.id, f, m)} />
-          <hr />
-          <button
-            className="danger"
-            onClick={async () => {
-              close()
-              const ok = await confirm({ title: m.home.deleteTitle(project.name), text: m.home.deleteText, confirmLabel: m.common.delete, danger: true })
-              if (ok) await deleteProject(project.id)
-            }}
-          >
-            <Glyph name="trash" /> {m.common.delete}
-          </button>
+          {role === 'owner' && <hr />}
+          {role === 'owner' && (
+            <button
+              className="danger"
+              onClick={async () => {
+                close()
+                const ok = await confirm({ title: m.home.deleteTitle(project.name), text: m.home.deleteText, confirmLabel: m.common.delete, danger: true })
+                if (ok) await deleteProject(project.id)
+              }}
+            >
+              <Glyph name="trash" /> {m.common.delete}
+            </button>
+          )}
         </>
       )}
     </Menu>
