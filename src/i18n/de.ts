@@ -1065,8 +1065,8 @@ export const de: Messages = {
     best: 'bester Wert',
     worst: 'schlechtester Wert',
     toBest: (signed) => `${signed} zum besten`,
-    toFirst: (signed, name) => `${signed} zu ${name}`,
-    sameAsFirst: (name) => `gleich wie ${name}`,
+    toFirst: (signed) => `${signed} zum ersten`,
+    sameAsFirst: 'gleich wie das erste',
   },
   pictureView: {
     use: 'Verwenden als',
