@@ -19,6 +19,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   order, the return and warranty dates are suggested once it has arrived.
 - New: bring back one comparison from a backup. _Add comparisons_ lists what is in the file, and only those that are
   no longer there are ticked.
+- Fixed: after _Replace my comparisons_, what others share with you is no longer there twice, and products keep the day
+  they were found instead of counting as new. Before it starts, you see which comparisons others lose access to.
 
 ## 0.45.0 — 2027-01-02
 

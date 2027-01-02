@@ -1238,7 +1238,9 @@ export const en = {
     replace: 'Replace my comparisons',
     replaceHint: 'Adds everything in the file, then deletes the comparisons you owned before. Comparisons shared with you stay.',
     replaceConfirmTitle: 'Replace your comparisons?',
-    replaceConfirmText: (n: number) => `The ${n} comparisons you own are deleted, also for everyone you shared them with, and replaced by the backup.`,
+    replaceConfirmText: (n: number) =>
+      `${n === 1 ? 'The comparison you own is deleted' : `The ${n} comparisons you own are deleted`} and replaced by those in the file. What comes back is private.`,
+    replaceEndsSharing: 'Others lose access to:',
     restored: (n: number) => (n === 1 ? '1 comparison restored.' : `${n} comparisons restored.`),
     failed: 'Nothing was restored. Your comparisons are unchanged.',
     failedLeftover: 'Restoring failed. Your comparisons are unchanged; if an incomplete copy shows up, delete it.',

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../src/api'
 import { db } from '../src/db/db'
-import { exportAll, exportProject, parseBackup, restoreMerge, restoreReplace, RestoreError } from '../src/db/backup'
+import { exportAll, exportProject, parseBackup, restoreMerge, restoreReplace, RestoreError, whatIsReplaced } from '../src/db/backup'
 import {
   addProduct,
   addProperty,
@@ -23,7 +23,8 @@ import {
 import { BUDGET_MIN_RULE, BUDGET_RULE, summarize, withBudget } from '../src/domain/requirements'
 import { inlineImages, rehostImages, unreadPictures } from '../src/images'
 import { newGuestId, newId } from '../src/shared/ids'
-import { useTransport, type SyncResult } from '../src/sync'
+import { rolesOf, useTransport, type SyncResult } from '../src/sync'
+import type { BackupFile } from '../src/db/types'
 import { applyChanges, setMember, sync } from '../server/store.ts'
 import { testServer } from './helpers/server'
 
@@ -56,6 +57,10 @@ beforeEach(async () => {
   await ada.use()
 })
 
+/** As the page does it: what is there now is replaced. */
+const replace = async (file: BackupFile) => restoreReplace(file, await own())
+const own = async () => Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))
+
 const withoutIds = (b: Awaited<ReturnType<typeof exportAll>>) => ({
   projects: b.projects.map(({ name, category, status }) => ({ name, category, status })),
   products: b.products.map(({ brand, model, price, ratings }) => ({ brand, model, price, ratings })),
@@ -72,7 +77,7 @@ describe('backup', () => {
     await deleteProject(before.projects[0].id)
     expect(await db.projects.count()).toBe(0)
 
-    await restoreReplace((parsed as { ok: true; file: typeof before }).file)
+    await replace((parsed as { ok: true; file: typeof before }).file)
     const after = await exportAll()
     expect(withoutIds(after)).toEqual(withoutIds(before))
     const b = (await loadBundle(after.projects[0].id))!
@@ -261,7 +266,7 @@ describe('backup', () => {
     const file = parseBackup(JSON.stringify(await exportProject(project.id)))
     if (!file.ok) throw new Error('parse failed')
     await deleteProject(project.id)
-    await restoreReplace(file.file)
+    await replace(file.file)
     p = (await db.products.toArray())[0]
     expect(p.offers.map((o) => o.shop)).toEqual(['Shop A', 'Shop B'])
     expect(p.reviews[0]).toMatchObject({ source: 'Amazon', value: 4.4, count: 812 })
@@ -281,7 +286,7 @@ describe('backup', () => {
     const file = parseBackup(JSON.stringify(await exportProject(project.id)))
     if (!file.ok) throw new Error('parse failed')
     await deleteProject(project.id)
-    await restoreReplace(file.file)
+    await replace(file.file)
     const p = (await db.products.toArray())[0]
     expect(p.model).toBe('Arvika')
     expect(p.views).toEqual({})
@@ -317,7 +322,7 @@ describe('backup', () => {
     const parsed = parseBackup(JSON.stringify(file))
     if (!parsed.ok) throw new Error('parse failed')
     await deleteProject(project.id)
-    await restoreReplace(parsed.file)
+    await replace(parsed.file)
     const p = (await db.products.toArray())[0]
     expect(p).toMatchObject({ offers: [], reviews: [], model: 'Arvika' })
   })
@@ -485,7 +490,7 @@ describe('a restore loses nothing', () => {
     const file = await two()
     const newer = await createProject({ name: 'Newer than the file' })
     file.products[1].comments = 'a'.repeat(60_000)
-    await expect(restoreReplace(file)).rejects.toMatchObject({ name: 'Error', leftover: false })
+    await expect(replace(file)).rejects.toMatchObject({ name: 'Error', leftover: false })
     expect(await onServer()).toEqual({ names: ['Lampe', newer.name, 'Sideboard'], products: 2 })
   })
 
@@ -493,7 +498,7 @@ describe('a restore loses nothing', () => {
     const file = await two()
     for (let step = 1; step <= 4; step++) {
       const connection = breaksAt(step)
-      const failed = await restoreReplace(file).catch((e: unknown) => e)
+      const failed = await replace(file).catch((e: unknown) => e)
       expect(failed, `step ${step}`).toBeInstanceOf(RestoreError)
       expect((failed as RestoreError).leftover, `step ${step}`).toBe(true)
       connection.back()
@@ -505,10 +510,10 @@ describe('a restore loses nothing', () => {
 
   it('deletes the old ones once all is there, and says when that failed', async () => {
     const file = await two()
-    expect(await restoreReplace(file)).toMatchObject({ lostPictures: 0, oldKept: false })
+    expect(await replace(file)).toMatchObject({ lostPictures: 0, oldKept: false })
     expect(await onServer()).toEqual({ names: ['Lampe', 'Sideboard'], products: 2 })
     breaksAt(5) // two comparisons with their contents, then the first delete
-    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    expect(await replace(file)).toMatchObject({ oldKept: true })
     expect((await onServer()).names).toEqual(['Lampe', 'Lampe', 'Sideboard', 'Sideboard'])
   })
 
@@ -518,7 +523,7 @@ describe('a restore loses nothing', () => {
     await updateProject(first.id, { notes: 'newer than the file' })
     // Deleted elsewhere meanwhile, unknown to this browser: the server refuses the whole step.
     applyChanges(server.db, ada.id, [{ op: 'delete', kind: 'projects', id: second.id, projectId: second.id }])
-    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    expect(await replace(file)).toMatchObject({ oldKept: true })
     await ada.refresh()
     expect((await db.projects.get(first.id))!.notes).toBe('newer than the file')
   })
@@ -527,7 +532,7 @@ describe('a restore loses nothing', () => {
     const file = await two()
     const ids = (await db.projects.toArray()).map((p) => p.id)
     file.products[0] = { ...file.products[0], projectId: newId() }
-    expect(await restoreReplace(file)).toMatchObject({ oldKept: true })
+    expect(await replace(file)).toMatchObject({ oldKept: true })
     expect((await db.projects.bulkGet(ids)).every(Boolean)).toBe(true)
   })
 
@@ -556,14 +561,78 @@ describe('a restore loses nothing', () => {
     await updateProduct(product, { image })
     const file = { ...(await exportAll()), products: await db.products.toArray() }
     state.full = true
-    expect(await restoreReplace(file)).toMatchObject({ lostPictures: 1, oldKept: true })
+    expect(await replace(file)).toMatchObject({ lostPictures: 1, oldKept: true })
     expect((await onServer()).products).toBe(2)
     expect((await db.products.get(product.id))!.image).toBe(image)
   })
 
+  it('takes no copy of what somebody else shares and is still there', async () => {
+    const grace = server.person('Grace')
+    await grace.use()
+    const theirs = await createProject({ name: 'Grace’s sofa' })
+    setMember(server.db, grace.id, theirs.id, ada.id, 'editor')
+    await ada.use()
+    await ada.refresh()
+    const file = await two()
+    expect(file.projects).toHaveLength(3)
+    const first = await replace(file)
+    expect(first.oldKept).toBe(false)
+    expect(first.added.map((p) => p.name).sort()).toEqual(['Lampe', 'Sideboard'])
+    expect((await onServer()).names).toEqual(['Grace’s sofa', 'Lampe', 'Sideboard'])
+
+    // No longer shared: the copy in the file is all that is left of it.
+    setMember(server.db, grace.id, theirs.id, ada.id, null)
+    await ada.refresh()
+    expect(await replace(file)).toMatchObject({ oldKept: false })
+    expect((await onServer()).names).toEqual(['Grace’s sofa', 'Lampe', 'Sideboard'])
+  })
+
+  it('keeps the day a product was found, replaced or added; a duplicate is new', async () => {
+    const file = await two()
+    const day = '2026-03-01T10:00:00.000Z'
+    for (const p of file.products) p.createdAt = day
+    await replace(file)
+    await restoreMerge(file)
+    expect(new Set((await db.products.toArray()).map((p) => p.createdAt))).toEqual(new Set([day]))
+    const id = (await duplicateProject((await db.projects.toArray())[0].id, 'Copy'))!
+    expect((await loadBundle(id))!.products[0].createdAt).not.toBe(day)
+  })
+
+  it('names what others have access to, guests included, and not what is somebody else’s', async () => {
+    await two()
+    const [first, second, third] = [...(await db.projects.toArray()), await createProject({ name: 'Mine alone' })]
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url)
+      if (url.endsWith('/members')) return Response.json(url.includes(first.id) ? [{ role: 'owner' }, { role: 'viewer' }] : [{ role: 'owner' }])
+      return Response.json(url.includes(second.id) ? [{ name: 'Joan' }] : [])
+    })
+    expect((await whatIsReplaced()).shared.sort()).toEqual([first.name, second.name].sort())
+    expect(asked.filter((u) => u.includes(third.id))).toHaveLength(2)
+    for (const answer of [() => Response.json({ error: 'x' }, { status: 503 }), () => new Response('<title>Sign in</title>')]) {
+      vi.stubGlobal('fetch', async () => answer())
+      await expect(whatIsReplaced()).rejects.toThrow()
+    }
+  })
+
+  it('asks the server what is there right before, and deletes nothing that came later', async () => {
+    const file = await two()
+    vi.stubGlobal('fetch', async () => Response.json([]))
+    // Made on another device: this browser has not heard of it.
+    const record = (name: string) => ({ ...file.projects[0], id: newId(), name, decisionProductId: null })
+    const create = (name: string) => applyChanges(server.db, ada.id, [{ op: 'create', kind: 'projects', record: record(name) }])
+    create('From the phone')
+    const { ids } = await whatIsReplaced()
+    expect(ids).toHaveLength(3)
+    create('While the question is open')
+    await ada.refresh()
+    expect(await restoreReplace(file, ids)).toMatchObject({ oldKept: false })
+    expect((await onServer()).names).toEqual(['Lampe', 'Sideboard', 'While the question is open'])
+  })
+
   it('an empty file replaces nothing', async () => {
     const file = { ...(await two()), projects: [], products: [], properties: [], requirements: [] }
-    expect(await restoreReplace(file)).toMatchObject({ added: [], oldKept: true })
+    expect(await replace(file)).toMatchObject({ added: [], oldKept: true })
     expect((await onServer()).names).toEqual(['Lampe', 'Sideboard'])
   })
 

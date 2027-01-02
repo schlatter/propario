@@ -1243,7 +1243,8 @@ export const de: Messages = {
     replaceHint: 'Fügt alles aus der Datei hinzu und löscht dann deine bisherigen eigenen Vergleiche. Mit dir geteilte Vergleiche bleiben.',
     replaceConfirmTitle: 'Deine Vergleiche ersetzen?',
     replaceConfirmText: (n: number) =>
-      `Die ${n} Vergleiche, die dir gehören, werden gelöscht – auch für alle, mit denen du sie geteilt hast – und durch die Sicherung ersetzt.`,
+      `${n === 1 ? 'Dein Vergleich wird gelöscht' : `Deine ${n} Vergleiche werden gelöscht`} und durch die aus der Datei ersetzt. Was zurückkommt, ist privat.`,
+    replaceEndsSharing: 'Andere verlieren den Zugang zu:',
     restored: (n: number) => (n === 1 ? '1 Vergleich wiederhergestellt.' : `${n} Vergleiche wiederhergestellt.`),
     failed: 'Es wurde nichts wiederhergestellt. Deine Vergleiche sind unverändert.',
     failedLeftover: 'Fehlgeschlagen. Deine Vergleiche sind unverändert; eine unvollständige Kopie kannst du löschen.',
