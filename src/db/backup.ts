@@ -64,6 +64,9 @@ export function parseBackup(text: string): ParseResult {
     return { ok: false, error: 'invalid' }
   if (typeof f.schemaVersion !== 'number' || f.schemaVersion > SCHEMA_VERSION) return { ok: false, error: 'newer' }
   for (const p of [...f.projects, ...f.products]) if (!p || typeof p.id !== 'string') return { ok: false, error: 'invalid' }
+  // The list to choose from shows the names and goes by the ids.
+  if (f.projects.some((p) => p.name !== undefined && typeof p.name !== 'string')) return { ok: false, error: 'invalid' }
+  if (new Set(f.projects.map((p) => p.id)).size < f.projects.length) return { ok: false, error: 'invalid' }
   return {
     ok: true,
     file: {
@@ -149,9 +152,9 @@ export async function restoreReplace(file: BackupFile): Promise<Restored & { old
   return { ...restored, oldKept: !gone && old.length > 0 }
 }
 
-/** Adds the backup's comparisons as new copies next to existing data, pictures included; returns what it added. */
-export function restoreMerge(file: BackupFile): Promise<Restored> {
-  return addAll(file, (name) => uniqueProjectName(name))
+/** Adds the backup's comparisons, or only the chosen ones, as new copies next to existing data, pictures included. */
+export function restoreMerge(file: BackupFile, only?: ReadonlySet<string>): Promise<Restored> {
+  return addAll(only ? { ...file, projects: file.projects.filter((p) => only.has(p.id)) } : file, (name) => uniqueProjectName(name))
 }
 
 export async function markBackupDone() {

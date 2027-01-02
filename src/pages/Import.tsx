@@ -6,7 +6,7 @@ import { db } from '../db/db'
 import { ImageError, loadImages, missingImages, type ImageErrorCode } from '../images'
 import { insertBundle, uniqueProjectName } from '../db/repo'
 import { parseBackup, RestoreError, restoreMerge } from '../db/backup'
-import { PROPERTY_TYPES, type PropertyType } from '../db/types'
+import { PROPERTY_TYPES, type BackupFile, type PropertyType } from '../db/types'
 import { opText } from '../domain/requirements'
 import {
   analyzeGrids,
@@ -30,6 +30,7 @@ import { Glyph } from '../ui/Glyph'
 import { Field } from '../ui/inputs'
 import { useToast } from '../ui/Dialog'
 import { PageHeading } from '../ui/PageHeading'
+import { RestoreChoice } from '../ui/RestoreChoice'
 
 type Step = 'choose' | 'review' | 'done'
 interface Result {
@@ -40,11 +41,13 @@ interface Result {
 }
 
 export function ImportPage() {
-  const { m } = useI18n()
+  const { m, fmt } = useI18n()
   const settings = useSettings()
   const toast = useToast()
   const [step, setStep] = useState<Step>('choose')
   const [draft, setDraft] = useState<WorkbookDraft | null>(null)
+  /** A backup with several comparisons: which ones to add is asked first. */
+  const [backup, setBackup] = useState<BackupFile | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [current, setCurrent] = useState<string>('')
@@ -55,19 +58,17 @@ export function ImportPage() {
 
   const load = async (file: File) => {
     setError('')
+    setBackup(null)
     setBusy(true)
     try {
       // A comparison exported from Propario (.json) comes back whole: products, requirements, pictures.
-      const backup = /\.json$/i.test(file.name) ? parseBackup(await file.text()) : null
-      if (backup?.ok) {
-        const { added: out, lostPictures } = await restoreMerge(backup.file)
-        if (lostPictures) toast(m.backup.lostPictures(lostPictures))
-        setResults(out)
-        setStep('done')
-        setBusy(false)
-        await loadImportedImages(out.map((r) => r.id))
+      const parsed = /\.json$/i.test(file.name) ? parseBackup(await file.text()) : null
+      if (parsed?.ok) {
+        if (parsed.file.projects.length > 1) setBackup(parsed.file)
+        else await addBackup(parsed.file)
         return
       }
+      if (parsed?.error === 'newer') return setError(m.backup.newerVersion)
       const d = analyzeGrids(await readTableFile(file), file.name, { people: settings.people })
       if (!d.sheets.length) throw new Error('no table')
       setDraft(d)
@@ -75,7 +76,29 @@ export function ImportPage() {
       setStep('review')
     } catch (e) {
       console.error(e)
-      setError(e instanceof RestoreError ? (e.leftover ? m.backup.failedLeftover : m.backup.failed) : m.importer.readError)
+      setError(m.importer.readError)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const addBackup = async (file: BackupFile, only?: ReadonlySet<string>) => {
+    setError('')
+    setBusy(true)
+    try {
+      const { added: out, lostPictures } = await restoreMerge(file, only)
+      if (lostPictures) toast(m.backup.lostPictures(lostPictures))
+      setBackup(null)
+      setResults(out)
+      setStep('done')
+      setBusy(false)
+      void loadImportedImages(out.map((r) => r.id))
+    } catch (e) {
+      if (!(e instanceof RestoreError)) throw e
+      console.error(e)
+      const text = e.leftover ? m.backup.failedLeftover : m.backup.failed
+      toast(text) // for who went on to another page meanwhile
+      setError(text)
     } finally {
       setBusy(false)
     }
@@ -94,12 +117,13 @@ export function ImportPage() {
       setResults(out)
       setStep('done')
       setBusy(false)
-      await loadImportedImages(out.map((r) => r.id))
+      void loadImportedImages(out.map((r) => r.id))
     } finally {
       setBusy(false)
     }
   }
 
+  /** Goes on by itself: another import may start meanwhile, and is not unlocked when this ends. */
   const loadImportedImages = async (projectIds: string[]) => {
     const products = (await Promise.all(projectIds.map((id) => db.products.where('projectId').equals(id).toArray()))).flat()
     const missing = missingImages(products)
@@ -145,7 +169,7 @@ export function ImportPage() {
               e.preventDefault()
               setOver(false)
               const f = e.dataTransfer.files[0]
-              if (f) void load(f)
+              if (f && !busy) void load(f)
             }}
           >
             <label className="btn primary">
@@ -153,6 +177,7 @@ export function ImportPage() {
               <input
                 type="file"
                 accept={TABLE_FILES}
+                disabled={busy}
                 className="sr-only"
                 onChange={(e) => {
                   const f = e.target.files?.[0]
@@ -168,6 +193,14 @@ export function ImportPage() {
               </p>
             )}
           </div>
+          {backup && (
+            <div className="panel stack" style={{ maxWidth: 560 }}>
+              <p>
+                <b>{m.backup.fileSummary(backup.projects.length, backup.products.length, backup.exportedAt ? fmt.dateTime(backup.exportedAt) : '?')}</b>
+              </p>
+              <RestoreChoice file={backup} busy={busy} onAdd={(chosen) => void addBackup(backup, chosen)} />
+            </div>
+          )}
           <p className="muted small">{m.importer.untested}</p>
         </div>
       )}

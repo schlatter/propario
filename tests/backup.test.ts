@@ -97,6 +97,16 @@ describe('backup', () => {
     expect(b.products[0].checks).toEqual({ [b.requirements[0].id]: 'pass' })
   })
 
+  it('brings back only the chosen comparison, and leaves the others alone', async () => {
+    const { project } = await seed()
+    await createProject({ name: 'Sofa' })
+    const file = await exportAll()
+    await deleteProject(project.id)
+    expect((await restoreMerge(file, new Set([project.id]))).added).toMatchObject([{ name: 'Küchenschrank', products: 1, requirements: 1 }])
+    await ada.refresh()
+    expect((await db.projects.toArray()).map((p) => p.name).sort()).toEqual(['Küchenschrank', 'Sofa'])
+  })
+
   it('exports a selection: only those products, no decision or reference pointing elsewhere, and it imports', async () => {
     const { project, product } = await seed()
     const other = await addProduct(project.id, { brand: 'Fjell', model: 'Kanto', price: 549 })
@@ -316,6 +326,13 @@ describe('backup', () => {
     expect(parseBackup('{"foo":1}')).toEqual({ ok: false, error: 'invalid' })
     expect(parseBackup('not json')).toEqual({ ok: false, error: 'invalid' })
     expect(parseBackup(JSON.stringify({ app: 'propario', schemaVersion: 99, projects: [], products: [] }))).toEqual({ ok: false, error: 'newer' })
+  })
+
+  it('refuses a file whose comparisons cannot be listed to choose from', () => {
+    const file = (...projects: object[]) => parseBackup(JSON.stringify({ app: 'propario', schemaVersion: 1, projects, products: [] }))
+    expect(file({ id: 'a' }, { id: 'b', name: 'Sofa' })).toMatchObject({ ok: true })
+    expect(file({ id: 'a', name: { x: 1 } })).toEqual({ ok: false, error: 'invalid' })
+    expect(file({ id: 'a' }, { id: 'a' })).toEqual({ ok: false, error: 'invalid' })
   })
 
   it('accepts backups made before the rename to Propario', () => {
