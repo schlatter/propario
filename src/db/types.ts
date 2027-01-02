@@ -334,4 +334,6 @@ export interface BackupFile {
   products: Product[]
   requirements: Requirement[]
   settings?: Settings
+  /** Set when reading a file without its list of fields or requirements: what is there can be added, but replaces nothing. */
+  incomplete?: boolean
 }
