@@ -2505,6 +2505,27 @@ test('shared for viewing, Grace sees the comparison and its picture and swipes f
   await expect(g.getByRole('button', { name: 'Share comparison' })).toHaveCount(0)
   // A viewer has no button that adds, and hides excluded products only for herself.
   await expect(g.getByRole('button', { name: 'Add product' })).toHaveCount(0)
+  // Nothing on the page, its tabs, its menu or the details offers a change; her own verdict and star do.
+  const changes = g.locator(
+    'main.project-page :is(input, textarea):read-write:not([type=search]), .topbar :is(input, textarea), main.project-page :is(.select, .cell-select):enabled, main.project-page .grip, .candidate-trigger, .matrix td button, .req-check button',
+  )
+  for (const tab of ['Requirements', 'Fields', 'Notes', 'Products']) {
+    await g.getByRole('tab', { name: tab }).click()
+    await expect(g.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
+    await expect(changes, tab).toHaveCount(0)
+  }
+  await g.locator('.topbar-actions').getByRole('button', { name: 'More', exact: true }).click()
+  await expect(g.locator('.menu-list').getByRole('button', { name: 'Duplicate' })).toBeVisible()
+  await expect(g.locator('.menu-list').getByRole('button', { name: /^(Name & category|Archive|Delete)$/ })).toHaveCount(0)
+  await g.keyboard.press('Escape')
+  await g.locator('table.grid tbody .name-model').first().click()
+  await expect(g.locator('dialog.drawer .drawer-body')).toBeVisible()
+  await expect(changes, 'details').toHaveCount(0)
+  await expect(g.locator('dialog.drawer').getByRole('button', { name: /^(More|Offer|Final decision|Bought|Ordered)$/ })).toHaveCount(0)
+  await expect(g.locator('dialog.drawer .verdict-trigger')).toBeEnabled()
+  await expect(g.locator('dialog.drawer').getByRole('button', { name: 'Favourite' })).toBeEnabled()
+  await accessible(g, 'details for viewing only')
+  await g.locator('dialog.drawer').getByRole('button', { name: 'Close', exact: true }).click()
   // Nor one that changes its pictures, in the details or the large view.
   await thumb.click()
   await expect(g.locator('dialog.drawer .pimg-slide img').first()).toBeVisible()

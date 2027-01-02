@@ -1,22 +1,30 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { db } from '../db/db'
-import { downloadJson, exportAll, fileStamp, markBackupDone, parseBackup, restoreMerge, restoreReplace, RestoreError, type Restored } from '../db/backup'
+import {
+  downloadJson,
+  exportAll,
+  fileStamp,
+  markBackupDone,
+  parseBackup,
+  restoreMerge,
+  restoreReplace,
+  RestoreError,
+  whatIsReplaced,
+  type Restored,
+} from '../db/backup'
 import { unreadPictures } from '../images'
-import { rolesOf } from '../sync'
 import type { BackupFile } from '../db/types'
 import { useSettings } from '../hooks'
 import { useI18n } from '../i18n'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { PageHeading } from '../ui/PageHeading'
+import { RestoreChoice } from '../ui/RestoreChoice'
 
 export function BackupPage() {
   const { m, fmt } = useI18n()
   const settings = useSettings()
   const confirm = useConfirm()
   const toast = useToast()
-  const ownedCount = useLiveQuery(async () => Object.values(await rolesOf(db)).filter((r) => r === 'owner').length, [], 0)
   const [file, setFile] = useState<BackupFile | null>(null)
   const [error, setError] = useState('')
   const [exportError, setExportError] = useState('')
@@ -105,6 +113,7 @@ export function BackupPage() {
             <input
               type="file"
               accept="application/json,.json"
+              disabled={busy}
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0]
@@ -124,12 +133,9 @@ export function BackupPage() {
             <p>
               <b>{m.backup.fileSummary(file.projects.length, file.products.length, file.exportedAt ? fmt.dateTime(file.exportedAt) : '?')}</b>
             </p>
-            <div className="grid-2">
+            <div className="grid-2" style={{ alignItems: 'start' }}>
               <div className="panel stack" style={{ padding: 16 }}>
-                <button className="btn primary" disabled={busy} onClick={() => restore(() => restoreMerge(file), m.backup.restored)}>
-                  {m.backup.merge}
-                </button>
-                <span className="muted small">{m.backup.mergeHint}</span>
+                <RestoreChoice file={file} busy={busy} onAdd={(chosen) => restore(() => restoreMerge(file, chosen), m.backup.restored)} />
               </div>
               {file.kind === 'full' && (
                 <div className="panel stack" style={{ padding: 16, marginTop: 0 }}>
@@ -137,14 +143,24 @@ export function BackupPage() {
                     className="btn danger"
                     disabled={busy}
                     onClick={async () => {
+                      setError('')
+                      let old = { ids: [] as string[], shared: [] as string[] }
+                      try {
+                        await run(async () => void (old = await whatIsReplaced()))
+                      } catch (e) {
+                        // Without an answer nobody is told who loses access, so nothing is replaced.
+                        console.error(e)
+                        return setError(m.backup.failed)
+                      }
                       const ok = await confirm({
                         title: m.backup.replaceConfirmTitle,
-                        text: m.backup.replaceConfirmText(ownedCount),
+                        text: [m.backup.replaceConfirmText(old.ids.length), old.shared.length > 0 && m.backup.replaceEndsSharing].filter(Boolean).join(' '),
+                        items: old.shared,
                         confirmLabel: m.backup.replace,
                         danger: true,
                       })
                       if (!ok) return
-                      await restore(() => restoreReplace(file), m.backup.restored)
+                      await restore(() => restoreReplace(file, old.ids), m.backup.restored)
                     }}
                   >
                     {m.backup.replace}

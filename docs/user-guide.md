@@ -121,8 +121,8 @@ seen – older than a week is marked), dimensions and every field, and the secti
 - **Tests & reviews:** ratings from tests and reviews, converted to one scale; product and shop
   ratings are kept apart. Links to price comparisons use the GTIN when there is one.
 - **Decision & purchase:** _Final decision_, the purchase date, the day it arrived, and the
-  return and warranty dates suggested from the day it arrived (until then from the purchase
-  date; for a _Private sale_ neither is suggested); _No longer in use since_ once it is replaced, broken or sold.
+  return and warranty dates suggested from the day it arrived (from the purchase date if you enter
+  none; for something only ordered or a _Private sale_ neither is suggested); _No longer in use since_ once it is replaced, broken or sold.
 
 Step through the products with the arrows at the top of the details.
 
@@ -263,8 +263,8 @@ last three and links to all of them, and each one's row is marked _Bought_ with 
 table: the day, the price, the shop, and until when it can go back or is under warranty. An open
 return deadline is pointed out with an amber dot; the day it arrived shows when you point at the
 date. **⋯ → Export** saves the table as you see it (.xlsx, .ods, .csv). **Ask AI** at the bottom
-right hands your AI the table with your question, such as which warranties end soon. Ordered things count their return deadline from the day they
-arrived: enter _Arrived on_, which switches them to _Bought_, or choose _Bought_, which fills in
+right hands your AI the table with your question, such as which warranties end soon. Ordered things have no return deadline until they
+arrive, and count it from that day: enter _Arrived on_, which switches them to _Bought_, or choose _Bought_, which fills in
 today.
 
 When something is replaced, broken or sold, set **No longer in use since** in its details and
@@ -299,7 +299,7 @@ who looks after the instance invites them under _Settings → People on this ins
 you, you can do both at once: under **Invite someone to join** in _Share comparison_, choose the
 access and create a link. Whoever opens it first creates an account and has the comparison right
 away; the link works once, for 14 days, and can be revoked there until then. A
-comparison shared for viewing shows _View only_.
+comparison shared for viewing shows _View only_: everything is there to read, and your own verdicts, stars and duels work.
 
 **Which link for whom?** Both are in _Share comparison_:
 
@@ -400,8 +400,11 @@ Your comparisons are stored on the server. Under **Backup**:
 - **Download backup** saves everything you can see – comparisons, products, fields,
   requirements, ratings, decisions and pictures – in one JSON file.
 - **Restore** loads such a file or a single exported comparison: **Add comparisons** keeps
-  what you have and adds copies; **Replace my comparisons** adds the
-  backup and then deletes the comparisons you owned before. If adding fails, they stay.
+  what you have and adds copies. With several in the file you choose which; those that are no longer
+  there are ticked, so one deleted by mistake comes back alone; the others wait under _Already there_. **Replace my comparisons** adds the
+  backup and then deletes the comparisons you owned before. If adding fails, they stay. What comes back is
+  private, so share it again; before it starts you see what others lose access to. Comparisons others share
+  with you stay as they are. Either way, a product keeps the day it was found.
 
 ## Settings
 

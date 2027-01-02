@@ -15,6 +15,14 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   saved as 1.95 cm and _850 g_ as 850 kg. What cannot be converted, such as 3 kg for a height or 24 inches in a field
   in cm, stays text, and no requirement, filter or calculation takes it for a number of the field. That holds for
   such texts already there, too: give the field its unit, and _60 cm_ counts again.
+- Fixed: no return deadline is pointed out any more for something that is still on its way or no longer in use. For an
+  order, the return and warranty dates are suggested once it has arrived.
+- New: bring back one comparison from a backup. _Add comparisons_ lists what is in the file, and only those that are
+  no longer there are ticked.
+- Fixed: after _Replace my comparisons_, what others share with you is no longer there twice, and products keep the day
+  they were found instead of counting as new. Before it starts, you see which comparisons others lose access to.
+- Fixed: whoever may only view a comparison sees its values as text. Fields, buttons and menu entries whose change would
+  be refused are gone; verdicts, stars, swiping and duels stay.
 
 ## 0.45.0 — 2027-01-02
 

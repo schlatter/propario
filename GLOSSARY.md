@@ -20,7 +20,7 @@ words for the same things, in their language file (`src/i18n/de.ts`).
 | Duel                      | `rankings` (`duel.ts`)      | Two products side by side in a knockout tournament, one per person.                                                                             |
 | Find and ask              | `FindAndAsk`                | The panel bottom right: search shops for more products, or ask an AI.                                                                           |
 | Bought, Ordered           | `purchase.status`           | `purchased`, `ordered`; the page _Bought_ lists both across comparisons.                                                                        |
-| Arrived on                | `purchase.receivedOn`       | Return and warranty deadlines count from it, else from `purchase.date`.                                                                         |
+| Arrived on                | `purchase.receivedOn`       | Return and warranty deadlines count from it, else from `purchase.date`; none while only ordered.                                                |
 | Retired                   | `purchase.retiredOn`        | No longer in use; stays in its comparison as a reference.                                                                                       |
 | Yours                     | `ownedFrom`                 | A copy of something bought elsewhere, added as a reference; not bought here.                                                                    |
 | Your AI                   | `ai` (`server/ai.ts`)       | A person's own Claude or ChatGPT, connected with an API key.                                                                                    |

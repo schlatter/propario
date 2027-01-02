@@ -5,6 +5,7 @@ import { db } from '../db/db'
 import { downloadBlob, fileStamp, safeFileName } from '../db/backup'
 import type { Product, Project } from '../db/types'
 import { displayName } from '../domain/display'
+import { canGoBack, withoutEarlyDates } from '../domain/purchase'
 import { daysSince, decimalOf } from '../domain/values'
 import { boughtForAi, boughtTable } from '../export/bought'
 import { homeboxCsv } from '../export/homebox'
@@ -43,7 +44,7 @@ export function BoughtPage() {
     const byId = new Map(projects.map((p) => [p.id, p]))
     return products.flatMap((product) => {
       const project = byId.get(product.projectId)
-      return project ? [{ product, project }] : []
+      return project ? [{ product: { ...product, purchase: withoutEarlyDates(product.purchase) }, project }] : []
     })
   })
   if (!data) return <main aria-busy="true" />
@@ -179,7 +180,7 @@ function BoughtRow({ product: p, project }: { product: Product; project: Project
       <td className="num">{p.purchase.price !== null ? fmt.money(p.purchase.price) : m.common.none}</td>
       <td>{p.purchase.retailer || m.common.none}</td>
       <td>
-        {runs(p.purchase.returnUntil) ? (
+        {canGoBack(p) ? (
           <span className="card-return">
             <span className="warn-dot" aria-hidden="true" />
             {fmt.date(p.purchase.returnUntil!)}

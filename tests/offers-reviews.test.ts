@@ -151,6 +151,45 @@ describe('purchase dates', () => {
     expect(withReceivedOn(arrived, '')).toMatchObject({ returnUntil: '2026-12-04', warrantyUntil: '2028-11-20' })
   })
 
+  it('suggests nothing for an order until it is here', async () => {
+    const { openReturns, withoutEarlyDates, withPrivateSale, withPurchaseDate, withReceivedOn, withStatus } = await import('../src/domain/purchase')
+    const none = { returnUntil: '', warrantyUntil: '' }
+    const ordered = withPurchaseDate({ ...makeProduct('p').purchase, status: 'ordered' }, '2026-11-20')
+    expect(ordered).toMatchObject({ date: '2026-11-20', ...none })
+    expect(withPrivateSale(withPrivateSale(ordered, true), false)).toMatchObject(none)
+    const here = { status: 'purchased', receivedOn: '2026-12-30', returnUntil: '2027-01-13', warrantyUntil: '2028-12-30' }
+    expect(withStatus(ordered, 'purchased', '2026-12-30')).toMatchObject(here)
+    expect(withReceivedOn(ordered, '2026-12-30')).toMatchObject(here)
+
+    // Suggested from the day of the order, before 0.46: not shown, and it moves along when the thing arrives.
+    const early = { ...ordered, returnUntil: '2026-12-04', warrantyUntil: '2028-11-20' }
+    expect(withoutEarlyDates(early)).toMatchObject(none)
+    expect(withStatus(early, 'purchased', '2026-12-30')).toMatchObject(here)
+    expect(withReceivedOn(early, '2026-12-30')).toMatchObject(here)
+
+    // Typed: stays, also when it arrives.
+    const typed = { ...ordered, returnUntil: '2027-01-31' }
+    expect(withoutEarlyDates(typed).returnUntil).toBe('2027-01-31')
+    expect(withStatus(typed, 'purchased', '2026-12-30').returnUntil).toBe('2027-01-31')
+
+    // Marked as bought by mistake, or bought in a shop.
+    const bought = withStatus(withPurchaseDate(makeProduct('p').purchase, '2026-11-20'), 'purchased', '2026-12-30')
+    expect(bought).toMatchObject({ receivedOn: '', returnUntil: '2026-12-04', warrantyUntil: '2028-11-20' })
+    expect(withoutEarlyDates(bought)).toBe(bought)
+    expect(withStatus(bought, 'ordered', '2026-12-30')).toMatchObject(none)
+    // A date somebody emptied stays empty, also after a detour.
+    const emptied = { ...bought, receivedOn: '2026-11-28', returnUntil: '' }
+    for (const detour of ['purchased', 'ordered', 'none'] as const)
+      expect(withStatus(withStatus(emptied, detour, '2026-12-30'), 'purchased', '2026-12-30').returnUntil, detour).toBe('')
+    expect(withStatus(withStatus(ordered, 'none', '2026-12-30'), 'ordered', '2026-12-30')).toMatchObject(none)
+
+    const now = new Date(2026, 10, 25)
+    const open = (purchase: typeof bought) => openReturns([makeProduct('p', { purchase })], now).length
+    expect([open(bought), open(early), open({ ...bought, retiredOn: '2026-11-24' })]).toEqual([1, 0, 0])
+    // Before 0.35 an order with a day of arrival stayed "ordered".
+    expect(open({ ...bought, status: 'ordered', receivedOn: '2026-11-22' })).toBe(1)
+  })
+
   it('takes an order with a day of arrival as bought', async () => {
     const { withReceivedOn } = await import('../src/domain/purchase')
     const base = makeProduct('p').purchase

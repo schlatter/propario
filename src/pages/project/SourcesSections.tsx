@@ -12,6 +12,7 @@ import { KNOWN_SOURCES, reviewSummary, score } from '../../domain/reviews'
 import { hostOf, normalizeUrl, parseNumber, parsePrice, safeHref, todayIso, written } from '../../domain/values'
 import { useI18n } from '../../i18n'
 import { newId } from '../../shared/ids.ts'
+import { useCanEdit } from '../../ui/canEdit'
 import { Glyph } from '../../ui/Glyph'
 import { CommitInput } from '../../ui/inputs'
 
@@ -61,6 +62,7 @@ const TEST_SITES: LookupId[] = ['brickset', 'warentest', 'trustpilot']
 
 export function OffersSection({ product: p, lookups = [] }: { product: Product; lookups?: LookupLink[] }) {
   const { m, fmt } = useI18n()
+  const canEdit = useCanEdit()
   const offers = p.offers ?? []
   const best = bestOffer(offers)
 
@@ -132,28 +134,33 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
                 <span className={`pill${best?.id === o.id ? ' pass' : ''}`}>{best?.id === o.id ? m.offer.best(fmt.money(total)) : fmt.money(total)}</span>
               )}
               <OutLink url={o.url} label={m.offer.open(o.shop || hostOf(o.url))} />
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={m.offer.remove(n)}
-                title={m.offer.remove(n)}
-                onClick={() => changeOffers(p, (list) => list.filter((x) => x.id !== o.id))}
-              >
-                <Glyph name="close" />
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={m.offer.remove(n)}
+                  title={m.offer.remove(n)}
+                  onClick={() => changeOffers(p, (list) => list.filter((x) => x.id !== o.id))}
+                >
+                  <Glyph name="close" />
+                </button>
+              )}
             </span>
           </div>
         )
       })}
-      <button type="button" className="chip" onClick={add}>
-        <Glyph name="plus" /> {m.offer.add}
-      </button>
+      {canEdit && (
+        <button type="button" className="chip" onClick={add}>
+          <Glyph name="plus" /> {m.offer.add}
+        </button>
+      )}
     </div>
   )
 }
 
 export function ReviewsSection({ product: p, lookups = [] }: { product: Product; lookups?: LookupLink[] }) {
   const { m, fmt } = useI18n()
+  const canEdit = useCanEdit()
   const reviews = p.reviews ?? []
   const change = (id: string, patch: Partial<Review>) => changeReviews(p, (list) => list.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const product = reviewSummary(reviews, 'product')
@@ -200,6 +207,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
             <Mini label={m.review.aboutLabel(n)}>
               <select
                 className="select"
+                disabled={!canEdit}
                 aria-label={m.review.aboutLabel(n)}
                 value={r.about}
                 onChange={(e) => change(r.id, { about: e.target.value as Review['about'] })}
@@ -221,6 +229,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
             <Mini label={m.review.scaleLabel(n)}>
               <select
                 className="select"
+                disabled={!canEdit}
                 aria-label={m.review.scaleLabel(n)}
                 value={r.scale}
                 onChange={(e) => change(r.id, { scale: e.target.value as ReviewScale })}
@@ -253,31 +262,35 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
             <span className="entry-end">
               {r.value !== null && <span className="pill">{s !== null ? m.review.converted(s) : m.review.outOfScale}</span>}
               <OutLink url={r.url} label={m.review.open(r.source || hostOf(r.url))} />
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={m.review.remove(n)}
-                title={m.common.delete}
-                onClick={() => changeReviews(p, (list) => list.filter((x) => x.id !== r.id))}
-              >
-                <Glyph name="close" />
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={m.review.remove(n)}
+                  title={m.common.delete}
+                  onClick={() => changeReviews(p, (list) => list.filter((x) => x.id !== r.id))}
+                >
+                  <Glyph name="close" />
+                </button>
+              )}
             </span>
           </div>
         )
       })}
-      <button
-        type="button"
-        className="chip"
-        onClick={() =>
-          changeReviews(p, (list) => [
-            ...list,
-            { id: newId(), source: '', about: 'product', value: null, scale: 'stars5', count: null, date: todayIso(), url: '' },
-          ])
-        }
-      >
-        <Glyph name="plus" /> {m.review.add}
-      </button>
+      {canEdit && (
+        <button
+          type="button"
+          className="chip"
+          onClick={() =>
+            changeReviews(p, (list) => [
+              ...list,
+              { id: newId(), source: '', about: 'product', value: null, scale: 'stars5', count: null, date: todayIso(), url: '' },
+            ])
+          }
+        >
+          <Glyph name="plus" /> {m.review.add}
+        </button>
+      )}
     </div>
   )
 }

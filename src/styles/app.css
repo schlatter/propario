@@ -464,6 +464,7 @@ svg.glyph {
   font-size: 14px;
 }
 .check input {
+  flex: none;
   width: 16px;
   height: 16px;
   accent-color: var(--brand);
@@ -3644,9 +3645,55 @@ main.project-page {
   white-space: nowrap !important;
 }
 
-/* A cell that shows, not edits (e.g. the date a product was found). */
-.cell.static {
+/* For somebody who may only view (src/ui/canEdit.ts): a field is its value, a choice its word. */
+.field-value {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.field-value:is(.title-input, .cat-input) {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.field-value:is(.title-input, .cat-input, .cell-input):hover {
+  border-color: transparent;
+  background: transparent;
+}
+:is(.field, .mini) > .field-value {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+.mini > .field-value.num {
+  text-align: left;
+}
+.mini:has(> .field-value) {
+  align-self: start;
+}
+.project-page :is(.select, .cell-select):disabled {
+  appearance: none;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  opacity: 1;
   cursor: default;
+}
+.project-page .select:disabled {
+  min-height: 0;
+  padding: 0;
+}
+
+/* A cell that shows, not edits (e.g. the date a product was found). */
+.cell.static,
+.stage-trigger.static {
+  cursor: default;
+}
+.cell.static:hover,
+.stage-trigger.static:hover {
+  background: transparent;
+}
+.cell.static {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -3685,7 +3732,8 @@ main.project-page {
 .more-basics {
   margin-top: 12px;
 }
-.more-basics summary {
+.more-basics summary,
+.restore-list summary {
   /* A list item, so the browser's ▸ shows that it opens; 44 px high for a finger. */
   min-height: 44px;
   padding: 12px 0;
@@ -8826,6 +8874,14 @@ dialog .title-row .tip-text::before {
   gap: 4px;
   max-height: 50vh;
   overflow: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.restore-list {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;

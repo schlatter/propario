@@ -5,6 +5,7 @@ import { formulaParts, isPer, priceFactor, startFormula } from '../../domain/for
 import { isLego, missingLegoFields } from '../../domain/lego'
 import { parseNumber, plainNumber } from '../../domain/values'
 import { useI18n } from '../../i18n'
+import { useCanEdit } from '../../ui/canEdit'
 import { useConfirm } from '../../ui/Dialog'
 import { Glyph } from '../../ui/Glyph'
 import { InfoTip } from '../../ui/InfoTip'
@@ -14,6 +15,7 @@ import type { ProjectData } from './useProjectData'
 
 export function FieldsTab({ data }: { data: ProjectData }) {
   const { m } = useI18n()
+  const canEdit = useCanEdit()
   const { project, properties } = data
   const [name, setName] = useState('')
   const [type, setType] = useState<PropertyType>('text')
@@ -36,64 +38,68 @@ export function FieldsTab({ data }: { data: ProjectData }) {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <p className="muted">{m.fields.intro}</p>
-      <form
-        className="quick-add"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (!name.trim()) return
-          // A unit belongs to numbers only (also when a previous number field's unit is still typed in).
-          await add(name, type, type === 'number' ? unit : '')
-          setName('')
-          setUnit('')
-        }}
-      >
-        <Glyph name="plus" />
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={m.fields.namePlaceholder} aria-label={m.field.name} />
-        <select
-          className="select"
-          value={type}
-          onChange={(e) => setType(e.target.value as PropertyType)}
-          aria-label={m.field.type}
-          style={{ width: 'auto', minHeight: 32 }}
+      {canEdit && (
+        <form
+          className="quick-add"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (!name.trim()) return
+            // A unit belongs to numbers only (also when a previous number field's unit is still typed in).
+            await add(name, type, type === 'number' ? unit : '')
+            setName('')
+            setUnit('')
+          }}
         >
-          {PROPERTY_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {m.propertyType[t]}
-            </option>
-          ))}
-        </select>
-        {type === 'number' && (
-          <input
-            value={unit}
-            onChange={(e) => setUnit(e.target.value)}
-            placeholder={m.field.unit}
-            aria-label={m.field.unit}
-            style={{ maxWidth: 80, borderLeft: '1px solid var(--line)', paddingLeft: 10 }}
-          />
-        )}
-        <button className="btn primary sm" type="submit" disabled={!name.trim()}>
-          {m.fields.add}
-        </button>
-      </form>
-      <div className="row">
-        <span className="muted small">{m.fields.suggestions}:</span>
-        <div className="chips">
-          {m.fields.suggestionList
-            .map((s) => s.split('|'))
-            .filter(([n]) => !existing.has(n.toLowerCase()))
-            .map(([n, t, u]) => (
-              <button key={n} className="chip" onClick={() => add(n, t as PropertyType, u)}>
-                <Glyph name="plus" /> {n}
-                {u ? ` (${u})` : ''}
-              </button>
+          <Glyph name="plus" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={m.fields.namePlaceholder} aria-label={m.field.name} />
+          <select
+            className="select"
+            value={type}
+            onChange={(e) => setType(e.target.value as PropertyType)}
+            aria-label={m.field.type}
+            style={{ width: 'auto', minHeight: 32 }}
+          >
+            {PROPERTY_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {m.propertyType[t]}
+              </option>
             ))}
-          {lego.length > 0 && (
-            <button className="chip" onClick={() => addLegoFields(project.id)}>
-              <Glyph name="plus" /> LEGO: {lego.map((f) => m.lego.field[f.key]).join(', ')}
-            </button>
+          </select>
+          {type === 'number' && (
+            <input
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              placeholder={m.field.unit}
+              aria-label={m.field.unit}
+              style={{ maxWidth: 80, borderLeft: '1px solid var(--line)', paddingLeft: 10 }}
+            />
           )}
+          <button className="btn primary sm" type="submit" disabled={!name.trim()}>
+            {m.fields.add}
+          </button>
+        </form>
+      )}
+      {canEdit && (
+        <div className="row">
+          <span className="muted small">{m.fields.suggestions}:</span>
+          <div className="chips">
+            {m.fields.suggestionList
+              .map((s) => s.split('|'))
+              .filter(([n]) => !existing.has(n.toLowerCase()))
+              .map(([n, t, u]) => (
+                <button key={n} className="chip" onClick={() => add(n, t as PropertyType, u)}>
+                  <Glyph name="plus" /> {n}
+                  {u ? ` (${u})` : ''}
+                </button>
+              ))}
+            {lego.length > 0 && (
+              <button className="chip" onClick={() => addLegoFields(project.id)}>
+                <Glyph name="plus" /> LEGO: {lego.map((f) => m.lego.field[f.key]).join(', ')}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {properties.length === 0 ? (
         <div className="empty">{m.fields.empty}</div>
@@ -155,6 +161,7 @@ const splitOptions = (v: string) => [
 function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectData; drag: RowDrag }) {
   const { m } = useI18n()
   const confirm = useConfirm()
+  const canEdit = useCanEdit()
   const named = (what: string) => `${what}: ${p.name}`
   const filled = data.products.filter((x) => {
     const v = x.values?.[p.id]
@@ -163,9 +170,11 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
   return (
     <tr {...drag.row(p.id)}>
       <td className="grip-cell">
-        <button type="button" className="grip" aria-label={m.reorder.handle(p.name)} title={m.reorder.hint} {...drag.handle(p.id)}>
-          <Glyph name="grip" />
-        </button>
+        {canEdit && (
+          <button type="button" className="grip" aria-label={m.reorder.handle(p.name)} title={m.reorder.hint} {...drag.handle(p.id)}>
+            <Glyph name="grip" />
+          </button>
+        )}
       </td>
       <td>
         <CommitInput
@@ -178,6 +187,7 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
       <td>
         <select
           className="cell-select"
+          disabled={!canEdit}
           value={p.type}
           aria-label={named(m.field.type)}
           onChange={(e) => updateProperty(p, { type: e.target.value as PropertyType })}
@@ -207,6 +217,7 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
           <>
             <select
               className="cell-select"
+              disabled={!canEdit}
               value={p.better ?? ''}
               aria-label={named(m.fields.better)}
               title={m.fields.betterHint}
@@ -237,17 +248,19 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
       </td>
       <td>
         <span className="row-actions">
-          <button
-            className="icon-btn sm"
-            aria-label={named(m.common.delete)}
-            title={m.common.delete}
-            onClick={async () => {
-              if (await confirm({ title: m.fields.deleteTitle(p.name), text: m.fields.deleteText, confirmLabel: m.common.delete, danger: true }))
-                await deleteProperty(p)
-            }}
-          >
-            <Glyph name="trash" />
-          </button>
+          {canEdit && (
+            <button
+              className="icon-btn sm"
+              aria-label={named(m.common.delete)}
+              title={m.common.delete}
+              onClick={async () => {
+                if (await confirm({ title: m.fields.deleteTitle(p.name), text: m.fields.deleteText, confirmLabel: m.common.delete, danger: true }))
+                  await deleteProperty(p)
+              }}
+            >
+              <Glyph name="trash" />
+            </button>
+          )}
         </span>
       </td>
     </tr>
@@ -266,12 +279,13 @@ function withUnit(p: PropertyDef, unit: string): Partial<PropertyDef> {
 /** A number field's calculation, offered (`offer`) where one makes sense (src/domain/formula.ts): two parts, how they are combined and, for × and ÷, a factor. */
 function FormulaRow({ prop: p, properties, offer }: { prop: PropertyDef; properties: PropertyDef[]; offer: boolean }) {
   const { m, fmt } = useI18n()
+  const canEdit = useCanEdit()
   const named = (what: string) => `${what}: ${p.name}`
   const f = p.formula
   // A field others are worked out from stays one that is filled in.
   const used = properties.some((x) => x.formula?.a === p.id || x.formula?.b === p.id)
   if (!f) {
-    const start = used || !offer ? null : startFormula(p, properties)
+    const start = used || !offer || !canEdit ? null : startFormula(p, properties)
     if (!start) return null
     return (
       <span className="rule-cell formula-cell">
@@ -293,7 +307,7 @@ function FormulaRow({ prop: p, properties, offer }: { prop: PropertyDef; propert
     return updateProperty(p, { formula: next })
   }
   const part = (key: 'a' | 'b', label: string) => (
-    <select className="cell-select" value={f[key]} aria-label={named(label)} onChange={(e) => set({ [key]: e.target.value })}>
+    <select className="cell-select" disabled={!canEdit} value={f[key]} aria-label={named(label)} onChange={(e) => set({ [key]: e.target.value })}>
       <option value="price">{m.field.price} (€)</option>
       {formulaParts(p, properties).map((x) => (
         <option key={x.id} value={x.id}>
@@ -307,7 +321,13 @@ function FormulaRow({ prop: p, properties, offer }: { prop: PropertyDef; propert
     <span className="rule-cell formula-cell">
       <span className="muted">=</span>
       {part('a', m.fields.partA)}
-      <select className="cell-select" value={f.op} aria-label={named(m.fields.operation)} onChange={(e) => set({ op: e.target.value as Formula['op'] })}>
+      <select
+        className="cell-select"
+        disabled={!canEdit}
+        value={f.op}
+        aria-label={named(m.fields.operation)}
+        onChange={(e) => set({ op: e.target.value as Formula['op'] })}
+      >
         {FORMULA_OPS.map((o) => (
           <option key={o} value={o}>
             {SIGN[o]}
@@ -327,14 +347,16 @@ function FormulaRow({ prop: p, properties, offer }: { prop: PropertyDef; propert
             />
           </>
         )}
-        <button
-          className="icon-btn sm"
-          aria-label={named(m.fields.removeFormula)}
-          title={m.fields.removeFormula}
-          onClick={() => updateProperty(p, { formula: null })}
-        >
-          <Glyph name="close" />
-        </button>
+        {canEdit && (
+          <button
+            className="icon-btn sm"
+            aria-label={named(m.fields.removeFormula)}
+            title={m.fields.removeFormula}
+            onClick={() => updateProperty(p, { formula: null })}
+          >
+            <Glyph name="close" />
+          </button>
+        )}
       </span>
     </span>
   )

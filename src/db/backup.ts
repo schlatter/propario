@@ -1,10 +1,12 @@
+import { api, ApiError } from '../api'
+import { isDemo } from '../demo'
 import { type AppDB, db, getSettings, nowIso, saveSettings } from './db'
 import { normalizeProduct, normalizeProject } from './factories'
 import { deleteProject, deleteProjects, insertBundle, loadBundle, onlyProducts, remapBundle, uniqueProjectName, type ProjectBundle } from './repo'
 import { SCHEMA_VERSION, type BackupFile } from './types'
 import { inlineImages } from '../images'
 import { withoutGuests } from '../shared/records.ts'
-import { rolesOf } from '../sync'
+import { pull, rolesOf } from '../sync'
 
 /**
  * Backups are complete JSON files: everything the person may see, images included (as data
@@ -64,6 +66,9 @@ export function parseBackup(text: string): ParseResult {
     return { ok: false, error: 'invalid' }
   if (typeof f.schemaVersion !== 'number' || f.schemaVersion > SCHEMA_VERSION) return { ok: false, error: 'newer' }
   for (const p of [...f.projects, ...f.products]) if (!p || typeof p.id !== 'string') return { ok: false, error: 'invalid' }
+  // The list to choose from shows the names and goes by the ids.
+  if (f.projects.some((p) => p.name !== undefined && typeof p.name !== 'string')) return { ok: false, error: 'invalid' }
+  if (new Set(f.projects.map((p) => p.id)).size < f.projects.length) return { ok: false, error: 'invalid' }
   return {
     ok: true,
     file: {
@@ -111,7 +116,8 @@ async function addAll(file: BackupFile, nameFor: (name: string) => string | Prom
   let lostPictures = 0
   try {
     for (const b of bundlesOf(file)) {
-      const copy = remapBundle(b, { name: await nameFor(b.project.name) })
+      // What comes back was found when it was found, and is not new.
+      const copy = remapBundle(b, { name: await nameFor(b.project.name) }, { keepFoundOn: true })
       tried.push(copy.project.id)
       lostPictures += await insertBundle(copy)
       added.push({ id: copy.project.id, name: copy.project.name, products: copy.products.length, requirements: copy.requirements.length })
@@ -128,14 +134,18 @@ async function addAll(file: BackupFile, nameFor: (name: string) => string | Prom
   return { added, lostPictures }
 }
 
+const ownIds = async () => Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))
+
 /**
- * Adds the backup's comparisons, then deletes those this person owned before. The old ones go only
+ * Adds the backup's comparisons, then deletes the `old` ones (`whatIsReplaced`). The old ones go only
  * once all of the file is there, every picture and entry included; `oldKept` says that they may
- * still be there.
+ * still be there. A backup also holds what others share with this person: as long as it is there, it
+ * stays theirs and gets no copy.
  */
-export async function restoreReplace(file: BackupFile): Promise<Restored & { oldKept: boolean }> {
-  const old = Object.entries(await rolesOf()).flatMap(([id, role]) => (role === 'owner' ? [id] : []))
-  const restored = await addAll(file, (name) => name)
+export async function restoreReplace(file: BackupFile, old: string[]): Promise<Restored & { oldKept: boolean }> {
+  const roles = await rolesOf()
+  const mine = file.projects.filter((p) => !roles[p.id] || roles[p.id] === 'owner')
+  const restored = await addAll({ ...file, projects: mine }, (name) => name)
   const known = new Set(file.projects.map((p) => p.id))
   // An empty file replaces nothing.
   const complete =
@@ -149,9 +159,29 @@ export async function restoreReplace(file: BackupFile): Promise<Restored & { old
   return { ...restored, oldKept: !gone && old.length > 0 }
 }
 
-/** Adds the backup's comparisons as new copies next to existing data, pictures included; returns what it added. */
-export function restoreMerge(file: BackupFile): Promise<Restored> {
-  return addAll(file, (name) => uniqueProjectName(name))
+/**
+ * What a replacement deletes, asked of the server right before: this person's comparisons, and the
+ * names of those that others have access to, guests included, which ends with it.
+ */
+export async function whatIsReplaced(): Promise<{ ids: string[]; shared: string[] }> {
+  await pull() // one made or shared on another device a moment ago counts, too
+  const ids = await ownIds()
+  if (isDemo()) return { ids, shared: [] }
+  const others = await Promise.all(
+    ids.map(async (id) => {
+      const [members, guests] = await Promise.all([api<object[]>(`/api/projects/${id}/members`), api<object[]>(`/api/projects/${id}/guests`)])
+      // Not an answer of ours, such as a proxy's page: better no replacement than an empty warning.
+      if (!Array.isArray(members) || !Array.isArray(guests)) throw new ApiError(502, 'no-answer')
+      return members.length - 1 + guests.length // the owner is a member, too
+    }),
+  )
+  const projects = await db.projects.bulkGet(ids.filter((_, i) => others[i] > 0))
+  return { ids, shared: projects.flatMap((p) => (p ? [p.name] : [])) }
+}
+
+/** Adds the backup's comparisons, or only the chosen ones, as new copies next to existing data, pictures included. */
+export function restoreMerge(file: BackupFile, only?: ReadonlySet<string>): Promise<Restored> {
+  return addAll(only ? { ...file, projects: file.projects.filter((p) => only.has(p.id)) } : file, (name) => uniqueProjectName(name))
 }
 
 export async function markBackupDone() {
