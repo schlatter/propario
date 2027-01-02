@@ -62,7 +62,7 @@ const MODELS = [
     'Kaja',
     'Lysa',
     'Milo',
-    'Komfort 3-Sitzer Sofa mit Schlaffunktion und Bettkasten, abnehmbarer Bezug, Cord, 224 cm breit, für Wohnzimmer und Gästezimmer, inklusive zwei Kissen, Dunkelgrün',
+    'Komfort 3-Sitzer Sofa mit Schlaffunktion und Bettkasten, abnehmbarer Bezug, Cord, 228 cm breit, für Wohnzimmer und Gästezimmer, inklusive zwei Kissen, Beige',
   ],
   ...[
     'Odin',

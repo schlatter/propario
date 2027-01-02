@@ -12,8 +12,8 @@ People to play: $ARGUMENTS (`first-time`, `long-time` or both; empty: both).
 It finds what tests and reviews of a change cannot: where a person gets stuck, and what the app says
 wrongly on the way. For one change use `verify`, for rules in the code the `logic-reviewer`.
 
-**Cost,** measured: 160k tokens for the first-time user, 260k for the long-time user, 270k for the
-reviewer (Opus). Say so in one line before you start.
+**Cost,** measured: 160k to 220k tokens for the first-time user, 260k to 330k for the long-time user,
+270k to 350k for the reviewer (Opus). Say so in one line before you start.
 
 ## 1. Fresh eyes
 
@@ -25,7 +25,9 @@ and change, in `people/`:
 - **Two or three areas** the last runs did not touch: importing a table, working with an AI, swipe and
   duel with two people, size comparison and 3D, _Bought_ and a replacement, pictures, settings, a guest
   becoming an account, restoring a backup, LEGO.
-- **The screen or language,** now and then: the newcomer on a computer, English, dark.
+- **The screen or language,** now and then: the newcomer on a computer, English, dark. Besides
+  `people/`, set it in the run folder once the server is ready, for the reviewer too: `contextOptions`
+  in `first-time.json` (`"locale": "en-GB"`, `"colorScheme": "dark"`).
 
 Tasks say what the person wants, never where it is or what it is called in the app. What changed since
 the last run (`CHANGELOG.md`) belongs into a task, without saying that it is new.
@@ -109,6 +111,7 @@ invented data caused is a fault in `seed.mjs`, a task nobody could understand on
 
 ## Runs
 
-| Date and commit     | People and purchase                                       | Areas                                                                                                   | Result                                                                   |
-| ------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 2027-01-02, 3efab21 | Lin, phone: headphones. Ada, computer then phone: a sofa. | Joining, links, requirements, side by side, decision, guest link, order, return, sharing, backup, phone | 22 findings: 13 in 10 issues (#353 to #362), 1 comment (#268), 8 dropped |
+| Date and commit     | People and purchase                                                                              | Areas                                                                                                                            | Result                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 2027-01-02, 3efab21 | Lin, phone: headphones. Ada, computer then phone: a sofa.                                        | Joining, links, requirements, side by side, decision, guest link, order, return, sharing, backup, phone                          | 22 findings: 13 in 10 issues (#353 to #362), 1 comment (#268), 8 dropped   |
+| 2027-01-02, 94505d9 | Lin, phone, English, dark: a desk. Ada, computer then phone: lamps, sofa, a new washing machine. | Shop that refuses, size and 3D, swipe, AI answer, guest, table import, pictures, replacement, export, access taken back, restore | 31 findings: 12 in 10 issues (#366 to #375), 7 already tracked, 12 dropped |
