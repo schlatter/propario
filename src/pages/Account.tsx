@@ -54,15 +54,12 @@ export function AccountSection() {
         <h2 id="account-title">{m.account.title}</h2>
         <Field label={m.account.name}>
           <CommitInput
+            saves={`${me.id}.name`}
             className="input"
             style={{ maxWidth: 320 }}
             value={me.name}
             maxLength={60}
-            onCommit={async (v) => {
-              if (!v.trim() || v.trim() === me.name) return
-              await api('/api/me', { method: 'PATCH', body: { name: v.trim() } })
-              await refresh()
-            }}
+            onCommit={(v) => v.trim() && api('/api/me', { method: 'PATCH', body: { name: v.trim() } }).then(refresh)}
           />
         </Field>
         <p className="muted small">{m.account.nameHint}</p>

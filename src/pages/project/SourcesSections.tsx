@@ -94,10 +94,17 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
         return (
           <div className="entry" key={o.id}>
             <Mini label={m.offer.shop(n)}>
-              <CommitInput className="input" aria-label={m.offer.shop(n)} value={o.shop} onCommit={(v) => change(o.id, { shop: v.trim() })} />
+              <CommitInput
+                saves={`${p.id}.offers.${o.id}.shop`}
+                className="input"
+                aria-label={m.offer.shop(n)}
+                value={o.shop}
+                onCommit={(v) => change(o.id, { shop: v.trim() })}
+              />
             </Mini>
             <Mini label={m.offer.price(n)}>
               <CommitInput
+                saves={`${p.id}.offers.${o.id}.price`}
                 className="input num"
                 inputMode="decimal"
                 aria-label={m.offer.price(n)}
@@ -107,6 +114,7 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
             </Mini>
             <Mini label={m.offer.shipping(n)}>
               <CommitInput
+                saves={`${p.id}.offers.${o.id}.shipping`}
                 className="input num"
                 inputMode="decimal"
                 aria-label={m.offer.shipping(n)}
@@ -115,10 +123,18 @@ export function OffersSection({ product: p, lookups = [] }: { product: Product; 
               />
             </Mini>
             <Mini label={m.offer.date(n)}>
-              <CommitInput className="input" type="date" aria-label={m.offer.date(n)} value={o.date} onCommit={(v) => change(o.id, { date: v })} />
+              <CommitInput
+                saves={`${p.id}.offers.${o.id}.date`}
+                className="input"
+                type="date"
+                aria-label={m.offer.date(n)}
+                value={o.date}
+                onCommit={(v) => change(o.id, { date: v })}
+              />
             </Mini>
             <Mini wide label={m.offer.url(n)}>
               <CommitInput
+                saves={`${p.id}.offers.${o.id}.url`}
                 className="input"
                 type="url"
                 aria-label={m.offer.url(n)}
@@ -191,6 +207,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
           <div className="entry" key={r.id}>
             <Mini label={m.review.source(n)}>
               <CommitInput
+                saves={`${p.id}.reviews.${r.id}.source`}
                 className="input"
                 list="review-sources"
                 aria-label={m.review.source(n)}
@@ -218,6 +235,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
             </Mini>
             <Mini label={m.review.value(n)}>
               <CommitInput
+                saves={`${p.id}.reviews.${r.id}.value`}
                 className="input num"
                 inputMode="decimal"
                 aria-label={m.review.value(n)}
@@ -243,6 +261,7 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
             </Mini>
             <Mini label={m.review.count(n)}>
               <CommitInput
+                saves={`${p.id}.reviews.${r.id}.count`}
                 className="input num"
                 inputMode="numeric"
                 aria-label={m.review.count(n)}
@@ -254,10 +273,24 @@ export function ReviewsSection({ product: p, lookups = [] }: { product: Product;
               />
             </Mini>
             <Mini label={m.review.date(n)}>
-              <CommitInput className="input" type="date" aria-label={m.review.date(n)} value={r.date} onCommit={(v) => change(r.id, { date: v })} />
+              <CommitInput
+                saves={`${p.id}.reviews.${r.id}.date`}
+                className="input"
+                type="date"
+                aria-label={m.review.date(n)}
+                value={r.date}
+                onCommit={(v) => change(r.id, { date: v })}
+              />
             </Mini>
             <Mini wide label={m.review.url(n)}>
-              <CommitInput className="input" type="url" aria-label={m.review.url(n)} value={r.url} onCommit={(v) => change(r.id, { url: normalizeUrl(v) })} />
+              <CommitInput
+                saves={`${p.id}.reviews.${r.id}.url`}
+                className="input"
+                type="url"
+                aria-label={m.review.url(n)}
+                value={r.url}
+                onCommit={(v) => change(r.id, { url: normalizeUrl(v) })}
+              />
             </Mini>
             <span className="entry-end">
               {r.value !== null && <span className="pill">{s !== null ? m.review.converted(s) : m.review.outOfScale}</span>}

@@ -7,7 +7,7 @@ import { EditableCell } from '../src/pages/project/EditableCell'
 const saved = vi.fn()
 let root: Root
 let host: HTMLElement
-const show = (value: string) => act(() => root.render(createElement(EditableCell, { kind: 'text', label: 'Shop', value, onCommit: saved })))
+const show = (value: string) => act(() => root.render(createElement(EditableCell, { saves: 'x', kind: 'text', label: 'Shop', value, onCommit: saved })))
 const field = () => host.querySelector('input')!
 const type = (text: string) =>
   act(() => {

@@ -150,6 +150,7 @@ function ProjectView({ id }: { id: string | undefined }) {
               </Menu>
             )}
             <CommitInput
+              saves={`${project.id}.name`}
               className="title-input"
               aria-label={m.field.name}
               value={project.name}
@@ -162,6 +163,7 @@ function ProjectView({ id }: { id: string | undefined }) {
                   ·
                 </span>
                 <CommitInput
+                  saves={`${project.id}.category`}
                   className="cat-input"
                   aria-label={m.field.category}
                   placeholder={m.field.category}

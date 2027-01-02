@@ -157,6 +157,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
             <label className="start-inline start-name">
               <span className="start-label">{m.firstSteps.name}</span>
               <CommitInput
+                saves={`${project.id}.name`}
                 className="input"
                 name="name"
                 value={project.name}
@@ -175,6 +176,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
                 <InfoTip text={m.firstSteps.goalHint} />
               </div>
               <CommitTextarea
+                saves={`${project.id}.description`}
                 id="start-goal"
                 name="goal"
                 className="textarea"
@@ -197,6 +199,7 @@ export function StartCard({ data, onOpen, onClose }: { data: ProjectData; onOpen
             <label className="start-inline start-budget">
               <span className="start-label">{m.firstSteps.budget}</span>
               <CommitInput
+                saves={`${project.id}.budget`}
                 className="input num"
                 name="budget"
                 inputMode="decimal"

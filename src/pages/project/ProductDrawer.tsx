@@ -338,6 +338,7 @@ function DrawerContent({
               ) : (
                 <span className="input-affix">
                   <CommitInput
+                    saves={`${p.id}.price`}
                     id="product-price"
                     className="input"
                     inputMode="decimal"
@@ -387,16 +388,17 @@ function DrawerContent({
           <h3>{m.product.basics}</h3>
           <div className="grid-2">
             <Field label={m.field.brand}>
-              <CommitInput className="input" value={p.brand} onCommit={(v) => set({ brand: v.trim() })} />
+              <CommitInput saves={`${p.id}.brand`} className="input" value={p.brand} onCommit={(v) => set({ brand: v.trim() })} />
             </Field>
             <Field label={m.field.model}>
-              <CommitInput className="input" value={p.model} onCommit={(v) => set({ model: v.trim() })} />
+              <CommitInput saves={`${p.id}.model`} className="input" value={p.model} onCommit={(v) => set({ model: v.trim() })} />
             </Field>
             <Field label={m.field.retailer}>
-              <CommitInput className="input" value={p.retailer} onCommit={(v) => set({ retailer: v.trim() })} />
+              <CommitInput saves={`${p.id}.retailer`} className="input" value={p.retailer} onCommit={(v) => set({ retailer: v.trim() })} />
             </Field>
             <Field label={m.field.url}>
               <CommitInput
+                saves={`${p.id}.url`}
                 className="input"
                 type="url"
                 value={p.url}
@@ -407,7 +409,7 @@ function DrawerContent({
               />
             </Field>
             <Field label={m.field.foundBy}>
-              <CommitInput className="input" list="people-list" value={p.foundBy} onCommit={(v) => set({ foundBy: v.trim() })} />
+              <CommitInput saves={`${p.id}.foundBy`} className="input" list="people-list" value={p.foundBy} onCommit={(v) => set({ foundBy: v.trim() })} />
             </Field>
           </div>
           {/* The rarer basics wait folded, so a product just added shows itself, not a form; they open
@@ -418,6 +420,7 @@ function DrawerContent({
               <div className="field-stack">
                 <Field label={m.field.gtin}>
                   <CommitInput
+                    saves={`${p.id}.gtin`}
                     className="input"
                     inputMode="numeric"
                     value={p.gtin ?? ''}
@@ -434,16 +437,17 @@ function DrawerContent({
                 )}
               </div>
               <Field label={m.field.mpn}>
-                <CommitInput className="input" value={p.mpn ?? ''} maxLength={64} onCommit={(v) => set({ mpn: v.trim() })} />
+                <CommitInput saves={`${p.id}.mpn`} className="input" value={p.mpn ?? ''} maxLength={64} onCommit={(v) => set({ mpn: v.trim() })} />
               </Field>
               <Field label={m.field.productType}>
-                <CommitInput className="input" value={p.productType} onCommit={(v) => set({ productType: v })} />
+                <CommitInput saves={`${p.id}.productType`} className="input" value={p.productType} onCommit={(v) => set({ productType: v })} />
               </Field>
               <Field label={m.field.variant}>
-                <CommitInput className="input" value={p.variant} onCommit={(v) => set({ variant: v })} />
+                <CommitInput saves={`${p.id}.variant`} className="input" value={p.variant} onCommit={(v) => set({ variant: v })} />
               </Field>
               <Field label={m.field.imageUrl}>
                 <CommitInput
+                  saves={`${p.id}.imageUrl`}
                   className="input"
                   type="url"
                   value={p.imageUrl}
@@ -463,7 +467,7 @@ function DrawerContent({
             ))}
           </datalist>
           <Field label={m.field.description} hint={m.fieldHint.description}>
-            <CommitTextarea className="textarea" value={p.description} onCommit={(v) => set({ description: v })} />
+            <CommitTextarea saves={`${p.id}.description`} className="textarea" value={p.description} onCommit={(v) => set({ description: v })} />
           </Field>
         </div>
 
@@ -553,24 +557,24 @@ function DrawerContent({
               </div>
             )}
             <Field label={m.field.overall} hint={m.fieldHint.overall}>
-              <CommitInput className="input" value={p.overall} onCommit={(v) => set({ overall: v })} />
+              <CommitInput saves={`${p.id}.overall`} className="input" value={p.overall} onCommit={(v) => set({ overall: v })} />
             </Field>
             <div className="grid-2">
               <Field label={m.field.pros} hint={m.fieldHint.list}>
-                <CommitTextarea className="textarea" value={p.pros} onCommit={(v) => set({ pros: v })} />
+                <CommitTextarea saves={`${p.id}.pros`} className="textarea" value={p.pros} onCommit={(v) => set({ pros: v })} />
               </Field>
               <Field label={m.field.cons} hint={m.fieldHint.list}>
-                <CommitTextarea className="textarea" value={p.cons} onCommit={(v) => set({ cons: v })} />
+                <CommitTextarea saves={`${p.id}.cons`} className="textarea" value={p.cons} onCommit={(v) => set({ cons: v })} />
               </Field>
             </div>
             <Field label={m.field.comments} hint={m.fieldHint.comments}>
-              <CommitTextarea className="textarea" value={p.comments} onCommit={(v) => set({ comments: v })} />
+              <CommitTextarea saves={`${p.id}.comments`} className="textarea" value={p.comments} onCommit={(v) => set({ comments: v })} />
             </Field>
             {/* "Notes" duplicated the comments; it only shows while it still holds text, to move it over. */}
             {p.notes.trim() && (
               <div className="old-notes">
                 <Field label={m.fieldHint.oldNotes} hint={m.fieldHint.oldNotesHint}>
-                  <CommitTextarea className="textarea" value={p.notes} onCommit={(v) => set({ notes: v })} />
+                  <CommitTextarea saves={`${p.id}.notes`} className="textarea" value={p.notes} onCommit={(v) => set({ notes: v })} />
                 </Field>
                 {canEdit && (
                   <button
@@ -634,10 +638,17 @@ function DrawerContent({
             {p.purchase.status !== 'none' && (
               <div className="grid-2">
                 <Field label={m.field.purchaseDate}>
-                  <CommitInput className="input" type="date" value={p.purchase.date} onCommit={(v) => setPurchase((c) => withPurchaseDate(c, v))} />
+                  <CommitInput
+                    saves={`${p.id}.purchase.date`}
+                    className="input"
+                    type="date"
+                    value={p.purchase.date}
+                    onCommit={(v) => setPurchase((c) => withPurchaseDate(c, v))}
+                  />
                 </Field>
                 <Field label={m.field.receivedOn}>
                   <CommitInput
+                    saves={`${p.id}.purchase.receivedOn`}
                     className="input"
                     type="date"
                     value={p.purchase.receivedOn ?? ''}
@@ -650,6 +661,7 @@ function DrawerContent({
                 </Field>
                 <Field label={m.field.purchasePrice}>
                   <CommitInput
+                    saves={`${p.id}.purchase.price`}
                     className="input"
                     inputMode="decimal"
                     value={fmt.amount(p.purchase.price)}
@@ -657,10 +669,20 @@ function DrawerContent({
                   />
                 </Field>
                 <Field label={m.field.purchaseRetailer}>
-                  <CommitInput className="input" value={p.purchase.retailer} onCommit={(v) => setPurchase((c) => ({ ...c, retailer: v }))} />
+                  <CommitInput
+                    saves={`${p.id}.purchase.retailer`}
+                    className="input"
+                    value={p.purchase.retailer}
+                    onCommit={(v) => setPurchase((c) => ({ ...c, retailer: v }))}
+                  />
                 </Field>
                 <Field label={m.field.purchaseNote} hint={m.fieldHint.purchaseNote}>
-                  <CommitInput className="input" value={p.purchase.note} onCommit={(v) => setPurchase((c) => ({ ...c, note: v }))} />
+                  <CommitInput
+                    saves={`${p.id}.purchase.note`}
+                    className="input"
+                    value={p.purchase.note}
+                    onCommit={(v) => setPurchase((c) => ({ ...c, note: v }))}
+                  />
                 </Field>
                 {(canEdit || p.purchase.privateSale) && (
                   <label className="check private-sale">
@@ -675,6 +697,7 @@ function DrawerContent({
                 )}
                 <Field label={m.field.returnUntil} hint={datesHint}>
                   <CommitInput
+                    saves={`${p.id}.purchase.returnUntil`}
                     className="input"
                     type="date"
                     value={p.purchase.returnUntil ?? ''}
@@ -683,6 +706,7 @@ function DrawerContent({
                 </Field>
                 <Field label={m.field.warrantyUntil} hint={datesHint}>
                   <CommitInput
+                    saves={`${p.id}.purchase.warrantyUntil`}
                     className="input"
                     type="date"
                     value={p.purchase.warrantyUntil ?? ''}
@@ -692,6 +716,7 @@ function DrawerContent({
                 {p.purchase.status === 'purchased' && (
                   <Field label={m.field.retiredOn} hint={m.fieldHint.retiredOn}>
                     <CommitInput
+                      saves={`${p.id}.purchase.retiredOn`}
                       className="input"
                       type="date"
                       value={p.purchase.retiredOn ?? ''}
@@ -767,7 +792,7 @@ function ExclusionFields({ product: p, autoFocus }: { product: Product; autoFocu
         </select>
       </Field>
       <Field label={m.exclusion.details}>
-        <CommitInput className="input" value={p.exclusionReason} onCommit={(v) => updateProduct(p, { exclusionReason: v })} />
+        <CommitInput saves={`${p.id}.exclusionReason`} className="input" value={p.exclusionReason} onCommit={(v) => updateProduct(p, { exclusionReason: v })} />
       </Field>
     </div>
   )

@@ -42,7 +42,7 @@ it('shows the value of a field as text, a dash for none, and no hint about typin
     createElement(Field, {
       label: 'Shop',
       hint: 'Where to buy it',
-      children: createElement(CommitInput, { value, type, onCommit: save, placeholder: 'e.g. Nordhaus' }),
+      children: createElement(CommitInput, { saves: 'x', value, type, onCommit: save, placeholder: 'e.g. Nordhaus' }),
     })
   await show(true, field('Nordhaus'))
   expect(host.querySelector('input')!.value).toBe('Nordhaus')
@@ -53,7 +53,7 @@ it('shows the value of a field as text, a dash for none, and no hint about typin
   expect(host.textContent).toBe('Shop—')
   await show(false, field('2026-12-20', 'date'))
   expect(host.textContent).toMatch(/20.12.2026|12.20.2026/)
-  await show(false, createElement(CommitTextarea, { value: 'Two\nlines', onCommit: save }))
+  await show(false, createElement(CommitTextarea, { saves: 'x', value: 'Two\nlines', onCommit: save }))
   expect([host.textContent, controls()]).toEqual(['Two\nlines', 0])
 })
 

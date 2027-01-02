@@ -298,6 +298,7 @@ export function ProductTable({
           const stale = p.price !== null && (daysSince(p.priceDate) ?? 0) > STALE_DAYS
           return (
             <EditableCell
+              saves={`${p.id}.price`}
               kind="number"
               label={m.field.price}
               value={fmt.amount(p.price)}
@@ -329,7 +330,15 @@ export function ProductTable({
         label: m.field.retailer,
         width: 140,
         sort: (p) => p.retailer.toLowerCase() || null,
-        render: (p) => <EditableCell kind="text" label={m.field.retailer} value={p.retailer} onCommit={(v) => updateProduct(p, { retailer: v.trim() })} />,
+        render: (p) => (
+          <EditableCell
+            saves={`${p.id}.retailer`}
+            kind="text"
+            label={m.field.retailer}
+            value={p.retailer}
+            onCommit={(v) => updateProduct(p, { retailer: v.trim() })}
+          />
+        ),
       },
     ]
     if (data.checkable.length) {
@@ -418,6 +427,7 @@ export function ProductTable({
         sort: (p) => exclusionText(p, m).toLowerCase() || null,
         render: (p) => (
           <EditableCell
+            saves={`${p.id}.exclusionReason`}
             kind="text"
             label={m.field.exclusionReason}
             value={p.exclusionReason}
@@ -503,7 +513,14 @@ export function ProductTable({
         has: (p) => !!get(p),
         sort: (p) => get(p).toLowerCase() || null,
         render: (p) => (
-          <EditableCell kind={long ? 'longtext' : 'text'} label={label} value={get(p)} className={long ? 'wrap' : ''} onCommit={(v) => set(p, v)} />
+          <EditableCell
+            saves={`${p.id}.${id}`}
+            kind={long ? 'longtext' : 'text'}
+            label={label}
+            value={get(p)}
+            className={long ? 'wrap' : ''}
+            onCommit={(v) => set(p, v)}
+          />
         ),
       }
     }
@@ -1400,6 +1417,7 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
     const href = safeHref(String(v))
     return (
       <EditableCell
+        saves={`${product.id}.values.${prop.id}`}
         kind="url"
         label={prop.name}
         value={String(v)}
@@ -1433,6 +1451,7 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
   const shown = formatValue(prop, v, m, fmt)
   return (
     <EditableCell
+      saves={`${product.id}.values.${prop.id}`}
       kind={typed ? kind : 'text'}
       label={prop.name}
       value={calculated ? '' : written(v, fmt.decimal)}
