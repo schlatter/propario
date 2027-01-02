@@ -250,8 +250,7 @@ export const de: Messages = {
     returnUntil: (date) => `Rückgabe bis ${date}`,
     matchesIn: (n) => (n === 1 ? '1 passendes Produkt' : `${n} passende Produkte`),
     deleteTitle: (name) => `„${name}“ löschen?`,
-    deleteText:
-      'Alle Produkte, Felder, Anforderungen und Bilder dieses Vergleichs werden gelöscht – auch für alle, mit denen er geteilt ist. Das lässt sich nicht rückgängig machen.',
+    deleteText: 'Alle Produkte, Felder, Anforderungen und Bilder werden gelöscht – auch für alle, mit denen er geteilt ist. Endgültig.',
     newTitle: 'Neuer Vergleich',
     namePlaceholder: 'z. B. Küchenschrank',
     categoryPlaceholder: 'z. B. Möbel',
@@ -270,8 +269,7 @@ export const de: Messages = {
     goal: 'Was suchst du, und wofür?',
     goalHint:
       'In deinen Worten, so wie du es einer Freundin erzählen würdest: wofür es ist, was du jetzt hast und was dich daran stört. Links zu Produkten, die dir gefallen oder die du nicht willst, helfen.',
-    goalPlaceholder:
-      'z. B. Ein leichtes Stativ für den Urlaub, das immer in den Tagesrucksack passt. Unseres bleibt zu Hause, weil es zu sperrig ist: https://…',
+    goalPlaceholder: 'z. B. Leichtes Urlaubsstativ für den Tagesrucksack. Unseres ist zu sperrig und bleibt zu Hause: https://…',
     aiTitle: 'Optional mit KI',
     aiHint:
       'Deine KI schlägt aus deinen Angaben Anforderungen und Kandidaten vor, ein Name genügt. Kopiere ihre Antwort einmal, dann entscheidest du hier, was zählt.',
@@ -498,7 +496,7 @@ export const de: Messages = {
     readAnswer: 'Tabelle übernehmen',
     tableWithoutLinks: 'Keine Links in der Tabelle, also keine Bilder. Bitte deine KI um die vollen Adressen.',
     lostTable: 'Eine Tabelle ging beim Kopieren kaputt. Nimm den Kopieren-Knopf deiner KI und füge sie neu ein.',
-    noTable: 'Darin sind weder eine Tabelle noch Produktlinks. Bitte deine KI um die Tabelle aus der Kopie oder um die Links der Produkte.',
+    noTable: 'Weder Tabelle noch Produktlinks gefunden. Bitte deine KI um die Tabelle aus der Kopie oder die Produktlinks.',
     linksFound: (n) => `Links in der Antwort (${n})`,
     linksHint: 'Hak die Produkte an. Propario liest jede Seite für Bild, Preis und Maße.',
     addLinks: (n) => `${n} ${n === 1 ? 'Produkt' : 'Produkte'} hinzufügen`,
@@ -838,7 +836,7 @@ export const de: Messages = {
     furtherPicture: 'Ein weiteres Bild – die Maßzeichnung, falls die Seite eine hat',
     extras: (n) => `${n} weitere ${n === 1 ? 'Datenblattzeile' : 'Datenblattzeilen'} unter „Importierte Extras“`,
     duplicateTitle: (name) => `„${name}“ ist schon in diesem Vergleich`,
-    duplicateText: 'Der Link wurde schon hinzugefügt, deshalb entsteht kein zweiter Eintrag. Die Shopseite kann zum vorhandenen Folgendes beitragen:',
+    duplicateText: 'Der Link ist schon da. Die Shopseite kann das vorhandene Produkt um Folgendes ergänzen:',
   },
   bulk: {
     updating: (done, total) => `Aktualisiere ${done}/${total} …`,
