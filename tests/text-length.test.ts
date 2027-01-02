@@ -19,17 +19,7 @@ const FOR_AI = new Set(['ai.startFormat', 'ai.linkRule'])
  * Longer than the rule from before it. Shorten one when its page is touched (or move it behind
  * ⓘ as a `…Hint`), then take it off this list; nothing new is added here.
  */
-const KNOWN_LONG = new Set([
-  'ai.noTable',
-  'ai.settings.subscription',
-  'backup.intro',
-  'backup.replaceConfirmText',
-  'filter.builtIn',
-  'filter.helpSyntax',
-  'firstSteps.goalPlaceholder',
-  'home.deleteText',
-  'pageUpdate.duplicateText',
-])
+const KNOWN_LONG = new Set(['ai.settings.subscription', 'backup.intro', 'backup.replaceConfirmText', 'filter.builtIn', 'filter.helpSyntax'])
 
 /** Every text with its key; a function is asked with 2 for each argument (plurals are longer). */
 function texts(messages: object, path = ''): [string, string][] {
