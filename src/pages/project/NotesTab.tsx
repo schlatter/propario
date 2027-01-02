@@ -10,6 +10,7 @@ export function NotesTab({ project }: { project: Project }) {
       <label className="field">
         <span>{m.project.descriptionLabel}</span>
         <CommitTextarea
+          saves={`${project.id}.description`}
           className="textarea"
           rows={3}
           value={project.description}
@@ -20,6 +21,7 @@ export function NotesTab({ project }: { project: Project }) {
       <label className="field">
         <span>{m.project.notesLabel}</span>
         <CommitTextarea
+          saves={`${project.id}.notes`}
           className="textarea"
           rows={16}
           value={project.notes}

@@ -10,6 +10,7 @@ export type EditorKind = 'text' | 'longtext' | 'number' | 'date' | 'url' | 'sele
  * Shows `display` when not editing, and only that to somebody who may only view.
  */
 export function EditableCell({
+  saves,
   kind,
   value,
   display,
@@ -21,6 +22,8 @@ export function EditableCell({
   raw,
   placeholder,
 }: {
+  /** The value it edits, see `useSave`. */
+  saves: string
   kind: EditorKind
   value: string
   display?: ReactNode
@@ -40,7 +43,7 @@ export function EditableCell({
   const cancelled = useRef(false)
   /** What the editing began with: somebody else may change the stored value meanwhile. */
   const from = useRef(value)
-  const save = useSave(onCommit)
+  const save = useSave(saves, onCommit)
   const canEdit = useCanEdit()
 
   useEffect(() => {

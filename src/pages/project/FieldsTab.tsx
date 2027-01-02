@@ -178,6 +178,7 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
       </td>
       <td>
         <CommitInput
+          saves={`${p.id}.name`}
           className="cell-input strong"
           value={p.name}
           aria-label={m.field.name}
@@ -202,6 +203,7 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
       <td>
         {p.type === 'number' ? (
           <CommitInput
+            saves={`${p.id}.unit`}
             className="cell-input"
             value={p.unit}
             placeholder={p.formula ? '' : 'cm'}
@@ -231,6 +233,7 @@ function FieldRow({ prop: p, data, drag }: { prop: PropertyDef; data: ProjectDat
           </>
         ) : p.type === 'select' ? (
           <CommitInput
+            saves={`${p.id}.options`}
             className="cell-input"
             value={p.options.join('; ')}
             placeholder={m.fields.optionsPlaceholder}
@@ -340,6 +343,7 @@ function FormulaRow({ prop: p, properties, offer }: { prop: PropertyDef; propert
           <>
             <span className="muted">×</span>
             <CommitInput
+              saves={`${p.id}.formula.factor`}
               className="cell-input num"
               value={plainNumber(f.factor, fmt.decimal)}
               aria-label={named(m.fields.factor)}

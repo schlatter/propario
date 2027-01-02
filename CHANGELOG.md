@@ -9,6 +9,7 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - Fixed: Escape in a field of a product's details no longer closes them together with what you typed. The first
   Escape takes the text back, the next one closes the details.
 - Fixed: a cell that was only opened and left again no longer overwrites what somebody else changed in it meanwhile.
+- Fixed: _Try again_ after a change that was not saved no longer puts it over a newer one of the same value.
 - Fixed: on a phone, _Side by side_ and a product's details leave room for the values, also when a shop's name is a
   whole sentence. The name takes at most three lines, and in _Side by side_ the picture scrolls away.
 - Fixed: a value with a unit of its own is converted into the unit of its field. Typed or from a table, _1.95 m_ was

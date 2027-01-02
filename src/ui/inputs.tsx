@@ -6,12 +6,17 @@ import { useI18n } from '../i18n'
 import { useCanEdit } from './canEdit'
 import { InfoTip } from './InfoTip'
 
+/** The newest text typed for each value, in whichever field, until it is saved: an older one is not sent again over it. */
+const newest = new Map<string, object>()
+
 /**
  * Saves what was typed into a field. When that fails and may work in a moment, the error carries a
  * `retry` that saves it the same way again, on top of what is stored by then; SaveErrors
- * (src/App.tsx) offers it, also when the field itself is gone. Only the latest text is sent again.
+ * (src/App.tsx) offers it, also when the field itself is gone. Only the newest text is sent again.
+ * `saves` names the value, `<record's id>.<field>`: the same name wherever it can be typed, such as
+ * in the table and in the details.
  */
-export function useSave(onCommit: (v: string) => unknown, settled?: (saved: boolean) => void) {
+export function useSave(saves: string, onCommit: (v: string) => unknown, settled?: (failed: object | null) => void) {
   const commit = useRef(onCommit)
   useEffect(() => {
     commit.current = onCommit
@@ -22,13 +27,15 @@ export function useSave(onCommit: (v: string) => unknown, settled?: (saved: bool
     const account = db // each account has its own cache
     latest.current = mine
     try {
-      await commit.current(text)
-      if (latest.current === mine) settled?.(true)
+      const saving = commit.current(text)
+      if (saving) newest.set(saves, mine) // an emptied name is not saved, so it replaces nothing
+      await saving
+      if (newest.get(saves) === mine) newest.delete(saves)
+      if (latest.current === mine) settled?.(null)
     } catch (e) {
-      if (latest.current === mine) {
-        settled?.(false)
-        if (mayPass(e) && account === db) e.retry = async () => (latest.current === mine && account === db ? save(text) : undefined)
-      }
+      if (latest.current === mine) settled?.(mine)
+      const still = () => newest.get(saves) === mine && account === db
+      if (mayPass(e) && still()) e.retry = async () => (still() ? save(text) : undefined)
       throw e
     }
   }
@@ -40,24 +47,32 @@ export function useSave(onCommit: (v: string) => unknown, settled?: (saved: bool
  * (src/sync.ts) but the typed text stays, marked as not saved: leaving the field sends it again,
  * Escape gives it up.
  */
-function useDraft(value: string, onCommit: (v: string) => unknown, className?: string) {
+function useDraft(saves: string, value: string, onCommit: (v: string) => unknown, className?: string) {
   const { m } = useI18n()
   const [draft, setDraft] = useState(value)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<object | null>(null)
   const sent = useRef<{ from: string; text: string } | null>(null)
+  const typed = useRef(false)
   const settle = () => {
     sent.current = null
-    setFailed(false)
+    setFailed(null)
   }
-  const save = useSave(onCommit, (saved) => (saved ? settle() : setFailed(true)))
-  useEffect(() => setDraft(sent.current?.from === value ? sent.current.text : value), [value])
+  const save = useSave(saves, onCommit, (failed) => (failed ? setFailed(failed) : settle()))
+  useEffect(() => {
+    typed.current = false
+    setDraft(sent.current?.from === value ? sent.current.text : value)
+  }, [value])
+  const type = (text: string) => {
+    typed.current = true
+    setDraft(text)
+  }
 
   const commit = () => {
-    if (draft === value) {
-      // Typed back to what is stored; the same text still on its way stays remembered.
-      if (sent.current?.text !== draft) settle()
-      return
-    }
+    // The same text still on its way stays remembered.
+    if (draft === value && sent.current?.text === draft) return
+    // Typed back to what is stored: only to be saved over an older text that is not saved yet.
+    if (draft === value && !(typed.current && newest.has(saves))) return settle()
+    typed.current = false
     sent.current = { from: value, text: draft }
     void save(draft)
   }
@@ -69,12 +84,14 @@ function useDraft(value: string, onCommit: (v: string) => unknown, className?: s
   useEffect(() => () => leave.current(), [])
 
   const reset = () => {
+    typed.current = false
+    if (newest.get(saves) === failed) newest.delete(saves) // not one on its way
     settle()
     setDraft(value)
   }
   const unsaved = failed && draft !== value
   const mark = unsaved ? { className: `${className ?? ''} unsaved`, 'aria-invalid': true, title: m.errors.notSaved } : {}
-  return { draft, setDraft, commit, reset, mark }
+  return { draft, type, commit, reset, mark }
 }
 
 /** What a field holds, as text: for somebody who may only view (src/ui/canEdit.ts). */
@@ -84,8 +101,11 @@ function FieldValue({ value, type, className = '' }: { value: string; type?: str
   return <span className={['field-value', ...look].join(' ')}>{(type === 'date' && value ? fmt.date(value) : value) || m.common.none}</span>
 }
 
-type CommitInputProps = { value: string; onCommit: (v: string) => unknown } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>
-type CommitTextareaProps = { value: string; onCommit: (v: string) => unknown } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'>
+type CommitInputProps = { saves: string; value: string; onCommit: (v: string) => unknown } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>
+type CommitTextareaProps = { saves: string; value: string; onCommit: (v: string) => unknown } & Omit<
+  TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'value' | 'onChange'
+>
 
 /**
  * Text input that keeps its own draft and commits on blur or Enter.
@@ -96,14 +116,14 @@ export function CommitInput(props: CommitInputProps) {
   return useCanEdit() ? <DraftInput {...props} /> : <FieldValue value={props.value} type={props.type} className={props.className} />
 }
 
-function DraftInput({ value, onCommit, ...rest }: CommitInputProps) {
-  const { draft, setDraft, commit, reset, mark } = useDraft(value, onCommit, rest.className)
+function DraftInput({ saves, value, onCommit, ...rest }: CommitInputProps) {
+  const { draft, type, commit, reset, mark } = useDraft(saves, value, onCommit, rest.className)
   return (
     <input
       {...rest}
       {...mark}
       value={draft}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => type(e.target.value)}
       onBlur={(e) => {
         commit()
         rest.onBlur?.(e)
@@ -129,14 +149,14 @@ export function CommitTextarea(props: CommitTextareaProps) {
   return useCanEdit() ? <DraftTextarea {...props} /> : <FieldValue value={props.value} className={props.className} />
 }
 
-function DraftTextarea({ value, onCommit, ...rest }: CommitTextareaProps) {
-  const { draft, setDraft, commit, reset, mark } = useDraft(value, onCommit, rest.className)
+function DraftTextarea({ saves, value, onCommit, ...rest }: CommitTextareaProps) {
+  const { draft, type, commit, reset, mark } = useDraft(saves, value, onCommit, rest.className)
   return (
     <textarea
       {...rest}
       {...mark}
       value={draft}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => type(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {

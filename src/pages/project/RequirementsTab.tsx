@@ -155,6 +155,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
             )}
             {(canEdit || project.budget != null) && (
               <BudgetRow
+                saves={`${project.id}.budget`}
                 label={m.budget.max}
                 sign="≤"
                 hint={m.budget.maxHint}
@@ -167,6 +168,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
             {/* A minimum is rarely the first thing: it shows once there is a budget (or a minimum). */}
             {(canEdit ? project.budget != null || project.budgetMin != null : project.budgetMin != null) && (
               <BudgetRow
+                saves={`${project.id}.budgetMin`}
                 label={m.budget.min}
                 sign="≥"
                 hint={m.budget.minHint}
@@ -214,6 +216,7 @@ export function RequirementsTab({ data, canEdit, onOpen }: { data: ProjectData; 
 
 /** One budget line, as a row of the requirements: its priority, an amount and what it means. */
 function BudgetRow({
+  saves,
   label,
   sign,
   hint,
@@ -222,6 +225,8 @@ function BudgetRow({
   onValue,
   onPriority,
 }: {
+  /** The value it edits, see `useSave`. */
+  saves: string
   label: string
   sign: '≤' | '≥'
   hint: string
@@ -246,6 +251,7 @@ function BudgetRow({
             {m.field.price} {sign}
           </span>
           <CommitInput
+            saves={saves}
             className="cell-input num"
             inputMode="decimal"
             value={fmt.amount(value)}
@@ -332,7 +338,13 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
         <PrioritySelect className="cell-select" value={req.priority} onChange={(p) => set({ priority: p })} label={named(m.field.priority)} />
       </td>
       <td>
-        <CommitInput className="cell-input strong" value={req.label} onCommit={(v) => v.trim() && set({ label: v.trim() })} aria-label={m.field.requirement} />
+        <CommitInput
+          saves={`${req.id}.label`}
+          className="cell-input strong"
+          value={req.label}
+          onCommit={(v) => v.trim() && set({ label: v.trim() })}
+          aria-label={m.field.requirement}
+        />
       </td>
       <td>
         {req.priority === 'info' ? null : c ? (
@@ -373,6 +385,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
             </select>
             {needsValue(c.op) && (
               <CommitInput
+                saves={`${req.id}.condition.value`}
                 className={`cell-input${ops === TEXT_OPS ? ' text' : ' num'}`}
                 placeholder={ops === TEXT_OPS ? m.requirements.ruleValue : undefined}
                 list={c.target.kind === 'brand' ? 'rule-brands' : undefined}
@@ -417,6 +430,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
       </td>
       <td>
         <CommitInput
+          saves={`${req.id}.category`}
           className="cell-input"
           list="req-categories"
           value={req.category}
@@ -427,6 +441,7 @@ function RequirementRow({ req, data, drag }: { req: Requirement; data: ProjectDa
       </td>
       <td>
         <CommitTextarea
+          saves={`${req.id}.description`}
           className="cell-input"
           rows={1}
           value={req.description}
