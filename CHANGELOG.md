@@ -17,6 +17,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   such texts already there, too: give the field its unit, and _60 cm_ counts again.
 - Fixed: no return deadline is pointed out any more for something that is still on its way or no longer in use. For an
   order, the return and warranty dates are suggested once it has arrived.
+- New: bring back one comparison from a backup. _Add comparisons_ lists what is in the file, and only those that are
+  no longer there are ticked.
 
 ## 0.45.0 — 2027-01-02
 

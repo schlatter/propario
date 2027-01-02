@@ -10,6 +10,7 @@ import { useI18n } from '../i18n'
 import { useConfirm, useToast } from '../ui/Dialog'
 import { Glyph } from '../ui/Glyph'
 import { PageHeading } from '../ui/PageHeading'
+import { RestoreChoice } from '../ui/RestoreChoice'
 
 export function BackupPage() {
   const { m, fmt } = useI18n()
@@ -105,6 +106,7 @@ export function BackupPage() {
             <input
               type="file"
               accept="application/json,.json"
+              disabled={busy}
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0]
@@ -124,12 +126,9 @@ export function BackupPage() {
             <p>
               <b>{m.backup.fileSummary(file.projects.length, file.products.length, file.exportedAt ? fmt.dateTime(file.exportedAt) : '?')}</b>
             </p>
-            <div className="grid-2">
+            <div className="grid-2" style={{ alignItems: 'start' }}>
               <div className="panel stack" style={{ padding: 16 }}>
-                <button className="btn primary" disabled={busy} onClick={() => restore(() => restoreMerge(file), m.backup.restored)}>
-                  {m.backup.merge}
-                </button>
-                <span className="muted small">{m.backup.mergeHint}</span>
+                <RestoreChoice file={file} busy={busy} onAdd={(chosen) => restore(() => restoreMerge(file, chosen), m.backup.restored)} />
               </div>
               {file.kind === 'full' && (
                 <div className="panel stack" style={{ padding: 16, marginTop: 0 }}>
