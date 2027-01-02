@@ -1955,6 +1955,39 @@ table.compare {
 .compare thead th.rowhead {
   z-index: 3;
 }
+/* Little height: the picture scrolls away and the name stays, or there is no room for the values.
+   A product without a picture keeps the height of one free, so all names stay in one line. */
+@media (max-width: 600px), (max-height: 500px) {
+  .compare:not(.duel):has(.head-pic) thead th {
+    top: -132px;
+  }
+  .compare:not(.duel):has(.head-pic) thead th:not(.rowhead, :has(.head-pic))::before {
+    content: '';
+    display: block;
+    height: 134px;
+  }
+  /* Reached with the keyboard, a picture comes back into sight. */
+  .compare:not(.duel):has(.head-pic:focus-visible) thead th {
+    top: 0;
+  }
+}
+/* These heads stay in sight while the rest scrolls: a shop's name of a whole sentence may not fill
+   the screen. All of it is in the field Model. */
+.compare:not(.duel) .head-name,
+#drawer-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* The limit would cut off the focus frame of the link inside: the name carries it. */
+.compare .head-name:has(a:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.compare .head-name a:focus-visible {
+  outline: none;
+}
 .compare tr.differs td {
   background: var(--diff);
 }

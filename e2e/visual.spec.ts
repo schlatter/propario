@@ -69,6 +69,45 @@ test('no tab of a comparison makes the page wider than a phone', async ({ browse
   await page.close()
 })
 
+/** Shops put a whole sentence into the name. The heads that stay in sight leave room for what is below them. */
+test('a very long name leaves room for the values on a phone', async ({ browser }) => {
+  const size = { width: 375, height: 667 }
+  const page = await browser.newPage({ viewport: size, locale: 'en-GB', hasTouch: true, isMobile: true })
+  await demo(page)
+  await page.getByRole('button', { name: 'Arvika', exact: true }).click()
+  const details = page.locator('dialog.drawer')
+  const model = details.getByRole('textbox', { name: 'Model', exact: true })
+  const long = 'WH-1000XM5 wireless headphones with industry-leading noise cancelling, '.repeat(3).slice(0, 170)
+  await model.fill(long)
+  await model.press('Enter')
+  await expect(page.locator('#drawer-title')).toHaveText(long)
+  expect((await details.locator('.drawer-head').boundingBox())!.height).toBeLessThan(size.height / 3)
+  await details.getByRole('button', { name: 'Close', exact: true }).click()
+  for (const name of [/^Select for comparison: .*WH-1000XM5/, /^Select for comparison: .*Kanto$/]) await page.getByRole('checkbox', { name }).check()
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  // Scrolled down inside its box, which fills the screen then.
+  await page.locator('.compare-wrap').evaluate((box) => {
+    box.scrollIntoView()
+    box.scrollTop = 300
+  })
+  const readable = () =>
+    page.locator('.compare-wrap').evaluate((box) => {
+      const head = Math.max(...[...box.querySelectorAll('thead th')].map((th) => th.getBoundingClientRect().bottom))
+      const end = Math.min(box.getBoundingClientRect().bottom, innerHeight)
+      return [...box.querySelectorAll('tbody tr:not(.group)')].filter((row) => {
+        const { top, bottom } = row.getBoundingClientRect()
+        return top >= head - 1 && bottom <= end + 1
+      }).length
+    })
+  expect(await readable()).toBeGreaterThanOrEqual(3)
+  await expect(page.locator('.compare .num-delta').first()).toBeVisible()
+  await expect(page.locator('.compare .num-delta', { hasText: 'WH-1000XM5' })).toHaveCount(0)
+  // The name is still there, the picture is not.
+  await expect(page.locator('.compare .head-name').first()).toBeInViewport()
+  await expect(page.locator('.compare .head-img').first()).not.toBeInViewport({ ratio: 0.1 })
+  await page.close()
+})
+
 /** An open menu is fully on the screen, with 8 px to each side, and nothing lies on top of it. */
 test('menus of a card and of the pictures are fully in sight on a phone', async ({ browser }) => {
   for (const locale of ['en-GB', 'de-DE']) {

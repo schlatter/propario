@@ -9,6 +9,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - Fixed: Escape in a field of a product's details no longer closes them together with what you typed. The first
   Escape takes the text back, the next one closes the details.
 - Fixed: a cell that was only opened and left again no longer overwrites what somebody else changed in it meanwhile.
+- Fixed: on a phone, _Side by side_ and a product's details leave room for the values, also when a shop's name is a
+  whole sentence. The name takes at most three lines, and in _Side by side_ the picture scrolls away.
 
 ## 0.45.0 — 2027-01-02
 

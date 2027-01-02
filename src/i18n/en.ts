@@ -1062,8 +1062,8 @@ export const en = {
     best: 'best',
     worst: 'worst',
     toBest: (signed: string) => `${signed} to the best`,
-    toFirst: (signed: string, name: string) => `${signed} to ${name}`,
-    sameAsFirst: (name: string) => `same as ${name}`,
+    toFirst: (signed: string) => `${signed} to the first`,
+    sameAsFirst: 'same as the first',
   },
   pictureView: {
     use: 'Use as',

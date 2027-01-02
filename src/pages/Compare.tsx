@@ -355,7 +355,6 @@ export function Comparison({
     // From zero when all values are positive (lengths, prices); otherwise between smallest and largest.
     const share = (n: number, i: number) => (Math.min(...known) >= 0 ? (top > 0 ? n / top : 0) : r.scale[i])
     const first = nums[0]
-    const firstName = products[0].model || displayName(products[0], m)
     return {
       key,
       label,
@@ -375,8 +374,8 @@ export function Comparison({
                 <i style={{ width: `${Math.max(2, s * 100)}%` }} />
               </span>
             )}
-            {d !== null && d !== 0 && <span className="num-delta">{better ? m.compare.toBest(signed(d)) : m.compare.toFirst(signed(d), firstName)}</span>}
-            {d === 0 && !better && i > 0 && <span className="num-delta">{m.compare.sameAsFirst(firstName)}</span>}
+            {d !== null && d !== 0 && <span className="num-delta">{better ? m.compare.toBest(signed(d)) : m.compare.toFirst(signed(d))}</span>}
+            {d === 0 && !better && i > 0 && <span className="num-delta">{m.compare.sameAsFirst}</span>}
           </span>
         )
       }),
