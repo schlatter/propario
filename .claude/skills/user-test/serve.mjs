@@ -65,7 +65,7 @@ server.stdout.on('data', (chunk) => process.stdout.write(`[server] ${chunk}`))
 const phone = { viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
 const desktop = { viewport: { width: 1440, height: 900 } }
 // Copying works after a tap, as on a real device; without this the test browser refuses it.
-const german = { locale: 'de-DE', timezoneId: 'Europe/Berlin', permissions: ['clipboard-read', 'clipboard-write'] }
+const german = { locale: 'de-DE', timezoneId: 'Europe/Berlin', permissions: ['clipboard-write'] }
 
 const browser = await chromium.launch()
 try {

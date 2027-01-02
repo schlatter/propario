@@ -36,7 +36,7 @@ confirms by itself. Then open the invitation you were given.
    your mind about one.
 7. Let your AI chat look for more. Get from the app what you would paste there. Then be that AI: answer
    what it asks for, with two invented desks and links under `https://shop.example/`, and bring the
-   answer back into the app. Does the app take it as you expect?
+   answer back into the app. Open no real chat. Does the app take it as you expect?
 8. Look at your best two next to each other and decide on one. Ordered today, it comes on Friday: note
    it.
 9. Your flatmate Mia should say what she thinks, without having to sign up. Get something you could

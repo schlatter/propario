@@ -32,7 +32,7 @@ lead nowhere, and the sofa pictures are simple drawings; none of that is a findi
 2. In the sofa comparison: the shop told you something about the "Kanto". Write it into your notes
    on it. Halfway you notice that it was about the "Mira": leave the Kanto as it was, without
    saving, and write it there.
-3. Grace likes the long green sofa with the bed function and the storage box. Put it next to two others
+3. Grace likes the sofa with the bed function and the storage box. Put it next to two others
    you both like. Which differences matter? Is everything you need in sight while you read down?
 4. You and Grace do not agree on the first place. Let the app find out which two or three you want
    most, and then what you both could live with. Does the result follow from what you two said?
