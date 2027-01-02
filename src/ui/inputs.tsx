@@ -100,7 +100,10 @@ export function CommitInput({
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
         if (e.key === 'Escape') {
-          if (draft !== value) e.preventDefault()
+          // A half-typed date: the browser gives it as empty, and only the field itself can clear it.
+          const half = e.currentTarget.validity.badInput
+          if (draft !== value || half) e.preventDefault()
+          if (half) e.currentTarget.value = value
           reset()
           e.stopPropagation()
         }
