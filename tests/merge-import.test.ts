@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/db'
 import { makeProduct, makeProperty } from '../src/db/factories'
 import { addProduct, addProperty, createProject, mergeProducts } from '../src/db/repo'
 import { productTable } from '../src/domain/ai-export'
+import * as active from '../src/i18n/active'
 import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
 import { analyzeGrids, buildBundles } from '../src/import/excel'
@@ -222,6 +223,60 @@ describe('units of a column', () => {
         ['new', {}],
       ])
     }
+  })
+})
+
+describe('a value with a unit of its own', () => {
+  const height = makeProperty('p', { name: 'Höhe', type: 'number', unit: 'cm' })
+  const weight = makeProperty('p', { name: 'Gewicht', type: 'number', unit: 'kg' })
+  const table = (header: string, cells: string[]) => textToGrids(`Modell;Preis;${header}\n${cells.map((c, i) => `M${i};9;${c}`).join('\n')}`)
+  const into = (fields: (typeof height)[], header: string, ...cells: string[]) => {
+    const plan = planMerge(table(header, cells), [], fields)!
+    return { units: plan.newFields.map((f) => f.unit), values: plan.items.map((i) => Object.values(i.incoming.values)[0]) }
+  }
+  const imported = (header: string, ...cells: string[]) => {
+    const [{ properties, products }] = buildBundles(analyzeGrids({ T: table(header, cells)[0] }, 'T.csv', { people: [] }))
+    return { units: properties.map((p) => p.unit), values: products.map((p) => Object.values(p.values)[0]) }
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([en, de])('is converted into the field, and lends its unit to no other', (m) => {
+    vi.spyOn(active, 'activeDecimal').mockReturnValue(m === de ? ',' : '.')
+    expect(into([height], 'Höhe', '146 cm', '1,95 m', '138 cm').values).toEqual([146, 195, 138])
+    expect(into([height], 'Höhe', '146', '1.95 m', '138').values).toEqual([146, 195, 138])
+    expect(into([height], 'Höhe', '146', '1,95 Meter', '1380 mm').values).toEqual([146, 195, 138])
+    expect(into([weight], 'Gewicht', '1,2 kg', '850 g').values).toEqual([1.2, 0.85])
+    expect(into([height], 'Höhe', m === de ? '1.950 mm' : '1,950 mm').values).toEqual([195])
+    // The header speaks for the numbers that bring none.
+    expect(into([height], 'Höhe (mm)', '1460', '1,95 m', '138 cm').values).toEqual([146, 195, 138])
+  })
+
+  it('agrees with the others in a field the table creates, and in a new comparison', () => {
+    for (const read of [(h: string, ...c: string[]) => into([], h, ...c), imported]) {
+      expect(read('Höhe', '146 cm', '1,95 m', '138 cm')).toEqual({ units: ['cm'], values: [146, 195, 138] })
+      expect(read('Höhe (cm)', '146', '1,95 m', '138')).toEqual({ units: ['cm'], values: [146, 195, 138] })
+      expect(read('Gewicht', '1,2 kg', '850 g')).toEqual({ units: ['kg'], values: [1.2, 0.85] })
+      // Nothing says what 146 is: no metres, and the metres are not 1.95 of it.
+      expect(read('Höhe', '146', '1,95 m', '138')).toEqual({ units: [''], values: [146, '1,95 m', 138] })
+    }
+  })
+
+  it('stays text where it does not belong to the field', () => {
+    expect(into([height], 'Höhe', '146 cm', '3 kg').values).toEqual([146, '3 kg'])
+    expect(into([height], 'Höhe', '3 kg', '24 Zoll').values).toEqual([undefined, undefined])
+    expect(into([], 'Höhe', '146 cm', '138 cm', '3 kg').values).toEqual([146, 138, '3 kg'])
+  })
+
+  it('fills a field without a unit in one unit', () => {
+    expect(into([makeProperty('p', { name: 'Gewicht', type: 'number' })], 'Gewicht', '1,2 kg', '850 g').values).toEqual([1.2, 0.85])
+  })
+
+  it('may be a short or another way to write the field’s', () => {
+    const read = (unit: string, cell: string) => into([makeProperty('p', { name: 'Wert', type: 'number', unit })], 'Wert', cell).values[0]
+    expect(read('kWh/a', '150 kWh')).toBe(150)
+    expect(read('€/Stück', '3 €')).toBe(3)
+    expect(read('Stunden', '5 h')).toBe(5)
+    expect(read('Wochen', '6 Wochen')).toBe(6)
   })
 })
 

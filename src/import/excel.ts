@@ -21,7 +21,7 @@ import {
   toCents,
   AMOUNT,
 } from '../domain/values'
-import { inUnit } from '../domain/page-import'
+import { inUnit, numberIn } from '../domain/page-import'
 import { normalizeGtin } from '../shared/product-facts.ts'
 import {
   askedTokens,
@@ -36,6 +36,7 @@ import {
   norm,
   splitUnit,
   suggestCategory,
+  unitWord,
   wordAfterNumber,
 } from './normalize'
 import { priorityFor, productTargetFor, reqTargetFor, sectionKind, SINGLE_TARGETS, type FieldTarget, type ReqTarget } from './synonyms'
@@ -101,6 +102,8 @@ export interface ColumnMapping {
   propertyName: string
   propertyType: PropertyType
   unit: string
+  /** The unit of numbers that bring none, where it is not `unit`. */
+  bareUnit?: string
   options: string[]
   /** False when the mapping is a guess the user should look at. */
   confident: boolean
@@ -401,8 +404,11 @@ export function inferType(values: Cell[]): { type: PropertyType; unit: string; o
   // One value alone counts too, also as text ("3" in a pasted table with one row).
   const singleIsNumber = n === 1 && isNum(values[0], texts[0])
   if (numeric >= 2 ? numeric / n >= 0.6 : singleIsNumber) {
-    const suffixes = new Set(texts.filter((t, i) => typeof values[i].v === 'string' && isUnit(unitOf(t))).map(unitOf))
-    return { type: 'number', unit: suffixes.size === 1 ? [...suffixes][0] : '', options: [] }
+    const units = texts.filter((t, i) => typeof values[i].v === 'string' && isUnit(unitOf(t))).map(unitOf)
+    const count = (u: string) => units.filter((x) => unitWord(x) === unitWord(u)).length
+    // The one most values bring. Where most bring none, it says nothing about the others.
+    const unit = units.length * 2 >= numeric ? units.reduce((a, b) => (count(b) > count(a) ? b : a), units[0] ?? '') : ''
+    return { type: 'number', unit, options: [] }
   }
   const distinct = [...new Set(texts)]
   const withDigits = distinct.filter((d) => /\d/.test(d)).length
@@ -552,7 +558,10 @@ export function rowToProduct(row: (Cell | null)[], draft: SheetDraft, projectId:
         const id = propIds.get(col.index)
         if (!id) break
         const raw = cell.v instanceof Date ? cell.v : typeof cell.v === 'number' || typeof cell.v === 'boolean' ? cell.v : text
-        const coerced = coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw, activeDecimal())
+        const coerced =
+          col.propertyType === 'number'
+            ? numberIn(raw, col.unit, activeDecimal(), col.bareUnit)
+            : coerceValue(col.propertyType, col.propertyType === 'url' ? (cell.link ?? text) : raw, activeDecimal())
         if (coerced.value !== null) p.values[id] = coerced.value
         break
       }

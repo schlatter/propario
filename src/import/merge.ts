@@ -19,11 +19,11 @@ import { sameLink, withoutTracking } from '../domain/links'
 import { withCalculated, isCalculated } from '../domain/formula'
 import { atLevel, gaps, isReversed, levelOf, summarize } from '../domain/requirements'
 import { planRule, planRules, ruleFromText, type RulePlan } from '../domain/start'
-import { hostOf } from '../domain/values'
+import { hostOf, parseNumber } from '../domain/values'
 import { activeDecimal } from '../i18n/active'
-import { byMeaning, byName, fieldFor, inUnit, meaning } from '../domain/page-import'
+import { byMeaning, byName, fieldFor, inUnit, meaning, numberIn } from '../domain/page-import'
 import { analyzeSheet, cellText, parseRuleText, productRows, rowToProduct, type ColumnMapping, type DraftRequirement, type Grid } from './excel'
-import { bracketUnit, fieldUnit, norm, splitUnit } from './normalize'
+import { bracketUnit, fieldUnit, norm, splitUnit, valueUnit } from './normalize'
 import { DECISION_TARGETS, productTargetFor } from './synonyms'
 
 export interface MergeColumn {
@@ -273,6 +273,12 @@ export function previewProducts(
   }
 }
 
+/** Whether a column can fill a field in this unit: its header's belongs there, and not every cell brings one that does not. */
+function fits(headed: string, unit: string, cells: string[]): boolean {
+  const foreign = (t: string) => parseNumber(t) !== null && valueUnit(t) !== '' && !numberIn(t, unit, activeDecimal()).ok
+  return inUnit(1, headed, unit) !== null && !(unit && cells.length && cells.every(foreign))
+}
+
 function plan(
   grid: Grid,
   mapped: ColumnMapping[],
@@ -284,8 +290,11 @@ function plan(
   const columns: MergeColumn[] = []
   const newFields: NewField[] = []
   const propIds = new Map<number, string>()
-  /** Columns whose numbers need converting into the field's unit. */
-  const units = new Map<string, { from: string; to: string }>()
+  const cellsOf = (index: number) =>
+    grid
+      .slice(draft.headerRow + 1, draft.dataEnd)
+      .map((row) => cellText(row[index]))
+      .filter(Boolean)
 
   for (const col of mapped) {
     // A column named exactly like a field of the comparison is that field, even if the name
@@ -306,19 +315,23 @@ function plan(
     col.target = 'property'
     const prop = exact ?? byMeaning(properties, col.propertyName) ?? byMeaning(properties, col.header)
     // A header that is the field's whole name brings no unit of its own ("Höhe min").
-    if (exact && norm(exact.name) === norm(col.header) && !bracketUnit(col.header).unit && col.unit === splitUnit(col.header).unit) col.unit = ''
+    const headed = exact && norm(exact.name) === norm(col.header) ? bracketUnit(col.header).unit : splitUnit(col.header).unit
     if (prop?.formula) {
       // Worked out here: a table's number would only stand in its way.
       columns.push({ header: col.header, kind: 'ignore', target: '' })
       col.target = 'ignore'
-    } else if (prop?.type === 'number' && col.unit && inUnit(1, col.unit, fieldUnit(prop)) === null) {
+    } else if (prop?.type === 'number' && !fits(headed, fieldUnit(prop), cellsOf(col.index))) {
       // Kilograms are no centimetres: nothing says what such a number means in this field.
       columns.push({ header: col.header, kind: 'ignore', target: '' })
       col.target = 'ignore'
     } else if (prop) {
       propIds.set(col.index, prop.id)
       col.propertyType = prop.type
-      if (prop.type === 'number') units.set(prop.id, { from: col.unit, to: fieldUnit(prop) })
+      if (prop.type === 'number') {
+        // A field without a unit takes the column's, so that its numbers at least agree with each other.
+        col.unit = fieldUnit(prop) || headed || col.unit
+        col.bareUnit = headed || col.unit
+      }
       columns.push({ header: col.header, kind: 'field', target: prop.id })
     } else if (col.samples.length) {
       const key = `${NEW_KEY}${col.index}`
@@ -342,10 +355,6 @@ function plan(
     // Nothing but what was left out: no product.
     if (!draft.columns.some((c) => c.target !== 'ignore' && (cellText(grid[r]?.[c.index]) || grid[r]?.[c.index]?.link))) continue
     const incoming = rowToProduct(grid[r] ?? [], draft, '', propIds)
-    for (const [id, u] of units) {
-      const v = incoming.values[id]
-      if (typeof v === 'number') incoming.values[id] = inUnit(v, u.from, u.to)
-    }
     // A link as Propario keeps it (utm_source=chatgpt.com … dropped), its shop as the retailer.
     if (incoming.url) {
       incoming.url = withoutTracking(incoming.url)

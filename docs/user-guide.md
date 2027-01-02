@@ -139,7 +139,7 @@ a requirement such as _Width at most 60 cm_, from a shop page or from an importe
 change one yourself, choose _Edit fields_ at the top of **Columns** above the table, or
 open the _Fields_ tab once there is one. A field has a type – text,
 number (with a unit), yes/no, date, choice, rating or link – and can say whether **smaller or
-larger is better**. In _Side by side_ the best value then shows green and the worst red.
+larger is better**. A number typed or pasted with another unit is converted: _1.95 m_ becomes 195 cm. In _Side by side_ the best value then shows green and the worst red.
 _Quick add_ offers common fields such as width, height, depth and weight.
 
 **Calculated fields:** a number field can work itself out from the price and other number fields. Choose

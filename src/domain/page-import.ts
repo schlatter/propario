@@ -13,7 +13,7 @@
  *   the shop rather than the product (shipping, payment, manufacturer address, notes).
  */
 import type { Product, PropertyDef, PropertyValue } from '../db/types'
-import { MAX_NAME, norm, splitUnit, unitWord } from '../import/normalize.ts'
+import { MAX_NAME, norm, splitUnit, unitWord, valueUnit } from '../import/normalize.ts'
 import type { ProductFacts, Spec } from '../shared/product-facts.ts'
 import { isLego, legoField, legoUnit, setNumber } from './lego.ts'
 import { bestOffer } from './offers.ts'
@@ -102,6 +102,21 @@ export function convert(n: number, from: string, to: string): number | null {
 
 /** A number in the unit of its field. Where one of the two names no unit, nothing says they differ; null as in `convert`. */
 export const inUnit = (n: number, from: string, to: string) => (from && to ? convert(n, from, to) : n)
+
+/**
+ * A number from a cell in the unit of its field, `to`: "1,95 m" is 195 in cm. Its own unit counts;
+ * without one it is in `bare`, the unit of its column. One that does not belong to the field ("3 kg"
+ * for a height) stays text, as in `coerceValue`.
+ */
+export function numberIn(raw: unknown, to: string, decimal: Decimal, bare = to): { ok: boolean; value: PropertyValue } {
+  const c = coerceValue('number', raw, decimal)
+  if (typeof c.value !== 'number') return c
+  const own = typeof raw === 'string' ? valueUnit(raw) : ''
+  // "150 kWh" for kWh/a and "3 €" for €/Stück: the short way to write the same.
+  const short = own && unitWord(to).startsWith(`${unitWord(own)}/`)
+  const n = !own ? inUnit(c.value, bare, to) : short ? c.value : convert(c.value, own, to)
+  return n === null ? { ok: false, value: String(raw) } : { ok: true, value: n }
+}
 
 /**
  * "60,5 cm", "ca. 51 kg", "Gesamtgewicht ca. 51 kg" → the number at the end with its unit; the

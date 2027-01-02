@@ -76,6 +76,11 @@ export function unitWord(unit: string): string {
     .replace(/(er|gram)s$/, '$1')
   return Object.hasOwn(UNIT_WORDS, u) ? UNIT_WORDS[u] : u
 }
+/** The unit a number brings itself, as it is written: "1,95 m" → "m". Empty for "1,95" and "3 Stück". */
+export function valueUnit(text: string): string {
+  const unit = text.replace(/^.*\d[.,]*/s, '').trim()
+  return isUnit(unitWord(unit)) ? unit : ''
+}
 /** Written out ("Zentimeter"), not as its sign. */
 const isUnitWord = (s: string) => /^\p{L}{4,}$/u.test(s) && isUnit(unitWord(s))
 
