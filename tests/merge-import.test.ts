@@ -1,12 +1,14 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from 'vitest'
+import * as XLSX from 'xlsx'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/db'
 import { makeProduct, makeProperty } from '../src/db/factories'
 import { addProduct, addProperty, createProject, mergeProducts } from '../src/db/repo'
 import { productTable } from '../src/domain/ai-export'
+import * as active from '../src/i18n/active'
 import { de } from '../src/i18n/de'
 import { en } from '../src/i18n/en'
-import { analyzeGrids, buildBundles } from '../src/import/excel'
+import { analyzeGrids, buildBundles, sheetToGrid } from '../src/import/excel'
 import { onlyForNew, planMerge } from '../src/import/merge'
 import { textToGrids } from '../src/import/table-text'
 import { testServer } from './helpers/server'
@@ -222,6 +224,133 @@ describe('units of a column', () => {
         ['new', {}],
       ])
     }
+  })
+})
+
+describe('a value with a unit of its own', () => {
+  const height = makeProperty('p', { name: 'Höhe', type: 'number', unit: 'cm' })
+  const weight = makeProperty('p', { name: 'Gewicht', type: 'number', unit: 'kg' })
+  const table = (header: string, cells: string[]) => textToGrids(`Modell;Preis;${header}\n${cells.map((c, i) => `M${i};9;${c}`).join('\n')}`)
+  const into = (fields: (typeof height)[], header: string, ...cells: string[]) => {
+    const plan = planMerge(table(header, cells), [], fields)!
+    return {
+      names: plan.newFields.map((f) => f.name),
+      units: plan.newFields.map((f) => f.unit),
+      values: plan.items.map((i) => Object.values(i.incoming.values)[0]),
+    }
+  }
+  const imported = (header: string, ...cells: string[]) => {
+    const [{ properties, products }] = buildBundles(analyzeGrids({ T: table(header, cells)[0] }, 'T.csv', { people: [] }))
+    return { units: properties.map((p) => p.unit), values: products.map((p) => Object.values(p.values)[0]) }
+  }
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([en, de])('is converted into the field, and lends its unit to no other', (m) => {
+    vi.spyOn(active, 'activeDecimal').mockReturnValue(m === de ? ',' : '.')
+    expect(into([height], 'Höhe', '146 cm', '1,95 m', '138 cm').values).toEqual([146, 195, 138])
+    expect(into([height], 'Höhe', '146', '1.95 m', '138').values).toEqual([146, 195, 138])
+    expect(into([height], 'Höhe', '146', '1,95 Meter', '1380 mm').values).toEqual([146, 195, 138])
+    expect(into([weight], 'Gewicht', '1,2 kg', '850 g').values).toEqual([1.2, 0.85])
+    expect(into([height], 'Höhe', m === de ? '1.950 mm' : '1,950 mm').values).toEqual([195])
+    // The header speaks for the numbers that bring none.
+    expect(into([height], 'Höhe (mm)', '1460', '1,95 m', '138 cm').values).toEqual([146, 195, 138])
+  })
+
+  it('agrees with the others in a field the table creates, and in a new comparison', () => {
+    for (const read of [
+      (h: string, ...c: string[]) => {
+        const { units, values } = into([], h, ...c)
+        return { units, values }
+      },
+      imported,
+    ]) {
+      expect(read('Höhe', '146 cm', '1,95 m', '138 cm')).toEqual({ units: ['cm'], values: [146, 195, 138] })
+      expect(read('Höhe (cm)', '146', '1,95 m', '138')).toEqual({ units: ['cm'], values: [146, 195, 138] })
+      expect(read('Gewicht', '1,2 kg', '850 g')).toEqual({ units: ['kg'], values: [1.2, 0.85] })
+      // Nothing says what 146 is: no metres, and the metres are not 1.95 of it.
+      expect(read('Höhe', '146', '1,95 m', '138')).toEqual({ units: [''], values: [146, '1,95 m', 138] })
+      expect(read('Höhe', '146', '1,95 m')).toEqual({ units: [''], values: [146, '1,95 m'] })
+      // The last word of a name is no unit where the numbers bring another.
+      expect(read('Höhe min', '65 cm', '60 cm')).toEqual({ units: ['cm'], values: [65, 60] })
+    }
+    expect(into([], 'Höhe min', '65 cm').names).toEqual(['Höhe min'])
+    expect(into([], 'Speicher GB', '1 TB', '512 GB', '2 TB')).toEqual({ names: ['Speicher'], units: ['GB'], values: ['1 TB', 512, '2 TB'] })
+  })
+
+  it('agrees with the others also where somebody corrects the column in the wizard', () => {
+    const corrected = (change: object, ...cells: string[]) => {
+      const draft = analyzeGrids({ T: table('Höhe', cells)[0] }, 'T.csv', { people: [] })
+      Object.assign(draft.sheets[0].columns.at(-1)!, change)
+      return buildBundles(draft)[0].products.map((p) => Object.values(p.values)[0])
+    }
+    expect(corrected({ unit: 'mm' }, '146 cm', '1,95 m')).toEqual([1460, 1950])
+    expect(corrected({ unit: '' }, '146 cm', '138 cm')).toEqual([146, 138])
+    expect(corrected({ propertyType: 'number' }, '146 cm', '138 cm', 'k.A.', 'offen')).toEqual([146, 138, 'k.A.', 'offen'])
+  })
+
+  it('counts where only the format of a workbook shows it', () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['Modell', 'Preis', 'Höhe', 'Anteil'],
+      ['A', 9, 1.95, 0.8],
+    ])
+    Object.assign(sheet.C2, { z: '0.00 "m"', w: '1.95 m' })
+    Object.assign(sheet.D2, { z: '0 %', w: '80 %' })
+    const share = makeProperty('p', { name: 'Anteil', type: 'number', unit: '%' })
+    const plan = planMerge([sheetToGrid(sheet)], [], [height, share])!
+    expect(plan.items[0].incoming.values).toEqual({ [height.id]: 195, [share.id]: 0.8 })
+    // What does not fit stays as it is shown: "3" alone would count as 3 cm.
+    const heavy = XLSX.utils.aoa_to_sheet([
+      ['Modell', 'Preis', 'Höhe'],
+      ['A', 9, 146],
+      ['B', 9, 3],
+    ])
+    Object.assign(heavy.C3, { z: '0 "kg"', w: '3 kg' })
+    expect(planMerge([sheetToGrid(heavy)], [], [height])!.items.map((i) => i.incoming.values[height.id])).toEqual([146, '3 kg'])
+  })
+
+  it('reads a large table with units at once', () => {
+    const rows = Array.from({ length: 2000 }, (_, i) => `M${i};9;${Array(20).fill('1 m').join(';')}`)
+    const grids = textToGrids(`Modell;Preis;${Array.from({ length: 20 }, (_, i) => `Feld ${i}`).join(';')}\n${rows.join('\n')}`)
+    const start = performance.now()
+    expect(planMerge(grids, [], [])!.items).toHaveLength(2000)
+    expect(performance.now() - start).toBeLessThan(5000)
+  })
+
+  it('stays text where it does not belong to the field', () => {
+    expect(into([height], 'Höhe', '146 cm', '3 kg').values).toEqual([146, '3 kg'])
+    expect(into([height], 'Höhe', '3 kg', '24 Zoll').values).toEqual([undefined, undefined])
+    expect(into([], 'Höhe', '146 cm', '138 cm', '3 kg').values).toEqual([146, 138, '3 kg'])
+    expect(into([height], 'Höhe', '146 cm', '24 in', '5 ft', '12 dm').values).toEqual([146, '24 in', '5 ft', '12 dm'])
+    expect(into([weight], 'Gewicht', '1 kg', '3 lbs', '10 oz', '500 mg', '2 t').values).toEqual([1, '3 lbs', '10 oz', '500 mg', '2 t'])
+    // A cell without a number does not let the others in.
+    expect(into([height], 'Höhe', '24 Zoll', 'k.A.', '27 Zoll').values).toEqual([undefined, undefined, undefined])
+  })
+
+  it('fills a field without a unit in one unit', () => {
+    expect(into([makeProperty('p', { name: 'Gewicht', type: 'number' })], 'Gewicht', '1,2 kg', '850 g').values).toEqual([1.2, 0.85])
+    const bare = makeProperty('p', { name: 'Höhe min', type: 'number' })
+    expect(into([makeProperty('p', { name: 'Höhe', type: 'number' })], 'Höhe min', '65 cm', '60 cm').values).toEqual([65, 60])
+    expect(into([bare], 'Höhe min', '65 cm', '0,6 m', '70 cm', 'k.A.', 'offen').values).toEqual([65, 60, 70, 'k.A.', 'offen'])
+  })
+
+  it('may be a short or another way to write the field’s', () => {
+    const read = (unit: string, cell: string) => into([makeProperty('p', { name: 'Wert', type: 'number', unit })], 'Wert', cell).values[0]
+    expect(read('kWh/a', '150 kWh')).toBe(150)
+    expect(read('€/Stück', '3 €')).toBe(3)
+    expect(read('Stunden', '5 h')).toBe(5)
+    expect(read('Wochen', '6 Wochen')).toBe(6)
+    expect(read('kWh', '150 kWh/a')).toBe(150)
+    expect(read('€ pro Monat', '9,99 €')).toBe(9.99)
+    expect(read('Liter/100 km', '5 l')).toBe(5)
+    expect(read('m2', '20 m²')).toBe(20)
+    expect(read('Std.', '5 h')).toBe(5)
+    expect(read('Prozent', '80 %')).toBe(80)
+    expect(read('in', '27 inch')).toBe(27)
+    expect(read('dB (A)', '38 dB')).toBe(38)
+    expect(read('lbs', '3 lb')).toBe(3)
+    expect(read('lb', '3 lbs')).toBe(3)
+    expect(read('Tonnen', '2 t')).toBe(2)
+    expect(read('Kilo', '10 kg')).toBe(10)
   })
 })
 

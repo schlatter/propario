@@ -6,6 +6,7 @@
  */
 import type { Formula, FormulaPart, Product, PropertyDef } from '../db/types'
 import { norm } from '../import/normalize.ts'
+import { inFieldUnit } from './page-import.ts'
 import { eitherNumber } from './values.ts'
 
 const empty = (v: unknown) => v === undefined || v === null || v === ''
@@ -17,8 +18,9 @@ function rounded(n: number): number {
 }
 
 /** The result for one product; null while a part is missing or it cannot be worked out (÷ 0). */
-export function calculate(f: Formula, p: Pick<Product, 'price' | 'values'>): number | null {
-  const part = (x: FormulaPart) => eitherNumber(x === 'price' ? p.price : p.values?.[x])
+export function calculate(f: Formula, p: Pick<Product, 'price' | 'values'>, properties: PropertyDef[] = []): number | null {
+  const field = (id: string) => properties.find((x) => x.id === id)
+  const part = (x: FormulaPart) => eitherNumber(x === 'price' ? p.price : inFieldUnit(field(x), p.values?.[x]))
   const a = part(f.a)
   const b = part(f.b)
   if (a === null || b === null) return null
@@ -39,7 +41,7 @@ export function withCalculated(products: Product[], properties: PropertyDef[]): 
     const filled = new Set<string>()
     for (const x of fields) {
       if (!empty(values[x.id])) continue
-      values[x.id] = calculate(x.formula!, p)
+      values[x.id] = calculate(x.formula!, p, properties)
       if (values[x.id] !== null) filled.add(x.id)
     }
     filledIn.set(values, filled)

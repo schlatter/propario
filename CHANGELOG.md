@@ -11,6 +11,10 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
 - Fixed: a cell that was only opened and left again no longer overwrites what somebody else changed in it meanwhile.
 - Fixed: on a phone, _Side by side_ and a product's details leave room for the values, also when a shop's name is a
   whole sentence. The name takes at most three lines, and in _Side by side_ the picture scrolls away.
+- Fixed: a value with a unit of its own is converted into the unit of its field. Typed or from a table, _1.95 m_ was
+  saved as 1.95 cm and _850 g_ as 850 kg. What cannot be converted, such as 3 kg for a height or 24 inches in a field
+  in cm, stays text, and no requirement, filter or calculation takes it for a number of the field. That holds for
+  such texts already there, too: give the field its unit, and _60 cm_ counts again.
 
 ## 0.45.0 — 2027-01-02
 

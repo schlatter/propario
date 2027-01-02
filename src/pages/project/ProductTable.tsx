@@ -15,7 +15,9 @@ import { useSession } from '../../session'
 import { places } from '../../domain/duel'
 import { Medal } from '../../ui/Medal'
 import { reviewSummary } from '../../domain/reviews'
+import { numberIn } from '../../domain/page-import'
 import { coerceValue, daysSince, hostOf, isTyped, parsePrice, safeHref, STALE_DAYS, written } from '../../domain/values'
+import { fieldUnit } from '../../import/normalize'
 import { useI18n, type Formatters } from '../../i18n'
 import type { Messages } from '../../i18n/en'
 import { applyProductPage, productImage, readProductPage } from '../../images'
@@ -1351,7 +1353,8 @@ export function PropertyCell({ prop, product }: { prop: PropertyDef; product: Pr
   const v = product.values[prop.id]
   const typed = v === undefined || isTyped(prop, v)
   const commit = (text: string) => {
-    const c = coerceValue(prop.type, text, fmt.decimal)
+    const unit = prop.type === 'number' ? fieldUnit(prop) : ''
+    const c = unit ? numberIn(text, unit, fmt.decimal) : coerceValue(prop.type, text, fmt.decimal)
     return setProductValue(product, prop.id, c.value)
   }
   if (prop.type === 'boolean' && typed) {

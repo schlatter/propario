@@ -1,5 +1,6 @@
 import type { Condition, Priority, Product, Project, PropertyDef, Requirement } from '../db/types'
 import type { Messages } from '../i18n/en'
+import { inFieldUnit } from './page-import'
 import { eitherNumber, parseBoolean, parseNumber } from './values'
 
 export type CheckResult = 'pass' | 'fail' | 'unknown'
@@ -45,6 +46,7 @@ function conditionHolds(c: Condition, product: Product, props: Map<string, Prope
   // A price known only as a note ("830 – 900 €") is filled in too.
   if (c.op === 'filled' && c.target.kind === 'price') raw ??= product.priceNote
   if (c.op === 'filled') return raw !== null && raw !== undefined && String(raw).trim() !== ''
+  if (c.target.kind === 'property' && c.op !== 'contains') raw = inFieldUnit(props.get(c.target.propertyId), raw)
   if (raw === null || raw === undefined || raw === '') return null
 
   switch (c.op) {
