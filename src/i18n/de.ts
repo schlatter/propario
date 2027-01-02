@@ -352,7 +352,7 @@ export const de: Messages = {
     position: (n, total) => `${n}/${total}`,
     privateSaleDatesHint: 'Privatkauf: Rückgabe und Gewährleistung werden nicht vorgeschlagen. Läuft noch eine Herstellergarantie, trag ihr Ende ein.',
     purchaseDatesHint:
-      'Vorgeschlagen ab Erhalt, sonst ab Kaufdatum: 14 Tage Widerruf beim Onlinekauf und 2 Jahre gesetzliche Gewährleistung. Bitte mit den Bedingungen des Shops abgleichen.',
+      'Vorgeschlagen ab Erhalt, ohne Angabe ab Kaufdatum: 14 Tage Widerruf beim Onlinekauf und 2 Jahre gesetzliche Gewährleistung. Bitte mit den Bedingungen des Shops abgleichen.',
     priceAsOf: (date) => `Stand ${date}`,
     priceStale: 'älter als eine Woche – neu prüfen',
     dimensions: 'Maße',
