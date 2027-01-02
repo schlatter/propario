@@ -109,12 +109,13 @@ it (without rights here, comment on the issue instead of steps 1 and 2):
    one they do not cover by a fresh read-only agent that gets only the issue and the diff. An AI
    that did not write the change may do the `logic-reviewer`'s part instead of it, not on top, with
    `.claude/agents/logic-reviewer.md`, the intent and the rules as its brief. Review once, on the
-   finished change; again only when more than spelling or layout changed since, and then only that
-   and what it affects. What the `security-reviewer` covers is then reviewed again as a whole, fixes
-   included, until a round confirms nothing of high or medium severity; low findings are fixed or
-   named without another round. After three rounds, stop and ask the person. A strong model at high
-   effort for that and for saving, loading, sync, restore and import; a regular one for the rest. In
-   doubt, the strong one. The `logic-reviewer` always runs on Opus.
+   finished change; again only after fixing a high or medium finding, or when anything besides fixes,
+   spelling or layout changed, and then only that and what it affects; what the `security-reviewer`
+   covers, as a whole, fixes included. Fixing low findings starts no round, but a fix that changes
+   more than its finding needs counts as a new change. After three rounds, stop and ask the person.
+   A strong model at high effort for what the `security-reviewer` covers and for saving, loading,
+   sync, restore and import; a regular one for the rest. In doubt, the strong one. The
+   `logic-reviewer` always runs on Opus.
 
 - **Issues are public.** Write the text to a file and run `scripts/check-repo-policy.sh --text <file>`
   before posting. Nothing from real comparisons, private notes or other private repositories.
