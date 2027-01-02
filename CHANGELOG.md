@@ -15,6 +15,8 @@ for fixes. See "Releases" in [docs/maintaining.md](docs/maintaining.md).
   saved as 1.95 cm and _850 g_ as 850 kg. What cannot be converted, such as 3 kg for a height or 24 inches in a field
   in cm, stays text, and no requirement, filter or calculation takes it for a number of the field. That holds for
   such texts already there, too: give the field its unit, and _60 cm_ counts again.
+- Fixed: no return deadline is pointed out any more for something that is still on its way or no longer in use. For an
+  order, the return and warranty dates are suggested once it has arrived.
 
 ## 0.45.0 — 2027-01-02
 

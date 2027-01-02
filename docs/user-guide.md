@@ -121,8 +121,8 @@ seen – older than a week is marked), dimensions and every field, and the secti
 - **Tests & reviews:** ratings from tests and reviews, converted to one scale; product and shop
   ratings are kept apart. Links to price comparisons use the GTIN when there is one.
 - **Decision & purchase:** _Final decision_, the purchase date, the day it arrived, and the
-  return and warranty dates suggested from the day it arrived (until then from the purchase
-  date; for a _Private sale_ neither is suggested); _No longer in use since_ once it is replaced, broken or sold.
+  return and warranty dates suggested from the day it arrived (from the purchase date if you enter
+  none; for something only ordered or a _Private sale_ neither is suggested); _No longer in use since_ once it is replaced, broken or sold.
 
 Step through the products with the arrows at the top of the details.
 
@@ -263,8 +263,8 @@ last three and links to all of them, and each one's row is marked _Bought_ with 
 table: the day, the price, the shop, and until when it can go back or is under warranty. An open
 return deadline is pointed out with an amber dot; the day it arrived shows when you point at the
 date. **⋯ → Export** saves the table as you see it (.xlsx, .ods, .csv). **Ask AI** at the bottom
-right hands your AI the table with your question, such as which warranties end soon. Ordered things count their return deadline from the day they
-arrived: enter _Arrived on_, which switches them to _Bought_, or choose _Bought_, which fills in
+right hands your AI the table with your question, such as which warranties end soon. Ordered things have no return deadline until they
+arrive, and count it from that day: enter _Arrived on_, which switches them to _Bought_, or choose _Bought_, which fills in
 today.
 
 When something is replaced, broken or sold, set **No longer in use since** in its details and

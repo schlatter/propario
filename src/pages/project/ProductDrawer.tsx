@@ -19,7 +19,7 @@ import { Open3D } from './Open3D'
 import { sizeFields, sizeOf } from '../../domain/size'
 import { OffersSection, ReviewsSection } from './SourcesSections'
 import { usePageUpdate } from './usePageUpdate'
-import { inUse, withPrivateSale, withPurchaseDate, withReceivedOn } from '../../domain/purchase'
+import { inUse, withPrivateSale, withPurchaseDate, withReceivedOn, withStatus } from '../../domain/purchase'
 import { loadProductImage } from '../../images'
 import type { ProjectData } from './useProjectData'
 import { FavoriteToggle, VerdictCell } from './Verdict'
@@ -571,16 +571,7 @@ function DrawerContent({
           <div className="stack">
             <div className="seg" role="group" aria-label={m.field.purchaseStatus}>
               {(['none', 'ordered', 'purchased'] as PurchaseStatus[]).map((s) => (
-                <button
-                  key={s}
-                  aria-pressed={p.purchase.status === s}
-                  onClick={async () => {
-                    const next = { ...p.purchase, status: s }
-                    // An order that is now here arrived today, unless a day is already known.
-                    const arrived = s === 'purchased' && p.purchase.status === 'ordered' && !p.purchase.receivedOn
-                    await savePurchase(() => (arrived ? withReceivedOn(next, todayIso()) : next))
-                  }}
-                >
+                <button key={s} aria-pressed={p.purchase.status === s} onClick={() => void savePurchase((c) => withStatus(c, s, todayIso()))}>
                   {m.purchase[s]}
                 </button>
               ))}

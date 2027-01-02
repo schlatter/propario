@@ -351,7 +351,7 @@ export const en = {
     position: (n: number, total: number) => `${n}/${total}`,
     privateSaleDatesHint: 'Private sale: no return or warranty date is suggested. If the maker’s guarantee still runs, enter its end.',
     purchaseDatesHint:
-      'Suggested from the day it arrived, else from the purchase date: 14 days to withdraw from an online purchase and 2 years of statutory warranty. Check the shop’s terms.',
+      'Suggested from the day it arrived, or from the purchase date if none is entered: 14 days to withdraw from an online purchase and 2 years of statutory warranty. Check the shop’s terms.',
     priceAsOf: (date: string) => `As of ${date}`,
     priceStale: 'older than a week – worth checking',
     dimensions: 'Dimensions',
