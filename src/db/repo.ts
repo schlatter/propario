@@ -77,7 +77,7 @@ export function onlyProducts(b: ProjectBundle, ids: ReadonlySet<string>): Projec
  * Gives every record of a bundle a fresh id and rewires all internal references
  * (property values, conditions, manual checks, decision).
  */
-export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {}): ProjectBundle {
+export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {}, { keepFoundOn = false } = {}): ProjectBundle {
   // Nobody asked a guest about the copy (server/guests.ts); the server would not take their entries either.
   b = { ...b, project: withoutGuests(b.project), products: b.products.map(withoutGuests) }
   const now = nowIso()
@@ -111,7 +111,7 @@ export function remapBundle(b: ProjectBundle, projectPatch: Partial<Project> = {
       const mapped = reqMap.get(k) ?? (isBudget({ id: k }) ? k : undefined)
       if (mapped) checks[mapped] = v
     }
-    return { ...p, id: prodMap.get(p.id)!, projectId, values, checks, createdAt: now, updatedAt: now }
+    return { ...p, id: prodMap.get(p.id)!, projectId, values, checks, createdAt: keepFoundOn ? p.createdAt : now, updatedAt: now }
   })
   const project: Project = {
     ...b.project,
